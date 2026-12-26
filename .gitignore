@@ -1,0 +1,14 @@
+bin/
+obj/
+dist/
+*.exe
+*.pdb
+*.dll
+*.bak*
+settings.json
+cache.json
+tokens.bin
+.vs/
+.vscode/
+Thumbs.db
+Desktop.ini

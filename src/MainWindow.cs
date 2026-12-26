@@ -1,0 +1,3533 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Data;
+using System.Windows.Documents;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Markup;
+using System.Windows.Media;
+using System.Windows.Media.Effects;
+using System.Windows.Media.Imaging;
+using System.Windows.Shapes;
+using System.Windows.Threading;
+using Microsoft.Win32;
+using Path = System.Windows.Shapes.Path;
+
+namespace CalQuick
+{
+    public sealed class MainWindow : Window
+    {
+        private const double ShadowMarginDip = 10.0;
+        private const double DrawerGapDip = 8.0;
+
+        private readonly WidgetSettings _settings;
+        private readonly CalendarSyncService _sync;
+        private readonly HotkeyManager _hotkeys;
+        private readonly TrayIconManager _tray;
+
+        private readonly DispatcherTimer _savePosTimer;
+        private readonly DispatcherTimer _saveAliasTimer;
+        private readonly DispatcherTimer _toastTimer;
+        private readonly DispatcherTimer _alertTickTimer;
+        private readonly DispatcherTimer _bgSyncTimer;
+
+        private readonly ScaleTransform _uiScale = new ScaleTransform(1.0, 1.0);
+        private string _activeMonitorKey = @"\\.\DISPLAY1";
+        private int _currentScalePercent = 100;
+
+        private IntPtr _hwnd;
+        private HwndSource? _wndSource;
+        private bool _isRestoringPosition;
+        private bool _isMovingWindow;
+        private bool _isResizing;
+        private bool _aliasDirty;
+        private DateTime _lastKnownToday = DateTime.Today;
+
+        private bool _isLightTheme;
+        private bool _settingsOpen;
+        private bool _drawerOpen;
+        private bool _drawerOnLeft = true;
+        private bool _allowClose;
+        private bool _oauthConfigExpanded;
+        private string? _colorPickerCalId;
+
+        [Flags]
+        private enum ResizeEdge
+        {
+            None = 0,
+            Left = 1,
+            Right = 2,
+            Top = 4,
+            Bottom = 8,
+            DrawerOuter = 16
+        }
+
+        private sealed class ResizeDragSession
+        {
+            public ResizeEdge Edges { get; init; }
+            public POINT StartCursorPx { get; init; }
+            public RECT StartRectPx { get; init; }
+            public RECT WorkAreaPx { get; init; }
+            public double StartWidthDip { get; init; }
+            public double StartHeightDip { get; init; }
+            public double StartDrawerWidthDip { get; init; }
+            public double DpiScaleX { get; init; }
+            public double DpiScaleY { get; init; }
+            public double UiScale { get; init; }
+        }
+
+        private ResizeDragSession? _activeResize;
+        private Path? _resizeGripVisual;
+
+        // Calendar navigation state
+        private int _displayYear;
+        private int _displayMonth;
+        private DateTime _selectedDate;
+
+        // Style 1 Quick-Add state
+        private int? _overrideStartMin;
+        private int? _overrideDurMin;
+        private List<string>? _overrideCalIds;
+        private bool _timePickerOpen;
+        private bool _calPickerOpen;
+
+        // Undo state
+        private (bool IsAdd, CalendarEvent Event)? _pendingUndo;
+
+        // Root & shell elements
+        private Grid _shellGrid = null!;
+        private ColumnDefinition _colLeft = null!;
+        private ColumnDefinition _colGap = null!;
+        private ColumnDefinition _colRight = null!;
+
+        private Border _monthCard = null!;
+        private DropShadowEffect _monthShadow = null!;
+        private Border _agendaDrawer = null!;
+        private DropShadowEffect _drawerShadow = null!;
+        private Thumb _drawerOuterThumb = null!;
+
+        // Header elements
+        private Grid _titleDragArea = null!;
+        private Button _todayTileBtn = null!;
+        private Border _todayTileHeaderBand = null!;
+        private TextBlock _todayTileDow = null!;
+        private TextBlock _todayTileDay = null!;
+        private Ellipse _statusDot = null!;
+        private TextBlock _monthTitleText = null!;
+        private TextBlock _monthYearText = null!;
+        private Button _alertPillBtn = null!;
+        private TextBlock _alertPillText = null!;
+        private Button _drawerBtn = null!;
+        private Path _drawerBtnIcon = null!;
+        private Button _pinBtn = null!;
+        private Path _pinBtnIcon = null!;
+        private Button _settingsBtn = null!;
+        private Path _settingsBtnIcon = null!;
+
+        // Main view & subview containers
+        private ScrollViewer _mainScroll = null!;
+        private Grid _mainViewGrid = null!;
+        private Border _settingsView = null!;
+        private Border _monthGridContainer = null!;
+        private WrapPanel _monthCalendarsLegend = null!;
+        private UniformGrid _daysGrid = null!;
+
+        // Quick-add bar & Style 1 floating card
+        private Border _quickInputBorder = null!;
+        private TextBox _quickInputBox = null!;
+        private TextBlock _quickPlaceholder = null!;
+        private Button _quickClearBtn = null!;
+        private Border _parsedCardBorder = null!;
+        private Grid _parsedCardHost = null!;
+
+        // Side Drawer elements
+        private TextBlock _drawerDayTitle = null!;
+        private TextBlock _drawerCountBadge = null!;
+        private StackPanel _drawerEventsList = null!;
+        private WrapPanel _drawerLegendPanel = null!;
+        private Button _drawerSyncBtn = null!;
+        private TextBlock _drawerSyncLabel = null!;
+
+        // Settings dynamic elements
+        private StackPanel _settingsCalendarsPanel = null!;
+        private TextBlock _settingsMonitorLabel = null!;
+        private TextBlock _settingsScalePctText = null!;
+        private TextBlock _themeStatusTag = null!;
+        private readonly List<(int Pct, Button Btn, TextBlock Lbl)> _scalePresetButtons = new();
+        private readonly List<(string Mode, Button Btn, TextBlock Lbl)> _themeButtons = new();
+        private readonly List<(int Mins, Button Btn, TextBlock Lbl)> _alertLeadButtons = new();
+        private StackPanel _alertLeadRow = null!;
+        private TextBox _outlookClientIdBox = null!;
+        private TextBox _googleClientIdBox = null!;
+        private PasswordBox _googleClientSecretBox = null!;
+        private StackPanel _oauthFieldsPanel = null!;
+        private Button _swAlert = null!, _swMonday = null!, _swStartup = null!, _swHotkeys = null!;
+
+        // Toast overlay
+        private Border _toastBorder = null!;
+        private TextBlock _toastText = null!;
+        private Button _toastUndoBtn = null!;
+
+        private static readonly FontFamily UiFont = new FontFamily("Segoe UI Variable Text, Segoe UI");
+        private static readonly Style KeyboardFocusStyle = CreateKeyboardFocusStyle();
+        private static readonly int[] QuickStartSlots = { 9 * 60, 10 * 60, 11 * 60, 13 * 60, 14 * 60, 15 * 60, 16 * 60, 18 * 60 };
+
+        // Crisp 24x24 vector icon paths (AudioRoute & CamTune sibling geometry)
+        private const string GeoPanel = "M3,4 H21 V20 H3 Z M9,4 V20";
+        private const string GeoPin = "M12,17 L12,22 M9,10.8 C9,11.6 8.5,12.2 7.9,12.5 L6.1,13.4 C5.4,13.8 5,14.5 5,15.2 L5,16 L19,16 L19,15.2 C19,14.5 18.6,13.8 17.9,13.4 L16.1,12.5 C15.5,12.2 15,11.6 15,10.8 L15,6 L16,5 L16,4 L8,4 L8,5 L9,6 Z";
+        private const string GeoGear = "M12,8.5 A3.5,3.5 0 1,0 12,15.5 A3.5,3.5 0 1,0 12,8.5 Z M12,3 L13.4,5.2 L16,4.8 L16.3,7.4 L18.8,8.5 L17.6,10.9 L19.2,13 L17,14.5 L17.3,17.1 L14.7,17.2 L13.4,19.5 L11.2,18.2 L9,19.5 L7.7,17.2 L5.1,17.1 L5.4,14.5 L3.2,13 L4.8,10.9 L3.6,8.5 L6.1,7.4 L6.4,4.8 L9,5.2 Z";
+        private const string GeoMinimize = "M6,12 L18,12";
+        private const string GeoChevLeft = "M15,6 L9,12 L15,18";
+        private const string GeoChevRight = "M9,6 L15,12 L9,18";
+        private const string GeoCal = "M3,5 H21 V21 H3 Z M16,2 V6 M8,2 V6 M3,10 H21";
+        private const string GeoClock = "M12,3 A9,9 0 1,0 12,21 A9,9 0 1,0 12,3 Z M12,7 V12 L15,14";
+        private const string GeoCheck = "M4,12.5 L9,17.5 L20,6.5";
+
+        #region Win32 Multi-Monitor & Pixel Positioning Interop
+
+        private const uint MonitorDefaultToNearest = 2;
+        private const uint SwpNoSize = 0x0001;
+        private const uint SwpNoZOrder = 0x0004;
+        private const uint SwpNoActivate = 0x0010;
+        private const int WmEnterSizeMove = 0x0231;
+        private const int WmExitSizeMove = 0x0232;
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct POINT { public int X, Y; }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct RECT { public int Left, Top, Right, Bottom; }
+
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        private struct MONITORINFOEX
+        {
+            public int cbSize;
+            public RECT rcMonitor;
+            public RECT rcWork;
+            public uint dwFlags;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)]
+            public string szDevice;
+        }
+
+        [DllImport("user32.dll")]
+        private static extern bool GetCursorPos(out POINT lpPoint);
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint dwFlags);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern bool GetMonitorInfo(IntPtr hMonitor, ref MONITORINFOEX lpmi);
+
+        [DllImport("user32.dll")]
+        private static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
+
+        [DllImport("user32.dll")]
+        private static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
+
+        #endregion
+
+        public MainWindow()
+        {
+            _settings = SettingsManager.Load();
+            _sync = new CalendarSyncService(_settings);
+            _hotkeys = new HotkeyManager();
+            _tray = new TrayIconManager();
+
+            DateTime today = DateTime.Today;
+            _displayYear = today.Year;
+            _displayMonth = today.Month;
+            _selectedDate = today;
+            _drawerOpen = _settings.DrawerOpen;
+
+            _savePosTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
+            _savePosTimer.Tick += (_, _) => { _savePosTimer.Stop(); SavePhysicalPosition(); };
+
+            _saveAliasTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+            _saveAliasTimer.Tick += (_, _) => { _saveAliasTimer.Stop(); FlushPendingAliasSave(); };
+
+            _toastTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(2300) };
+            _toastTimer.Tick += (_, _) =>
+            {
+                _toastTimer.Stop();
+                _pendingUndo = null;
+                if (_toastBorder != null)
+                {
+                    _toastBorder.Visibility = Visibility.Collapsed;
+                    _toastBorder.IsHitTestVisible = false;
+                }
+            };
+
+            _alertTickTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(20) };
+            _alertTickTimer.Tick += (_, _) => OnPeriodicClockTick();
+
+            _bgSyncTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(5) };
+            _bgSyncTimer.Tick += (_, _) => _ = _sync.SyncAllAsync();
+
+            ConfigureWindow();
+            ApplyThemeResources();
+            ApplyScrollBarResources();
+            BuildUi();
+            ApplyThemeVisuals();
+            WireEvents();
+
+            RebuildMonthGrid();
+            RebuildDrawerContent();
+            UpdateUpcomingAlertUi();
+        }
+
+        private void ConfigureWindow()
+        {
+            Title = "CalQuick";
+            WindowStartupLocation = WindowStartupLocation.Manual;
+            SizeToContent = SizeToContent.WidthAndHeight;
+            WindowStyle = WindowStyle.None;
+            AllowsTransparency = true;
+            Background = Brushes.Transparent;
+            ResizeMode = ResizeMode.NoResize;
+            ShowInTaskbar = false;
+            Topmost = _settings.AlwaysOnTop;
+            UseLayoutRounding = true;
+            SnapsToDevicePixels = true;
+            Icon = LoadEmbeddedWindowIcon();
+        }
+
+        private static ImageSource? LoadEmbeddedPngImage(string resourceName)
+        {
+            try
+            {
+                using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(resourceName);
+                if (stream == null) return null;
+                var bmp = new BitmapImage();
+                bmp.BeginInit();
+                bmp.CacheOption = BitmapCacheOption.OnLoad;
+                bmp.StreamSource = stream;
+                bmp.EndInit();
+                bmp.Freeze();
+                return bmp;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private static ImageSource? LoadEmbeddedWindowIcon()
+        {
+            try
+            {
+                using var stream = Assembly.GetExecutingAssembly()
+                    .GetManifestResourceStream("CalQuick.assets.calquick.ico");
+                if (stream == null) return null;
+                var frame = BitmapFrame.Create(stream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+                frame.Freeze();
+                return frame;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private void ApplyThemeResources()
+        {
+            _isLightTheme = ThemePalette.ResolveIsLight(_settings.ThemePreference);
+            ThemePalette.ApplyToResources(Resources, _isLightTheme);
+        }
+
+        private void ApplyThemeVisuals()
+        {
+            var palette = _isLightTheme ? ThemePalette.Light : ThemePalette.Dark;
+            if (_monthShadow != null) _monthShadow.Opacity = palette.ShadowOpacity;
+            if (_drawerShadow != null) _drawerShadow.Opacity = palette.ShadowOpacity;
+            UpdateTodayHeroHeader();
+            UpdateHeaderButtonStates();
+            UpdateThemeButtonsUi();
+            UpdateScaleUi();
+            RebuildParsedStrip();
+        }
+
+        #region UI Construction
+
+        private void BuildUi()
+        {
+            var rootHost = new Grid
+            {
+                LayoutTransform = _uiScale,
+                Margin = new Thickness(ShadowMarginDip)
+            };
+
+            _shellGrid = new Grid();
+            _colLeft = new ColumnDefinition { Width = GridLength.Auto };
+            _colGap = new ColumnDefinition { Width = new GridLength(0) };
+            _colRight = new ColumnDefinition { Width = GridLength.Auto };
+            _shellGrid.ColumnDefinitions.Add(_colLeft);
+            _shellGrid.ColumnDefinitions.Add(_colGap);
+            _shellGrid.ColumnDefinitions.Add(_colRight);
+
+            _monthCard = BuildMonthCard();
+            _agendaDrawer = BuildAgendaDrawer();
+            _agendaDrawer.SetBinding(HeightProperty, new Binding(nameof(ActualHeight))
+            {
+                Source = _monthCard,
+                Mode = BindingMode.OneWay
+            });
+
+            _shellGrid.Children.Add(_agendaDrawer);
+            _shellGrid.Children.Add(_monthCard);
+            ApplyDrawerPlacement(animateShift: false);
+
+            rootHost.Children.Add(_shellGrid);
+            Content = rootHost;
+        }
+
+        private Border BuildMonthCard()
+        {
+            _monthShadow = new DropShadowEffect
+            {
+                Color = Colors.Black,
+                BlurRadius = 20,
+                ShadowDepth = 5,
+                Direction = 270,
+                Opacity = 0.58
+            };
+
+            var card = new Border
+            {
+                Width = _settings.WidthDip,
+                Height = _settings.CustomHeightDip ?? double.NaN,
+                CornerRadius = new CornerRadius(14),
+                BorderThickness = new Thickness(1),
+                Effect = _monthShadow,
+                SnapsToDevicePixels = true
+            };
+            BindRes(card, Border.BackgroundProperty, "BrushCardBg");
+            BindRes(card, Border.BorderBrushProperty, "BrushCardBorder");
+
+            var overlayRoot = new Grid();
+
+            var layoutGrid = new Grid { Margin = new Thickness(12, 10, 12, 12) };
+            layoutGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            layoutGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+
+            // 1. Header bar
+            var header = BuildHeaderBar();
+            Grid.SetRow(header, 0);
+            layoutGrid.Children.Add(header);
+
+            // 2. Scrollable Body (Main Month View OR Locked-Height Settings View)
+            _mainScroll = new ScrollViewer
+            {
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                PanningMode = PanningMode.VerticalOnly
+            };
+
+            var bodyHost = new Grid();
+            _mainViewGrid = BuildMainMonthView();
+            _settingsView = BuildSettingsView();
+            _settingsView.Visibility = Visibility.Collapsed;
+
+            bodyHost.Children.Add(_mainViewGrid);
+            bodyHost.Children.Add(_settingsView);
+            _mainScroll.Content = bodyHost;
+
+            Grid.SetRow(_mainScroll, 1);
+            layoutGrid.Children.Add(_mainScroll);
+            overlayRoot.Children.Add(layoutGrid);
+
+            // 3. Zero-Shift Floating Style 1 Live-Parsed Event Card Preview
+            _parsedCardBorder = new Border
+            {
+                Visibility = Visibility.Collapsed,
+                VerticalAlignment = VerticalAlignment.Bottom,
+                Margin = new Thickness(12, 0, 12, 48),
+                CornerRadius = new CornerRadius(11),
+                BorderThickness = new Thickness(1),
+                Effect = new DropShadowEffect { Color = Colors.Black, BlurRadius = 18, ShadowDepth = 4, Opacity = 0.45 }
+            };
+            BindRes(_parsedCardBorder, Border.BackgroundProperty, "BrushPopoverBg");
+            BindRes(_parsedCardBorder, Border.BorderBrushProperty, "BrushSectionBorder");
+            _parsedCardHost = new Grid();
+            _parsedCardBorder.Child = _parsedCardHost;
+            overlayRoot.Children.Add(_parsedCardBorder);
+
+            // 4. Non-Resizing Floating Toast Overlay (with 4.5s Undo button)
+            _toastBorder = new Border
+            {
+                Visibility = Visibility.Collapsed,
+                VerticalAlignment = VerticalAlignment.Bottom,
+                Margin = new Thickness(12, 0, 12, 12),
+                Padding = new Thickness(11, 6, 9, 6),
+                CornerRadius = new CornerRadius(8),
+                BorderThickness = new Thickness(1),
+                IsHitTestVisible = false
+            };
+            BindRes(_toastBorder, Border.BackgroundProperty, "BrushToastBg");
+            BindRes(_toastBorder, Border.BorderBrushProperty, "BrushAccent");
+
+            var toastGrid = new Grid();
+            toastGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            toastGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            _toastText = new TextBlock
+            {
+                FontFamily = UiFont,
+                FontSize = 11.5,
+                FontWeight = FontWeights.Medium,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            BindRes(_toastText, TextBlock.ForegroundProperty, "BrushToastText");
+            Grid.SetColumn(_toastText, 0);
+            toastGrid.Children.Add(_toastText);
+
+            var undoLbl = new TextBlock { Text = "Undo", FontFamily = UiFont, FontSize = 11, FontWeight = FontWeights.SemiBold };
+            BindRes(undoLbl, TextBlock.ForegroundProperty, "BrushAccentFg");
+            _toastUndoBtn = CreateRoundedButton(undoLbl, cornerRadius: 6, padding: new Thickness(8, 2, 8, 2));
+            _toastUndoBtn.Margin = new Thickness(8, 0, 0, 0);
+            _toastUndoBtn.Visibility = Visibility.Collapsed;
+            BindRes(_toastUndoBtn, Control.BackgroundProperty, "BrushAccent");
+            BindRes(_toastUndoBtn, Control.BorderBrushProperty, "BrushAccent");
+            _toastUndoBtn.Click += (_, _) => _ = UndoLastActionAsync();
+            Grid.SetColumn(_toastUndoBtn, 1);
+            toastGrid.Children.Add(_toastUndoBtn);
+
+            _toastBorder.Child = toastGrid;
+            overlayRoot.Children.Add(_toastBorder);
+
+            // 5. Free 2-Axis Edge & Corner Resize Thumbs + Bottom-Right Visual Cue
+            AttachResizeGrips(overlayRoot);
+
+            card.Child = overlayRoot;
+            return card;
+        }
+
+        private Grid BuildHeaderBar()
+        {
+            var header = new Grid { Margin = new Thickness(0, 0, 0, 8) };
+            header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            _titleDragArea = new Grid { Background = Brushes.Transparent, Cursor = Cursors.SizeAll };
+            _titleDragArea.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            _titleDragArea.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            _titleDragArea.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            _titleDragArea.MouseLeftButtonDown += (_, e) =>
+            {
+                if (e.ButtonState == MouseButtonState.Pressed && !IsInsideButton(e.OriginalSource as DependencyObject))
+                {
+                    try { DragMove(); } catch { }
+                }
+            };
+
+            // AudioRoute & CamTune parity: 20x20 PNG app logo with 8x8 status dot tucked at top-right corner
+            var headerLogoHost = new Grid
+            {
+                Width = 22,
+                Height = 20,
+                Margin = new Thickness(0, 0, 7, 0),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+
+            var headerLogoSrc = LoadEmbeddedPngImage("CalQuick.assets.calquick.png");
+            if (headerLogoSrc != null)
+            {
+                var appIconImg = new Image
+                {
+                    Source = headerLogoSrc,
+                    Width = 20,
+                    Height = 20,
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    SnapsToDevicePixels = true
+                };
+                RenderOptions.SetBitmapScalingMode(appIconImg, BitmapScalingMode.HighQuality);
+                headerLogoHost.Children.Add(appIconImg);
+            }
+
+            _statusDot = new Ellipse
+            {
+                Width = 8,
+                Height = 8,
+                StrokeThickness = 1.5,
+                HorizontalAlignment = headerLogoSrc != null ? HorizontalAlignment.Right : HorizontalAlignment.Center,
+                VerticalAlignment = headerLogoSrc != null ? VerticalAlignment.Top : VerticalAlignment.Center,
+                Margin = headerLogoSrc != null ? new Thickness(0, -1, -1, 0) : new Thickness(0)
+            };
+            BindRes(_statusDot, Shape.FillProperty, "BrushSuccess");
+            BindRes(_statusDot, Shape.StrokeProperty, "BrushCardBg");
+            headerLogoHost.Children.Add(_statusDot);
+
+            Grid.SetColumn(headerLogoHost, 0);
+            _titleDragArea.Children.Add(headerLogoHost);
+
+            // App title ("CalQuick") — 13 px SemiBold matching AudioRoute & CamTune
+            var appTitle = new TextBlock
+            {
+                Text = "CalQuick",
+                FontFamily = UiFont,
+                FontSize = 13,
+                FontWeight = FontWeights.SemiBold,
+                VerticalAlignment = VerticalAlignment.Center,
+                TextTrimming = TextTrimming.CharacterEllipsis
+            };
+            BindRes(appTitle, TextBlock.ForegroundProperty, "BrushTextPrimary");
+            Grid.SetColumn(appTitle, 1);
+            _titleDragArea.Children.Add(appTitle);
+
+            // Upcoming Meeting Alert Pill (hidden unless meeting within lead window)
+            var pillStack = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            var pillDot = new Ellipse { Width = 6, Height = 6, Margin = new Thickness(0, 0, 5, 0) };
+            BindRes(pillDot, Shape.FillProperty, "BrushWarning");
+            _alertPillText = new TextBlock
+            {
+                FontFamily = UiFont,
+                FontSize = 10,
+                FontWeight = FontWeights.SemiBold,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                MaxWidth = 105
+            };
+            BindRes(_alertPillText, TextBlock.ForegroundProperty, "BrushWarning");
+            pillStack.Children.Add(pillDot);
+            pillStack.Children.Add(_alertPillText);
+
+            _alertPillBtn = CreateRoundedButton(pillStack, cornerRadius: 9, padding: new Thickness(7, 2, 7, 2));
+            _alertPillBtn.Margin = new Thickness(6, 0, 4, 0);
+            _alertPillBtn.HorizontalAlignment = HorizontalAlignment.Left;
+            _alertPillBtn.VerticalAlignment = VerticalAlignment.Center;
+            _alertPillBtn.Visibility = Visibility.Collapsed;
+            BindRes(_alertPillBtn, Control.BackgroundProperty, "BrushWarningBg");
+            BindRes(_alertPillBtn, Control.BorderBrushProperty, "BrushWarning");
+            _alertPillBtn.Click += (_, _) => JumpToTodayAndOpenDrawer();
+            Grid.SetColumn(_alertPillBtn, 2);
+            _titleDragArea.Children.Add(_alertPillBtn);
+
+            Grid.SetColumn(_titleDragArea, 0);
+            header.Children.Add(_titleDragArea);
+
+            // Right header buttons: Agenda Drawer | Pin | Settings | Hide
+            var btnRow = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            (_drawerBtn, _drawerBtnIcon) = CreateHeaderIconButton(GeoPanel, "Toggle Side-Docked Day Agenda");
+            _drawerBtn.Click += (_, _) => ToggleDrawer();
+
+            (_pinBtn, _pinBtnIcon) = CreateHeaderIconButton(GeoPin, "Always on Top");
+            _pinBtn.Margin = new Thickness(4, 0, 0, 0);
+            _pinBtn.Click += (_, _) => SetTopmost(!Topmost);
+
+            (_settingsBtn, _settingsBtnIcon) = CreateHeaderIconButton(GeoGear, "Settings & Connected Calendars");
+            _settingsBtn.Margin = new Thickness(4, 0, 0, 0);
+            _settingsBtn.Click += (_, _) => ToggleSettings();
+
+            var (hideBtn, _) = CreateHeaderIconButton(GeoMinimize, "Hide to Tray (Ctrl+Alt+K)");
+            hideBtn.Margin = new Thickness(4, 0, 0, 0);
+            hideBtn.Click += (_, _) => HideToTray();
+
+            btnRow.Children.Add(_drawerBtn);
+            btnRow.Children.Add(_pinBtn);
+            btnRow.Children.Add(_settingsBtn);
+            btnRow.Children.Add(hideBtn);
+
+            Grid.SetColumn(btnRow, 1);
+            header.Children.Add(btnRow);
+
+            return header;
+        }
+
+        private Grid BuildMainMonthView()
+        {
+            var grid = new Grid();
+            grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+            // 1. Compact Month Grid Card
+            _monthGridContainer = new Border
+            {
+                CornerRadius = new CornerRadius(10),
+                BorderThickness = new Thickness(1),
+                Padding = new Thickness(8, 7, 8, 7),
+                Margin = new Thickness(0, 0, 0, 8)
+            };
+            BindRes(_monthGridContainer, Border.BackgroundProperty, "BrushSystemSectionBg");
+            BindRes(_monthGridContainer, Border.BorderBrushProperty, "BrushSectionBorder");
+
+            var monthStack = new Grid();
+            monthStack.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            monthStack.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+
+            // Single Compact Top Row: [SAT 26 Today Tile] + ‹ December 2026 › on left | Connected Calendars (● Alias) on right
+            var navHost = new Grid { Margin = new Thickness(0, 0, 0, 6) };
+            navHost.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            navHost.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            navHost.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            navHost.PreviewMouseWheel += (_, e) => { StepMonth(e.Delta > 0 ? -1 : 1); e.Handled = true; };
+
+            // Left: Theme-matched 2-tone Fluent Calendar Mini-Tile acting as the "Jump to Today" button
+            var tileGrid = new Grid { Width = 30, Height = 28 };
+            tileGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(10) });
+            tileGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+
+            _todayTileHeaderBand = new Border { CornerRadius = new CornerRadius(5, 5, 0, 0) };
+            _todayTileDow = new TextBlock
+            {
+                FontFamily = UiFont,
+                FontSize = 7,
+                FontWeight = FontWeights.Bold,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            _todayTileHeaderBand.Child = _todayTileDow;
+            Grid.SetRow(_todayTileHeaderBand, 0);
+            tileGrid.Children.Add(_todayTileHeaderBand);
+
+            _todayTileDay = new TextBlock
+            {
+                FontFamily = UiFont,
+                FontSize = 12,
+                FontWeight = FontWeights.Bold,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, -1, 0, 0)
+            };
+            Typography.SetNumeralAlignment(_todayTileDay, FontNumeralAlignment.Tabular);
+            BindRes(_todayTileDay, TextBlock.ForegroundProperty, "BrushTextPrimary");
+            Grid.SetRow(_todayTileDay, 1);
+            tileGrid.Children.Add(_todayTileDay);
+
+            _todayTileBtn = CreateRoundedButton(tileGrid, cornerRadius: 6, padding: new Thickness(0));
+            _todayTileBtn.Width = 32;
+            _todayTileBtn.Height = 30;
+            _todayTileBtn.Margin = new Thickness(0, 0, 6, 0);
+            _todayTileBtn.VerticalAlignment = VerticalAlignment.Center;
+            BindRes(_todayTileBtn, Control.BackgroundProperty, "BrushControlBg");
+            _todayTileBtn.ToolTip = "Jump to Today";
+            _todayTileBtn.Click += (_, _) => JumpToTodayAndOpenDrawer();
+            Grid.SetColumn(_todayTileBtn, 0);
+            navHost.Children.Add(_todayTileBtn);
+
+            // Middle: Style A Stacked Editorial — ‹ [December / 2026] ›
+            var navLeft = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            var (prevBtn, _) = CreateHeaderIconButton(GeoChevLeft, "Previous month", size: 19);
+            prevBtn.Background = Brushes.Transparent;
+            prevBtn.BorderBrush = Brushes.Transparent;
+            prevBtn.Click += (_, _) => StepMonth(-1);
+
+            var monthYearStack = new StackPanel
+            {
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(3, 0, 3, 0)
+            };
+            _monthTitleText = new TextBlock
+            {
+                FontFamily = UiFont,
+                FontSize = 13.5,
+                FontWeight = FontWeights.Bold,
+                LineHeight = 15,
+                LineStackingStrategy = LineStackingStrategy.BlockLineHeight,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            BindRes(_monthTitleText, TextBlock.ForegroundProperty, "BrushTextPrimary");
+
+            _monthYearText = new TextBlock
+            {
+                FontFamily = UiFont,
+                FontSize = 9.5,
+                FontWeight = FontWeights.SemiBold,
+                LineHeight = 11,
+                LineStackingStrategy = LineStackingStrategy.BlockLineHeight,
+                Margin = new Thickness(0, 1, 0, 0),
+                Opacity = 0.86
+            };
+            Typography.SetNumeralAlignment(_monthYearText, FontNumeralAlignment.Tabular);
+            BindRes(_monthYearText, TextBlock.ForegroundProperty, "BrushTextSecondary");
+            monthYearStack.Children.Add(_monthTitleText);
+            monthYearStack.Children.Add(_monthYearText);
+
+            var (nextBtn, _) = CreateHeaderIconButton(GeoChevRight, "Next month", size: 19);
+            nextBtn.Background = Brushes.Transparent;
+            nextBtn.BorderBrush = Brushes.Transparent;
+            nextBtn.Click += (_, _) => StepMonth(1);
+
+            navLeft.Children.Add(prevBtn);
+            navLeft.Children.Add(monthYearStack);
+            navLeft.Children.Add(nextBtn);
+            Grid.SetColumn(navLeft, 1);
+            navHost.Children.Add(navLeft);
+
+            // Right: Connected Calendars (● Alias), right-aligned and wraps neatly within the 30px row if 3+ calendars
+            _monthCalendarsLegend = new WrapPanel
+            {
+                HorizontalAlignment = HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(6, 0, 0, 0)
+            };
+            Grid.SetColumn(_monthCalendarsLegend, 2);
+            navHost.Children.Add(_monthCalendarsLegend);
+
+            Grid.SetRow(navHost, 0);
+            monthStack.Children.Add(navHost);
+
+            _daysGrid = new UniformGrid { Columns = 7 };
+            Grid.SetRow(_daysGrid, 1);
+            monthStack.Children.Add(_daysGrid);
+
+            _monthGridContainer.Child = monthStack;
+            Grid.SetRow(_monthGridContainer, 0);
+            grid.Children.Add(_monthGridContainer);
+
+            // 2. Permanent Bottom 1-Line Quick-Add Input Bar
+            var quickRow = new Grid();
+            quickRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            quickRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            _quickInputBorder = new Border
+            {
+                CornerRadius = new CornerRadius(8),
+                BorderThickness = new Thickness(1),
+                Padding = new Thickness(8, 0, 4, 0),
+                Height = 30
+            };
+            BindRes(_quickInputBorder, Border.BackgroundProperty, "BrushControlBg");
+            BindRes(_quickInputBorder, Border.BorderBrushProperty, "BrushControlBorder");
+
+            var inpGrid = new Grid();
+            inpGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            inpGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            _quickPlaceholder = new TextBlock
+            {
+                FontFamily = UiFont,
+                FontSize = 11.5,
+                VerticalAlignment = VerticalAlignment.Center,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                IsHitTestVisible = false,
+                Opacity = 0.7
+            };
+            BindRes(_quickPlaceholder, TextBlock.ForegroundProperty, "BrushTextSecondary");
+            Grid.SetColumn(_quickPlaceholder, 0);
+            inpGrid.Children.Add(_quickPlaceholder);
+
+            _quickInputBox = new TextBox
+            {
+                FontFamily = UiFont,
+                FontSize = 12,
+                Background = Brushes.Transparent,
+                BorderThickness = new Thickness(0),
+                VerticalContentAlignment = VerticalAlignment.Center,
+                Padding = new Thickness(0)
+            };
+            BindRes(_quickInputBox, Control.ForegroundProperty, "BrushTextPrimary");
+            BindRes(_quickInputBox, TextBoxBase.CaretBrushProperty, "BrushTextPrimary");
+            _quickInputBox.TextChanged += (_, _) => OnQuickInputChanged();
+            _quickInputBox.PreviewKeyDown += (_, e) =>
+            {
+                if (e.Key == Key.Enter)
+                {
+                    e.Handled = true;
+                    _ = CommitQuickAddAsync();
+                }
+                else if (e.Key == Key.Escape)
+                {
+                    e.Handled = true;
+                    ClearQuickAdd();
+                    Keyboard.ClearFocus();
+                }
+            };
+            Grid.SetColumn(_quickInputBox, 0);
+            inpGrid.Children.Add(_quickInputBox);
+
+            var clrLbl = new TextBlock { Text = "✕", FontFamily = UiFont, FontSize = 11 };
+            BindRes(clrLbl, TextBlock.ForegroundProperty, "BrushTextSecondary");
+            _quickClearBtn = CreateRoundedButton(clrLbl, cornerRadius: 5, padding: new Thickness(5, 2, 5, 2));
+            _quickClearBtn.Background = Brushes.Transparent;
+            _quickClearBtn.BorderBrush = Brushes.Transparent;
+            _quickClearBtn.Visibility = Visibility.Collapsed;
+            _quickClearBtn.ToolTip = "Clear (Esc)";
+            _quickClearBtn.Click += (_, _) => ClearQuickAdd();
+            Grid.SetColumn(_quickClearBtn, 1);
+            inpGrid.Children.Add(_quickClearBtn);
+
+            _quickInputBorder.Child = inpGrid;
+            Grid.SetColumn(_quickInputBorder, 0);
+            quickRow.Children.Add(_quickInputBorder);
+
+            var addLbl = new TextBlock { Text = "+ Add", FontFamily = UiFont, FontSize = 11.5, FontWeight = FontWeights.SemiBold };
+            BindRes(addLbl, TextBlock.ForegroundProperty, "BrushAccentFg");
+            var addBtn = CreateRoundedButton(addLbl, cornerRadius: 8, padding: new Thickness(10, 0, 10, 0));
+            addBtn.Height = 30;
+            addBtn.Margin = new Thickness(6, 0, 0, 0);
+            addBtn.ToolTip = "Add schedule (Enter)";
+            BindRes(addBtn, Control.BackgroundProperty, "BrushAccent");
+            BindRes(addBtn, Control.BorderBrushProperty, "BrushAccent");
+            addBtn.Click += (_, _) => _ = CommitQuickAddAsync();
+            Grid.SetColumn(addBtn, 1);
+            quickRow.Children.Add(addBtn);
+
+            Grid.SetRow(quickRow, 1);
+            grid.Children.Add(quickRow);
+
+            UpdateQuickPlaceholder();
+            return grid;
+        }
+
+        private Border BuildAgendaDrawer()
+        {
+            _drawerShadow = new DropShadowEffect
+            {
+                Color = Colors.Black,
+                BlurRadius = 20,
+                ShadowDepth = 5,
+                Direction = 270,
+                Opacity = 0.58
+            };
+
+            var card = new Border
+            {
+                Width = _settings.DrawerWidthDip,
+                MinHeight = 260,
+                CornerRadius = new CornerRadius(14),
+                BorderThickness = new Thickness(1),
+                Effect = _drawerShadow,
+                SnapsToDevicePixels = true,
+                Visibility = _drawerOpen ? Visibility.Visible : Visibility.Collapsed
+            };
+            BindRes(card, Border.BackgroundProperty, "BrushCardBg");
+            BindRes(card, Border.BorderBrushProperty, "BrushCardBorder");
+
+            var overlay = new Grid();
+            var inner = new Grid { Margin = new Thickness(12, 10, 12, 10) };
+            inner.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            inner.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            inner.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+            // Top row: Selected date + count + close X
+            var hdr = new Grid { Margin = new Thickness(0, 0, 0, 8) };
+            hdr.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            hdr.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            var titleWrap = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            _drawerDayTitle = new TextBlock { FontFamily = UiFont, FontSize = 12.5, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+            BindRes(_drawerDayTitle, TextBlock.ForegroundProperty, "BrushTextPrimary");
+
+            var countBadgeBorder = new Border { CornerRadius = new CornerRadius(5), Padding = new Thickness(5, 1, 5, 1), Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+            BindRes(countBadgeBorder, Border.BackgroundProperty, "BrushControlBg");
+            _drawerCountBadge = new TextBlock { FontFamily = UiFont, FontSize = 10.5 };
+            BindRes(_drawerCountBadge, TextBlock.ForegroundProperty, "BrushTextSecondary");
+            countBadgeBorder.Child = _drawerCountBadge;
+
+            titleWrap.Children.Add(_drawerDayTitle);
+            titleWrap.Children.Add(countBadgeBorder);
+            Grid.SetColumn(titleWrap, 0);
+            hdr.Children.Add(titleWrap);
+
+            var closeLbl = new TextBlock { Text = "✕", FontFamily = UiFont, FontSize = 11.5 };
+            BindRes(closeLbl, TextBlock.ForegroundProperty, "BrushTextSecondary");
+            var closeBtn = CreateRoundedButton(closeLbl, cornerRadius: 6, padding: new Thickness(5, 2, 5, 2));
+            closeBtn.Background = Brushes.Transparent;
+            closeBtn.BorderBrush = Brushes.Transparent;
+            closeBtn.Click += (_, _) => ToggleDrawer(forceOpen: false);
+            Grid.SetColumn(closeBtn, 1);
+            hdr.Children.Add(closeBtn);
+
+            Grid.SetRow(hdr, 0);
+            inner.Children.Add(hdr);
+
+            // Middle: Scrollable events list (scales naturally with MonthCard height via bound drawer Height)
+            var scroll = new ScrollViewer
+            {
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                PanningMode = PanningMode.VerticalOnly
+            };
+            _drawerEventsList = new StackPanel();
+            scroll.Content = _drawerEventsList;
+            Grid.SetRow(scroll, 1);
+            inner.Children.Add(scroll);
+
+            // Bottom Footer: Calendar legend + Sync button (no duplicate add button)
+            var footerBorder = new Border { BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(0, 7, 0, 0), Margin = new Thickness(0, 6, 0, 0) };
+            BindRes(footerBorder, Border.BorderBrushProperty, "BrushSectionBorder");
+            var footerGrid = new Grid();
+            footerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            footerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            _drawerLegendPanel = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
+            Grid.SetColumn(_drawerLegendPanel, 0);
+            footerGrid.Children.Add(_drawerLegendPanel);
+
+            _drawerSyncLabel = new TextBlock { Text = "↻ Synced", FontFamily = UiFont, FontSize = 11, FontWeight = FontWeights.Medium };
+            BindRes(_drawerSyncLabel, TextBlock.ForegroundProperty, "BrushAccent");
+            _drawerSyncBtn = CreateRoundedButton(_drawerSyncLabel, cornerRadius: 6, padding: new Thickness(6, 2, 6, 2));
+            _drawerSyncBtn.Background = Brushes.Transparent;
+            _drawerSyncBtn.BorderBrush = Brushes.Transparent;
+            _drawerSyncBtn.ToolTip = "Sync connected calendars now";
+            _drawerSyncBtn.Click += (_, _) => _ = TriggerManualSyncAsync();
+            Grid.SetColumn(_drawerSyncBtn, 1);
+            footerGrid.Children.Add(_drawerSyncBtn);
+
+            footerBorder.Child = footerGrid;
+            Grid.SetRow(footerBorder, 2);
+            inner.Children.Add(footerBorder);
+
+            overlay.Children.Add(inner);
+
+            // Outer resize grip for Drawer width (Win32 GetCursorPos + SetWindowPos zero-jitter anchoring)
+            _drawerOuterThumb = CreateResizeThumb(Cursors.SizeWE, width: 7, height: double.NaN);
+            _drawerOuterThumb.Margin = new Thickness(0, 12, 0, 12);
+            _drawerOuterThumb.DragStarted += (_, _) => OnResizeDragStarted(ResizeEdge.DrawerOuter);
+            _drawerOuterThumb.DragDelta += (_, _) => OnResizeDragDelta();
+            _drawerOuterThumb.DragCompleted += (_, _) => OnResizeDragCompleted();
+            overlay.Children.Add(_drawerOuterThumb);
+
+            card.Child = overlay;
+            return card;
+        }
+
+        private Border BuildSettingsView()
+        {
+            var outer = new Border
+            {
+                CornerRadius = new CornerRadius(11),
+                BorderThickness = new Thickness(1),
+                Padding = new Thickness(10)
+            };
+            BindRes(outer, Border.BackgroundProperty, "BrushSectionBg");
+            BindRes(outer, Border.BorderBrushProperty, "BrushSectionBorder");
+
+            var stack = new StackPanel();
+
+            // Top bar: <- Back | SETTINGS
+            var topBar = new Grid { Margin = new Thickness(0, 0, 0, 10) };
+            topBar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            topBar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            topBar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(48) });
+
+            var backLbl = new TextBlock { Text = "← Back", FontFamily = UiFont, FontSize = 11.5, FontWeight = FontWeights.Medium };
+            BindRes(backLbl, TextBlock.ForegroundProperty, "BrushTextPrimary");
+            var backBtn = CreateRoundedButton(backLbl, cornerRadius: 6, padding: new Thickness(8, 4, 8, 4));
+            BindRes(backBtn, Control.BackgroundProperty, "BrushControlBg");
+            BindRes(backBtn, Control.BorderBrushProperty, "BrushSectionBorder");
+            backBtn.Click += (_, _) => ToggleSettings(forceOpen: false);
+            Grid.SetColumn(backBtn, 0);
+            topBar.Children.Add(backBtn);
+
+            var title = new TextBlock { Text = "SETTINGS", FontFamily = UiFont, FontSize = 11.5, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            BindRes(title, TextBlock.ForegroundProperty, "BrushTextSecondary");
+            Grid.SetColumn(title, 1);
+            topBar.Children.Add(title);
+            stack.Children.Add(topBar);
+
+            // 1. Connected Calendars & Aliases Card
+            var calCard = CreateSettingsGroupCard();
+            var calStack = new StackPanel();
+            var calHdr = new TextBlock { Text = "CONNECTED CALENDARS & ALIASES", FontFamily = UiFont, FontSize = 10.5, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 6) };
+            BindRes(calHdr, TextBlock.ForegroundProperty, "BrushAccent");
+            calStack.Children.Add(calHdr);
+
+            _settingsCalendarsPanel = new StackPanel();
+            calStack.Children.Add(_settingsCalendarsPanel);
+
+            var connectRow = new UniformGrid { Columns = 2, Margin = new Thickness(0, 6, 0, 0) };
+            var outLbl = new TextBlock { Text = "+ Outlook.com", FontFamily = UiFont, FontSize = 11, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center };
+            BindRes(outLbl, TextBlock.ForegroundProperty, "BrushAccent");
+            var outBtn = CreateRoundedButton(outLbl, cornerRadius: 6, padding: new Thickness(6, 5, 6, 5));
+            outBtn.Margin = new Thickness(0, 0, 4, 0);
+            BindRes(outBtn, Control.BackgroundProperty, "BrushAccentBg");
+            BindRes(outBtn, Control.BorderBrushProperty, "BrushAccent");
+            outBtn.Click += (_, _) => _ = ConnectProviderAsync(CalendarProvider.Outlook);
+
+            var gooLbl = new TextBlock { Text = "+ Google Cal", FontFamily = UiFont, FontSize = 11, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center };
+            BindRes(gooLbl, TextBlock.ForegroundProperty, "BrushSuccess");
+            var gooBtn = CreateRoundedButton(gooLbl, cornerRadius: 6, padding: new Thickness(6, 5, 6, 5));
+            gooBtn.Margin = new Thickness(4, 0, 0, 0);
+            BindRes(gooBtn, Control.BackgroundProperty, "BrushSuccessBg");
+            BindRes(gooBtn, Control.BorderBrushProperty, "BrushSuccess");
+            gooBtn.Click += (_, _) => _ = ConnectProviderAsync(CalendarProvider.Google);
+
+            connectRow.Children.Add(outBtn);
+            connectRow.Children.Add(gooBtn);
+            calStack.Children.Add(connectRow);
+
+            // Collapsible OAuth Client IDs setup
+            var oauthToggleLbl = new TextBlock { Text = "▸ OAuth Client IDs (Outlook / Google)", FontFamily = UiFont, FontSize = 10.5 };
+            BindRes(oauthToggleLbl, TextBlock.ForegroundProperty, "BrushTextSecondary");
+            var oauthToggleBtn = CreateRoundedButton(oauthToggleLbl, cornerRadius: 5, padding: new Thickness(2, 4, 2, 2));
+            oauthToggleBtn.Background = Brushes.Transparent;
+            oauthToggleBtn.BorderBrush = Brushes.Transparent;
+            oauthToggleBtn.HorizontalAlignment = HorizontalAlignment.Left;
+            oauthToggleBtn.Margin = new Thickness(0, 6, 0, 0);
+
+            _oauthFieldsPanel = new StackPanel { Visibility = Visibility.Collapsed, Margin = new Thickness(0, 4, 0, 0) };
+            _outlookClientIdBox = CreateCompactSettingInput("Outlook.com App Client ID (PKCE)", _settings.OutlookClientId, v => { _settings.OutlookClientId = v; SettingsManager.Save(_settings); });
+            _googleClientIdBox = CreateCompactSettingInput("Google Desktop Client ID", _settings.GoogleClientId, v => { _settings.GoogleClientId = v; SettingsManager.Save(_settings); });
+            _googleClientSecretBox = CreateCompactPasswordInput("Google Client Secret (optional, encrypted with Windows DPAPI)", _sync.GetGoogleClientSecret(), v => _sync.SetGoogleClientSecret(v));
+            _oauthFieldsPanel.Children.Add(WrapLabeledInput("Outlook.com Client ID", _outlookClientIdBox));
+            _oauthFieldsPanel.Children.Add(WrapLabeledInput("Google Client ID", _googleClientIdBox));
+            _oauthFieldsPanel.Children.Add(WrapLabeledInput("Google Client Secret (DPAPI encrypted)", _googleClientSecretBox));
+
+            oauthToggleBtn.Click += (_, _) =>
+            {
+                _oauthConfigExpanded = !_oauthConfigExpanded;
+                _oauthFieldsPanel.Visibility = _oauthConfigExpanded ? Visibility.Visible : Visibility.Collapsed;
+                oauthToggleLbl.Text = (_oauthConfigExpanded ? "▾" : "▸") + " OAuth Client IDs (Outlook / Google)";
+            };
+
+            calStack.Children.Add(oauthToggleBtn);
+            calStack.Children.Add(_oauthFieldsPanel);
+            calCard.Child = calStack;
+            stack.Children.Add(calCard);
+
+            // 2. General Fluent Toggle Switches
+            var swCard = CreateSettingsGroupCard();
+            var swStack = new StackPanel();
+
+            _swAlert = BuildFluentSwitchRow("Upcoming Meeting Alert", "Amber header pill & tray badge", _settings.UpcomingAlertEnabled, on =>
+            {
+                _settings.UpcomingAlertEnabled = on;
+                SettingsManager.Save(_settings);
+                _alertLeadRow.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+                UpdateUpcomingAlertUi();
+            });
+            swStack.Children.Add(_swAlert);
+
+            _alertLeadRow = new StackPanel { Margin = new Thickness(0, 2, 0, 6), Visibility = _settings.UpcomingAlertEnabled ? Visibility.Visible : Visibility.Collapsed };
+            var leadGrid = new UniformGrid { Columns = 3 };
+            foreach (int mins in new[] { 5, 10, 15 })
+            {
+                int m = mins;
+                var l = new TextBlock { Text = $"{m} min", FontFamily = UiFont, FontSize = 11, HorizontalAlignment = HorizontalAlignment.Center };
+                var b = CreateRoundedButton(l, cornerRadius: 6, padding: new Thickness(4, 3, 4, 3));
+                b.Margin = new Thickness(m == 5 ? 0 : 3, 0, m == 15 ? 0 : 3, 0);
+                b.Click += (_, _) => { _settings.UpcomingAlertMinutes = m; SettingsManager.Save(_settings); UpdateAlertLeadButtons(); UpdateUpcomingAlertUi(); };
+                _alertLeadButtons.Add((m, b, l));
+                leadGrid.Children.Add(b);
+            }
+            _alertLeadRow.Children.Add(leadGrid);
+            swStack.Children.Add(_alertLeadRow);
+            swStack.Children.Add(CreateHairline());
+
+            _swMonday = BuildFluentSwitchRow("Start Week on Monday", null, _settings.StartWeekOnMonday, on =>
+            {
+                _settings.StartWeekOnMonday = on;
+                SettingsManager.Save(_settings);
+                RebuildMonthGrid();
+            });
+            swStack.Children.Add(_swMonday);
+            swStack.Children.Add(CreateHairline());
+
+            _swStartup = BuildFluentSwitchRow("Start with Windows", null, SettingsManager.IsStartWithWindowsEnabled(), on =>
+            {
+                bool ok = SettingsManager.SetStartWithWindows(on);
+                bool actual = SettingsManager.IsStartWithWindowsEnabled();
+                UpdateFluentSwitchVisual(_swStartup, actual);
+                ShowToast(ok ? (actual ? "Start with Windows enabled" : "Start with Windows disabled") : "Failed updating Windows startup");
+            });
+            swStack.Children.Add(_swStartup);
+            swStack.Children.Add(CreateHairline());
+
+            _swHotkeys = BuildFluentSwitchRow("Global Hotkey", "Ctrl+Alt+K show / hide", _settings.HotkeysEnabled, on =>
+            {
+                _settings.HotkeysEnabled = on;
+                SettingsManager.Save(_settings);
+                ApplyHotkeys();
+            });
+            swStack.Children.Add(_swHotkeys);
+
+            swCard.Child = swStack;
+            stack.Children.Add(swCard);
+
+            // 3. UI Size (This Monitor) — AudioRoute parity [ - ] % [ + ] + 3 presets
+            var scaleCard = CreateSettingsGroupCard();
+            var scaleStack = new StackPanel();
+            var scaleHdr = new Grid { Margin = new Thickness(0, 0, 0, 6) };
+            scaleHdr.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            scaleHdr.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var sTitle = new TextBlock { Text = "UI SIZE (THIS MONITOR)", FontFamily = UiFont, FontSize = 10.5, FontWeight = FontWeights.SemiBold };
+            BindRes(sTitle, TextBlock.ForegroundProperty, "BrushAccent");
+            _settingsMonitorLabel = new TextBlock { Text = "Display 1", FontFamily = UiFont, FontSize = 10.5 };
+            BindRes(_settingsMonitorLabel, TextBlock.ForegroundProperty, "BrushTextSecondary");
+            Grid.SetColumn(sTitle, 0);
+            Grid.SetColumn(_settingsMonitorLabel, 1);
+            scaleHdr.Children.Add(sTitle);
+            scaleHdr.Children.Add(_settingsMonitorLabel);
+            scaleStack.Children.Add(scaleHdr);
+
+            var stepperGrid = new Grid { Margin = new Thickness(0, 0, 0, 6) };
+            stepperGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(44) });
+            stepperGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            stepperGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(44) });
+
+            var minusBtn = CreateRoundedButton(new TextBlock { Text = "−", FontSize = 15, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center }, 7, new Thickness(0, 3, 0, 3));
+            BindRes(minusBtn, Control.BackgroundProperty, "BrushSectionBg");
+            BindRes(minusBtn, Control.BorderBrushProperty, "BrushSectionBorder");
+            BindRes(minusBtn, Control.ForegroundProperty, "BrushTextPrimary");
+            minusBtn.Click += (_, _) => AdjustScale(-10);
+
+            _settingsScalePctText = new TextBlock { Text = "100%", FontFamily = UiFont, FontSize = 12, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center };
+            Typography.SetNumeralAlignment(_settingsScalePctText, FontNumeralAlignment.Tabular);
+            BindRes(_settingsScalePctText, TextBlock.ForegroundProperty, "BrushTextPrimary");
+            var resetScaleBtn = CreateRoundedButton(_settingsScalePctText, 7, new Thickness(0, 5, 0, 5));
+            resetScaleBtn.Margin = new Thickness(6, 0, 6, 0);
+            resetScaleBtn.Background = Brushes.Transparent;
+            BindRes(resetScaleBtn, Control.BorderBrushProperty, "BrushSectionBorder");
+            resetScaleBtn.ToolTip = "Tap to reset to 100% (Ctrl 0)";
+            resetScaleBtn.Click += (_, _) => SetCurrentMonitorScale(100, save: true);
+
+            var plusBtn = CreateRoundedButton(new TextBlock { Text = "+", FontSize = 15, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center }, 7, new Thickness(0, 3, 0, 3));
+            BindRes(plusBtn, Control.BackgroundProperty, "BrushSectionBg");
+            BindRes(plusBtn, Control.BorderBrushProperty, "BrushSectionBorder");
+            BindRes(plusBtn, Control.ForegroundProperty, "BrushTextPrimary");
+            plusBtn.Click += (_, _) => AdjustScale(10);
+
+            Grid.SetColumn(minusBtn, 0);
+            Grid.SetColumn(resetScaleBtn, 1);
+            Grid.SetColumn(plusBtn, 2);
+            stepperGrid.Children.Add(minusBtn);
+            stepperGrid.Children.Add(resetScaleBtn);
+            stepperGrid.Children.Add(plusBtn);
+            scaleStack.Children.Add(stepperGrid);
+
+            var presetGrid = new UniformGrid { Columns = 3 };
+            foreach (var (pct, label) in new[] { (100, "100% Normal"), (125, "125% Touch"), (145, "145% Large") })
+            {
+                int p = pct;
+                var lbl = new TextBlock { Text = label, FontFamily = UiFont, FontSize = 10.5, HorizontalAlignment = HorizontalAlignment.Center };
+                var btn = CreateRoundedButton(lbl, 6, new Thickness(2, 4, 2, 4));
+                btn.Margin = new Thickness(p == 100 ? 0 : 3, 0, p == 145 ? 0 : 3, 0);
+                btn.Click += (_, _) => SetCurrentMonitorScale(p, save: true);
+                _scalePresetButtons.Add((p, btn, lbl));
+                presetGrid.Children.Add(btn);
+            }
+            scaleStack.Children.Add(presetGrid);
+            scaleCard.Child = scaleStack;
+            stack.Children.Add(scaleCard);
+
+            // 4. Appearance (Auto / Dark / Light) with live Windows theme status tag (AudioRoute & CamTune parity)
+            var themeCard = CreateSettingsGroupCard();
+            var themeStack = new StackPanel();
+            var themeHdr = new Grid { Margin = new Thickness(0, 0, 0, 6) };
+            themeHdr.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            themeHdr.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var thTitle = new TextBlock { Text = "APPEARANCE", FontFamily = UiFont, FontSize = 10.5, FontWeight = FontWeights.SemiBold };
+            BindRes(thTitle, TextBlock.ForegroundProperty, "BrushAccent");
+            _themeStatusTag = new TextBlock { FontFamily = UiFont, FontSize = 10.5, VerticalAlignment = VerticalAlignment.Center };
+            BindRes(_themeStatusTag, TextBlock.ForegroundProperty, "BrushTextSecondary");
+            Grid.SetColumn(thTitle, 0);
+            Grid.SetColumn(_themeStatusTag, 1);
+            themeHdr.Children.Add(thTitle);
+            themeHdr.Children.Add(_themeStatusTag);
+            themeStack.Children.Add(themeHdr);
+
+            var themeGrid = new UniformGrid { Columns = 3 };
+            foreach (string mode in new[] { "Auto", "Dark", "Light" })
+            {
+                string m = mode;
+                var lbl = new TextBlock { Text = m, FontFamily = UiFont, FontSize = 11.5, HorizontalAlignment = HorizontalAlignment.Center };
+                var btn = CreateRoundedButton(lbl, 6, new Thickness(4, 5, 4, 5));
+                btn.Margin = new Thickness(m == "Auto" ? 0 : 3, 0, m == "Light" ? 0 : 3, 0);
+                btn.Click += (_, _) =>
+                {
+                    _settings.ThemePreference = m;
+                    SettingsManager.Save(_settings);
+                    ApplyThemeResources();
+                    ApplyThemeVisuals();
+                    string detail = m == "Auto" ? $"Auto ({(_isLightTheme ? "Light" : "Dark")})" : m;
+                    ShowToast($"Theme: {detail}");
+                };
+                _themeButtons.Add((m, btn, lbl));
+                themeGrid.Children.Add(btn);
+            }
+            themeStack.Children.Add(themeGrid);
+            themeCard.Child = themeStack;
+            stack.Children.Add(themeCard);
+
+            // 5. Utility Footer Row
+            var utilGrid = new UniformGrid { Columns = 2, Margin = new Thickness(0, 2, 0, 0) };
+            var resetLbl = new TextBlock { Text = "Reset Position & Size", FontFamily = UiFont, FontSize = 11.5, HorizontalAlignment = HorizontalAlignment.Center };
+            BindRes(resetLbl, TextBlock.ForegroundProperty, "BrushTextPrimary");
+            var resetBtn = CreateRoundedButton(resetLbl, 7, new Thickness(6, 6, 6, 6));
+            resetBtn.Margin = new Thickness(0, 0, 4, 0);
+            BindRes(resetBtn, Control.BackgroundProperty, "BrushControlBg");
+            BindRes(resetBtn, Control.BorderBrushProperty, "BrushSectionBorder");
+            resetBtn.Click += (_, _) => ResetPositionAndSize();
+
+            var quitLbl = new TextBlock { Text = "Quit App", FontFamily = UiFont, FontSize = 11.5, FontWeight = FontWeights.Medium, HorizontalAlignment = HorizontalAlignment.Center };
+            BindRes(quitLbl, TextBlock.ForegroundProperty, "BrushError");
+            var quitBtn = CreateRoundedButton(quitLbl, 7, new Thickness(6, 6, 6, 6));
+            quitBtn.Margin = new Thickness(4, 0, 0, 0);
+            BindRes(quitBtn, Control.BackgroundProperty, "BrushControlBg");
+            BindRes(quitBtn, Control.BorderBrushProperty, "BrushSectionBorder");
+            quitBtn.Click += (_, _) => QuitApp();
+
+            utilGrid.Children.Add(resetBtn);
+            utilGrid.Children.Add(quitBtn);
+            stack.Children.Add(utilGrid);
+
+            outer.Child = stack;
+            UpdateAlertLeadButtons();
+            return outer;
+        }
+
+        private void AttachResizeGrips(Grid host)
+        {
+            Thumb MakeGrip(ResizeEdge edges, Cursor cursor, double w, double h, HorizontalAlignment ha, VerticalAlignment va, Thickness margin, bool allowDoubleClick = false, bool highlightCorner = false)
+            {
+                var t = CreateResizeThumb(cursor, w, h);
+                t.HorizontalAlignment = ha;
+                t.VerticalAlignment = va;
+                t.Margin = margin;
+                if (allowDoubleClick)
+                {
+                    t.ToolTip = "Drag to resize · Double-click for Auto-fit height";
+                    t.PreviewMouseLeftButtonDown += (_, e) =>
+                    {
+                        if (e.ClickCount == 2)
+                        {
+                            ResetHeightToAutoFit();
+                            e.Handled = true;
+                        }
+                    };
+                }
+                if (highlightCorner)
+                {
+                    t.MouseEnter += (_, _) =>
+                    {
+                        if (!_isResizing && _resizeGripVisual != null)
+                        {
+                            _resizeGripVisual.Opacity = 1.0;
+                            BindRes(_resizeGripVisual, Shape.StrokeProperty, "BrushAccent");
+                        }
+                    };
+                    t.MouseLeave += (_, _) =>
+                    {
+                        if (!_isResizing && _resizeGripVisual != null)
+                        {
+                            _resizeGripVisual.Opacity = 0.45;
+                            BindRes(_resizeGripVisual, Shape.StrokeProperty, "BrushTextSecondary");
+                        }
+                    };
+                }
+                t.DragStarted += (_, _) => OnResizeDragStarted(edges);
+                t.DragDelta += (_, _) => OnResizeDragDelta();
+                t.DragCompleted += (_, _) => OnResizeDragCompleted();
+                Panel.SetZIndex(t, 30);
+                return t;
+            }
+
+            // Subtle bottom-right visual grip cue
+            _resizeGripVisual = CreateVectorIcon("M9,4.5 L4.5,9 M9,7.8 L7.8,9", 10, "BrushTextSecondary", strokeWidth: 1.3);
+            _resizeGripVisual.HorizontalAlignment = HorizontalAlignment.Right;
+            _resizeGripVisual.VerticalAlignment = VerticalAlignment.Bottom;
+            _resizeGripVisual.Margin = new Thickness(0, 0, 4, 4);
+            _resizeGripVisual.Opacity = 0.45;
+            _resizeGripVisual.IsHitTestVisible = false;
+
+            host.Children.Add(_resizeGripVisual);
+            // 4 Edges
+            host.Children.Add(MakeGrip(ResizeEdge.Left, Cursors.SizeWE, 7, double.NaN, HorizontalAlignment.Left, VerticalAlignment.Stretch, new Thickness(0, 12, 0, 12)));
+            host.Children.Add(MakeGrip(ResizeEdge.Right, Cursors.SizeWE, 7, double.NaN, HorizontalAlignment.Right, VerticalAlignment.Stretch, new Thickness(0, 12, 0, 12)));
+            host.Children.Add(MakeGrip(ResizeEdge.Top, Cursors.SizeNS, double.NaN, 7, HorizontalAlignment.Stretch, VerticalAlignment.Top, new Thickness(12, 0, 12, 0)));
+            host.Children.Add(MakeGrip(ResizeEdge.Bottom, Cursors.SizeNS, double.NaN, 7, HorizontalAlignment.Stretch, VerticalAlignment.Bottom, new Thickness(12, 0, 12, 0), allowDoubleClick: true));
+            // 4 Corners
+            host.Children.Add(MakeGrip(ResizeEdge.Left | ResizeEdge.Top, Cursors.SizeNWSE, 12, 12, HorizontalAlignment.Left, VerticalAlignment.Top, new Thickness(0)));
+            host.Children.Add(MakeGrip(ResizeEdge.Right | ResizeEdge.Top, Cursors.SizeNESW, 12, 12, HorizontalAlignment.Right, VerticalAlignment.Top, new Thickness(0)));
+            host.Children.Add(MakeGrip(ResizeEdge.Left | ResizeEdge.Bottom, Cursors.SizeNESW, 12, 12, HorizontalAlignment.Left, VerticalAlignment.Bottom, new Thickness(0)));
+            host.Children.Add(MakeGrip(ResizeEdge.Right | ResizeEdge.Bottom, Cursors.SizeNWSE, 14, 14, HorizontalAlignment.Right, VerticalAlignment.Bottom, new Thickness(0), allowDoubleClick: true, highlightCorner: true));
+        }
+
+        #endregion
+
+        #region Events, Sync & Lifecycle
+
+        private void WireEvents()
+        {
+            SourceInitialized += (_, _) =>
+            {
+                _hwnd = new WindowInteropHelper(this).Handle;
+                _wndSource = HwndSource.FromHwnd(_hwnd);
+                _wndSource?.AddHook(WndProc);
+                _hotkeys.Attach(this);
+                RestorePositionAndMonitorScale();
+                ApplyHotkeys();
+            };
+
+            Loaded += (_, _) =>
+            {
+                _alertTickTimer.Start();
+                _bgSyncTimer.Start();
+                _ = _sync.SyncAllAsync();
+            };
+
+            ContentRendered += (_, _) =>
+            {
+                // Re-assert saved physical pixel coordinates once WPF finishes first layout/DPI pass
+                if (_settings.HasPixelPosition)
+                    RestorePositionAndMonitorScale();
+            };
+
+            LocationChanged += (_, _) =>
+            {
+                if (!IsLoaded || _isRestoringPosition || _isMovingWindow || _isResizing) return;
+                _savePosTimer.Stop();
+                _savePosTimer.Start();
+            };
+
+            PreviewKeyDown += (_, e) =>
+            {
+                if ((Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
+                {
+                    if (e.Key == Key.OemPlus || e.Key == Key.Add) { AdjustScale(10); e.Handled = true; }
+                    else if (e.Key == Key.OemMinus || e.Key == Key.Subtract) { AdjustScale(-10); e.Handled = true; }
+                    else if (e.Key == Key.D0 || e.Key == Key.NumPad0) { SetCurrentMonitorScale(100, save: true); e.Handled = true; }
+                }
+                else if (e.Key == Key.Escape)
+                {
+                    if (_settingsOpen) { ToggleSettings(forceOpen: false); e.Handled = true; }
+                    else if (!string.IsNullOrWhiteSpace(_quickInputBox.Text)) { ClearQuickAdd(); e.Handled = true; }
+                }
+            };
+
+            Closing += (_, e) =>
+            {
+                if (!_allowClose)
+                {
+                    e.Cancel = true;
+                    HideToTray();
+                    return;
+                }
+                Cleanup();
+            };
+
+            SystemEvents.UserPreferenceChanged += OnSystemPreferenceChanged;
+            SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
+
+            _sync.EventsChanged += () => Dispatcher.BeginInvoke(() =>
+            {
+                RebuildMonthGrid();
+                RebuildDrawerContent();
+                UpdateUpcomingAlertUi();
+            });
+            _sync.SyncStatusChanged += status => Dispatcher.BeginInvoke(() =>
+            {
+                if (_drawerSyncLabel != null) _drawerSyncLabel.Text = $"↻ {status}";
+                UpdateUpcomingAlertUi();
+            });
+
+            _hotkeys.HotkeyPressed += id => Dispatcher.BeginInvoke(() =>
+            {
+                if (id == HotkeyManager.HotkeyToggleShow)
+                {
+                    if (IsVisible) HideToTray(); else BringToFront();
+                }
+            });
+
+            _tray.ToggleShowRequested += () => Dispatcher.BeginInvoke(() => { if (IsVisible) HideToTray(); else BringToFront(); });
+            _tray.QuickAddRequested += () => Dispatcher.BeginInvoke(() =>
+            {
+                BringToFront();
+                if (_settingsOpen) ToggleSettings(forceOpen: false);
+                _quickInputBox.Focus();
+            });
+            _tray.SyncNowRequested += () => Dispatcher.BeginInvoke(() => _ = TriggerManualSyncAsync());
+            _tray.ToggleTopmostRequested += () => Dispatcher.BeginInvoke(() => SetTopmost(!Topmost));
+            _tray.ToggleStartupRequested += () => Dispatcher.BeginInvoke(() =>
+            {
+                bool next = !SettingsManager.IsStartWithWindowsEnabled();
+                SettingsManager.SetStartWithWindows(next);
+                if (_swStartup != null) UpdateFluentSwitchVisual(_swStartup, SettingsManager.IsStartWithWindowsEnabled());
+            });
+            _tray.ResetPositionAndSizeRequested += () => Dispatcher.BeginInvoke(ResetPositionAndSize);
+            _tray.ExitRequested += () => Dispatcher.BeginInvoke(QuitApp);
+
+            _tray.GetTopmostState = () => Topmost;
+            _tray.GetStartupState = SettingsManager.IsStartWithWindowsEnabled;
+            _tray.GetNextEventSummary = () =>
+            {
+                var vis = GetVisibleCalendarIdSet();
+                var next = _sync.GetNextEventToday(DateTime.Now, vis);
+                return next == null
+                    ? "No more events today"
+                    : $"Next: {next.StartLocal:HH:mm} {next.Title}";
+            };
+        }
+
+        private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+        {
+            if (msg == WmEnterSizeMove)
+            {
+                _isMovingWindow = true;
+            }
+            else if (msg == WmExitSizeMove)
+            {
+                _isMovingWindow = false;
+                Dispatcher.BeginInvoke(() =>
+                {
+                    SyncScaleForCurrentMonitor();
+                    ClampToActiveMonitorWorkArea();
+                    SavePhysicalPosition();
+                });
+            }
+            return IntPtr.Zero;
+        }
+
+        private void OnPeriodicClockTick()
+        {
+            DateTime nowToday = DateTime.Today;
+            if (nowToday != _lastKnownToday)
+            {
+                DateTime prevToday = _lastKnownToday;
+                _lastKnownToday = nowToday;
+                if (_selectedDate.Date == prevToday)
+                {
+                    _selectedDate = nowToday;
+                    _displayYear = nowToday.Year;
+                    _displayMonth = nowToday.Month;
+                }
+                RebuildMonthGrid();
+                RebuildDrawerContent();
+                UpdateQuickPlaceholder();
+                RebuildParsedStrip();
+            }
+            UpdateUpcomingAlertUi();
+        }
+
+        private void OnSystemPreferenceChanged(object sender, UserPreferenceChangedEventArgs e)
+        {
+            if (e.Category != UserPreferenceCategory.General) return;
+            Dispatcher.BeginInvoke(() =>
+            {
+                if (string.Equals(_settings.ThemePreference, "Auto", StringComparison.OrdinalIgnoreCase))
+                {
+                    ApplyThemeResources();
+                    ApplyThemeVisuals();
+                }
+            });
+        }
+
+        private void OnDisplaySettingsChanged(object? sender, EventArgs e)
+        {
+            Dispatcher.BeginInvoke(() =>
+            {
+                SyncScaleForCurrentMonitor();
+                ClampToActiveMonitorWorkArea();
+            });
+        }
+
+        private void ApplyHotkeys()
+        {
+            var failed = _hotkeys.SetEnabled(_settings.HotkeysEnabled);
+            if (failed.Count > 0)
+                ShowToast($"Hotkey conflict: {string.Join(", ", failed)}");
+        }
+
+        public void BringToFront()
+        {
+            if (!IsVisible) Show();
+            if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+            Activate();
+        }
+
+        private void HideToTray()
+        {
+            _pendingUndo = null;
+            _toastBorder.Visibility = Visibility.Collapsed;
+            _toastBorder.IsHitTestVisible = false;
+            Hide();
+        }
+
+        public void PrepareShutdown()
+        {
+            _allowClose = true;
+            Cleanup();
+        }
+
+        private void QuitApp()
+        {
+            _allowClose = true;
+            Close();
+            Application.Current?.Shutdown();
+        }
+
+        private void Cleanup()
+        {
+            SystemEvents.UserPreferenceChanged -= OnSystemPreferenceChanged;
+            SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
+            _savePosTimer.Stop();
+            _saveAliasTimer.Stop();
+            _toastTimer.Stop();
+            _alertTickTimer.Stop();
+            _bgSyncTimer.Stop();
+            FlushPendingAliasSave();
+            FlushPendingOAuthFields();
+            SavePhysicalPosition();
+            _wndSource?.RemoveHook(WndProc);
+            _hotkeys.Dispose();
+            _tray.Dispose();
+            _sync.Dispose();
+        }
+
+        private void FlushPendingAliasSave()
+        {
+            if (!_aliasDirty) return;
+            _aliasDirty = false;
+            SettingsManager.Save(_settings);
+        }
+
+        private void FlushPendingOAuthFields()
+        {
+            if (_outlookClientIdBox == null || _googleClientIdBox == null || _googleClientSecretBox == null) return;
+            bool changed = false;
+            string outId = _outlookClientIdBox.Text.Trim();
+            string gooId = _googleClientIdBox.Text.Trim();
+            if (!string.Equals(_settings.OutlookClientId, outId, StringComparison.Ordinal))
+            {
+                _settings.OutlookClientId = outId;
+                changed = true;
+            }
+            if (!string.Equals(_settings.GoogleClientId, gooId, StringComparison.Ordinal))
+            {
+                _settings.GoogleClientId = gooId;
+                changed = true;
+            }
+            if (changed) SettingsManager.Save(_settings);
+
+            string secret = _googleClientSecretBox.Password.Trim();
+            if (!string.Equals(_sync.GetGoogleClientSecret(), secret, StringComparison.Ordinal))
+                _sync.SetGoogleClientSecret(secret);
+        }
+
+        #endregion
+
+        #region Month Grid, Side Drawer & Style 1 Quick-Add
+
+        private HashSet<string> GetVisibleCalendarIdSet() =>
+            new HashSet<string>(_settings.Calendars.Where(c => c.Visible).Select(c => c.Id), StringComparer.OrdinalIgnoreCase);
+
+        private void StepMonth(int delta)
+        {
+            var dt = new DateTime(_displayYear, _displayMonth, 1).AddMonths(delta);
+            _displayYear = dt.Year;
+            _displayMonth = dt.Month;
+            int maxDay = DateTime.DaysInMonth(_displayYear, _displayMonth);
+            _selectedDate = new DateTime(_displayYear, _displayMonth, Math.Min(_selectedDate.Day, maxDay));
+            RebuildMonthGrid();
+            RebuildDrawerContent();
+            UpdateQuickPlaceholder();
+            RebuildParsedStrip();
+        }
+
+        private void JumpToTodayAndOpenDrawer()
+        {
+            DateTime today = DateTime.Today;
+            _displayYear = today.Year;
+            _displayMonth = today.Month;
+            _selectedDate = today;
+            if (_settingsOpen) ToggleSettings(forceOpen: false);
+            if (!_drawerOpen) ToggleDrawer(forceOpen: true);
+            RebuildMonthGrid();
+            RebuildDrawerContent();
+            UpdateQuickPlaceholder();
+            RebuildParsedStrip();
+        }
+
+        private void UpdateTodayHeroHeader()
+        {
+            DateTime today = DateTime.Today;
+            var (dayAccent, dayFg) = ThemePalette.GetWeekdayTileBrushes(today.DayOfWeek, _isLightTheme);
+            if (_todayTileHeaderBand != null)
+                _todayTileHeaderBand.Background = dayAccent;
+            if (_todayTileBtn != null)
+                _todayTileBtn.BorderBrush = dayAccent;
+            if (_todayTileDow != null)
+            {
+                _todayTileDow.Text = today.ToString("ddd", CultureInfo.InvariantCulture).ToUpperInvariant();
+                _todayTileDow.Foreground = dayFg;
+            }
+            if (_todayTileDay != null)
+                _todayTileDay.Text = today.Day.ToString(CultureInfo.InvariantCulture);
+
+            var displayDt = new DateTime(_displayYear, _displayMonth, 1);
+            if (_monthTitleText != null)
+                _monthTitleText.Text = displayDt.ToString("MMMM", CultureInfo.InvariantCulture);
+            if (_monthYearText != null)
+            {
+                string yr = displayDt.ToString("yyyy", CultureInfo.InvariantCulture);
+                _monthYearText.Text = string.Join("\u200A", yr.ToCharArray());
+            }
+        }
+
+        private void ToggleCalendarVisibility(ConnectedCalendar cal, bool rebuildSettings)
+        {
+            if (cal.Visible && _settings.Calendars.Count(c => c.Visible) <= 1)
+            {
+                ShowToast("At least one calendar must stay visible");
+                return;
+            }
+            cal.Visible = !cal.Visible;
+            SettingsManager.Save(_settings);
+            if (rebuildSettings) RebuildSettingsCalendarList();
+            RebuildMonthGrid();
+            RebuildDrawerContent();
+            UpdateUpcomingAlertUi();
+        }
+
+        private void RebuildMonthCalendarsLegend()
+        {
+            if (_monthCalendarsLegend == null) return;
+            _monthCalendarsLegend.Children.Clear();
+            foreach (var cal in _settings.Calendars)
+            {
+                var item = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+                item.Children.Add(new Ellipse
+                {
+                    Width = 6.5,
+                    Height = 6.5,
+                    Fill = ThemePalette.BrushFromHex(cal.ColorHex),
+                    Margin = new Thickness(0, 0, 4, 0),
+                    VerticalAlignment = VerticalAlignment.Center
+                });
+                var lbl = new TextBlock
+                {
+                    Text = cal.Alias,
+                    FontFamily = UiFont,
+                    FontSize = 10.5,
+                    FontWeight = cal.Visible ? FontWeights.Medium : FontWeights.Normal,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                BindRes(lbl, TextBlock.ForegroundProperty, cal.Visible ? "BrushTextPrimary" : "BrushTextSecondary");
+                item.Children.Add(lbl);
+
+                var btn = CreateRoundedButton(item, cornerRadius: 5, padding: new Thickness(3, 1, 3, 1));
+                btn.Margin = new Thickness(3, 0, 0, 0);
+                btn.Background = Brushes.Transparent;
+                btn.BorderBrush = Brushes.Transparent;
+                btn.Opacity = cal.Visible ? 1.0 : 0.42;
+                btn.ToolTip = cal.Visible ? $"{cal.Alias} ({cal.AccountEmail}) · Click to hide" : $"{cal.Alias} (hidden) · Click to show";
+                var capturedCal = cal;
+                btn.Click += (_, _) => ToggleCalendarVisibility(capturedCal, rebuildSettings: false);
+                _monthCalendarsLegend.Children.Add(btn);
+            }
+        }
+
+        private void RebuildMonthGrid()
+        {
+            UpdateTodayHeroHeader();
+            RebuildMonthCalendarsLegend();
+            _daysGrid.Children.Clear();
+
+            string[] headers = _settings.StartWeekOnMonday
+                ? new[] { "Mo", "Tu", "We", "Th", "Fr", "Sa", "Su" }
+                : new[] { "Su", "Mo", "Tu", "We", "Th", "Fr", "Sa" };
+
+            foreach (string w in headers)
+            {
+                bool isWeekendCol = w == "Sa" || w == "Su";
+                var tb = new TextBlock
+                {
+                    Text = w,
+                    FontFamily = UiFont,
+                    FontSize = 10.5,
+                    FontWeight = FontWeights.Medium,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Margin = new Thickness(0, 0, 0, 2),
+                    Opacity = isWeekendCol ? 0.90 : 0.72
+                };
+                BindRes(tb, TextBlock.ForegroundProperty, isWeekendCol ? "BrushWeekendText" : "BrushTextSecondary");
+                _daysGrid.Children.Add(tb);
+            }
+
+            DateTime firstOfMonth = new DateTime(_displayYear, _displayMonth, 1);
+            int firstDow = (int)firstOfMonth.DayOfWeek;
+            int lead = _settings.StartWeekOnMonday ? ((firstDow + 6) % 7) : firstDow;
+            int daysInMonth = DateTime.DaysInMonth(_displayYear, _displayMonth);
+            DateTime prevMonth = firstOfMonth.AddMonths(-1);
+            int prevDays = DateTime.DaysInMonth(prevMonth.Year, prevMonth.Month);
+            DateTime today = DateTime.Today;
+
+            var cells = new List<(DateTime Date, bool Outside)>();
+            for (int i = lead - 1; i >= 0; i--)
+                cells.Add((new DateTime(prevMonth.Year, prevMonth.Month, prevDays - i), true));
+            for (int d = 1; d <= daysInMonth; d++)
+                cells.Add((new DateTime(_displayYear, _displayMonth, d), false));
+            DateTime nextMonth = firstOfMonth.AddMonths(1);
+            int tailDay = 1;
+            while (cells.Count % 7 != 0)
+                cells.Add((new DateTime(nextMonth.Year, nextMonth.Month, tailDay++), true));
+
+            double cellH = (_settings.CustomHeightDip ?? 0) >= 350 ? 32 : 26;
+
+            foreach (var cell in cells)
+            {
+                bool isSel = !cell.Outside && cell.Date == _selectedDate.Date;
+                bool isToday = !cell.Outside && cell.Date == today;
+                bool isWeekend = cell.Date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday;
+                var dots = cell.Outside ? new List<string>() : _sync.GetDotColorsForDate(cell.Date, _settings.Calendars);
+
+                var stack = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
+                var num = new TextBlock
+                {
+                    Text = cell.Date.Day.ToString(CultureInfo.InvariantCulture),
+                    FontFamily = UiFont,
+                    FontSize = 11.5,
+                    FontWeight = isSel ? FontWeights.SemiBold : FontWeights.Medium,
+                    HorizontalAlignment = HorizontalAlignment.Center
+                };
+                Typography.SetNumeralAlignment(num, FontNumeralAlignment.Tabular);
+                string numBrushKey = isSel
+                    ? "BrushAccentFg"
+                    : (cell.Outside ? "BrushTextSecondary" : (isWeekend ? "BrushWeekendText" : "BrushTextPrimary"));
+                BindRes(num, TextBlock.ForegroundProperty, numBrushKey);
+                stack.Children.Add(num);
+
+                var dotRow = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Height = 5, Margin = new Thickness(0, 1, 0, 0) };
+                foreach (string hex in dots)
+                {
+                    var dEl = new Ellipse { Width = 4, Height = 4, Margin = new Thickness(1, 0, 1, 0) };
+                    if (isSel) BindRes(dEl, Shape.FillProperty, "BrushAccentFg");
+                    else dEl.Fill = ThemePalette.BrushFromHex(hex);
+                    dotRow.Children.Add(dEl);
+                }
+                stack.Children.Add(dotRow);
+
+                var btn = CreateRoundedButton(stack, cornerRadius: 6, padding: new Thickness(0));
+                btn.Height = cellH;
+                btn.Margin = new Thickness(1);
+                btn.Opacity = cell.Outside ? 0.35 : 1.0;
+                btn.IsEnabled = !cell.Outside;
+
+                if (isSel)
+                {
+                    BindRes(btn, Control.BackgroundProperty, "BrushAccent");
+                    BindRes(btn, Control.BorderBrushProperty, "BrushAccent");
+                }
+                else if (isToday)
+                {
+                    BindRes(btn, Control.BackgroundProperty, "BrushAccentBg");
+                    BindRes(btn, Control.BorderBrushProperty, "BrushAccent");
+                }
+                else
+                {
+                    btn.Background = Brushes.Transparent;
+                    btn.BorderBrush = Brushes.Transparent;
+                }
+
+                DateTime captured = cell.Date;
+                btn.Click += (_, _) =>
+                {
+                    _selectedDate = captured;
+                    if (!_drawerOpen) ToggleDrawer(forceOpen: true);
+                    RebuildMonthGrid();
+                    RebuildDrawerContent();
+                    UpdateQuickPlaceholder();
+                    RebuildParsedStrip();
+                };
+
+                _daysGrid.Children.Add(btn);
+            }
+        }
+
+        private void RebuildDrawerContent()
+        {
+            _drawerDayTitle.Text = _selectedDate.ToString("ddd, MMM d", CultureInfo.InvariantCulture);
+            var visIds = GetVisibleCalendarIdSet();
+            var events = _sync.GetEventsForDate(_selectedDate, visIds);
+            _drawerCountBadge.Text = events.Count.ToString(CultureInfo.InvariantCulture);
+
+            _drawerEventsList.Children.Clear();
+            if (events.Count == 0)
+            {
+                var empty = new TextBlock
+                {
+                    Text = $"No schedules on {_selectedDate:MMM d}.\nType in the bottom bar to add one.",
+                    FontFamily = UiFont,
+                    FontSize = 11.5,
+                    TextAlignment = TextAlignment.Center,
+                    TextWrapping = TextWrapping.Wrap,
+                    Margin = new Thickness(8, 28, 8, 8)
+                };
+                BindRes(empty, TextBlock.ForegroundProperty, "BrushTextSecondary");
+                _drawerEventsList.Children.Add(empty);
+            }
+            else
+            {
+                foreach (var ev in events)
+                {
+                    _drawerEventsList.Children.Add(CreateAgendaEventRow(ev, visIds));
+                }
+            }
+
+            _drawerLegendPanel.Children.Clear();
+            foreach (var cal in _settings.Calendars.Where(c => c.Visible))
+            {
+                var item = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
+                item.Children.Add(new Ellipse { Width = 7, Height = 7, Fill = ThemePalette.BrushFromHex(cal.ColorHex), Margin = new Thickness(0, 0, 4, 0) });
+                var lbl = new TextBlock { Text = cal.Alias, FontFamily = UiFont, FontSize = 10.5 };
+                BindRes(lbl, TextBlock.ForegroundProperty, "BrushTextSecondary");
+                item.Children.Add(lbl);
+                _drawerLegendPanel.Children.Add(item);
+            }
+        }
+
+        private Border CreateAgendaEventRow(CalendarEvent ev, ISet<string> visIds)
+        {
+            var rowBorder = new Border
+            {
+                CornerRadius = new CornerRadius(8),
+                BorderThickness = new Thickness(1),
+                Padding = new Thickness(8, 6, 6, 6),
+                Margin = new Thickness(0, 0, 0, 5)
+            };
+            BindRes(rowBorder, Border.BackgroundProperty, "BrushControlBg");
+            BindRes(rowBorder, Border.BorderBrushProperty, "BrushSectionBorder");
+
+            var grid = new Grid();
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            var dots = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 7, 0) };
+            foreach (string cid in ev.CalendarIds.Where(id => visIds.Contains(id)))
+            {
+                var cal = _settings.Calendars.FirstOrDefault(c => string.Equals(c.Id, cid, StringComparison.OrdinalIgnoreCase));
+                string hex = cal?.ColorHex ?? "#60CDFF";
+                dots.Children.Add(new Ellipse { Width = 7, Height = 7, Fill = ThemePalette.BrushFromHex(hex), Margin = new Thickness(0, 0, 2, 0), ToolTip = cal?.Alias ?? "Calendar" });
+            }
+            Grid.SetColumn(dots, 0);
+            grid.Children.Add(dots);
+
+            var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            var title = new TextBlock
+            {
+                Text = ev.Title,
+                FontFamily = UiFont,
+                FontSize = 12,
+                FontWeight = FontWeights.Medium,
+                TextTrimming = TextTrimming.CharacterEllipsis
+            };
+            BindRes(title, TextBlock.ForegroundProperty, "BrushTextPrimary");
+            info.Children.Add(title);
+
+            string timeText = ev.IsAllDay
+                ? "All day"
+                : $"{ev.StartLocal:HH:mm}–{ev.EndLocal:HH:mm} · {NaturalTimeParser.FormatDuration(ev.DurationMinutes)}";
+            var sub = new TextBlock { Text = timeText, FontFamily = UiFont, FontSize = 10.5 };
+            Typography.SetNumeralAlignment(sub, FontNumeralAlignment.Tabular);
+            BindRes(sub, TextBlock.ForegroundProperty, "BrushTextSecondary");
+            info.Children.Add(sub);
+
+            Grid.SetColumn(info, 1);
+            grid.Children.Add(info);
+
+            var delLbl = new TextBlock { Text = "×", FontFamily = UiFont, FontSize = 13 };
+            BindRes(delLbl, TextBlock.ForegroundProperty, "BrushTextSecondary");
+            var delBtn = CreateRoundedButton(delLbl, cornerRadius: 5, padding: new Thickness(5, 1, 5, 1));
+            delBtn.Background = Brushes.Transparent;
+            delBtn.BorderBrush = Brushes.Transparent;
+            delBtn.ToolTip = ev.CalendarIds.Count > 1 ? "Delete from all linked calendars" : "Delete event";
+            var captured = ev;
+            delBtn.Click += (_, _) => _ = DeleteEventWithUndoAsync(captured);
+            Grid.SetColumn(delBtn, 2);
+            grid.Children.Add(delBtn);
+
+            rowBorder.Child = grid;
+            return rowBorder;
+        }
+
+        private void UpdateQuickPlaceholder()
+        {
+            if (_quickPlaceholder == null) return;
+            _quickPlaceholder.Text = $"Quick add {_selectedDate:MMM d}: Dentist 14:30 1h…";
+        }
+
+        private void OnQuickInputChanged()
+        {
+            bool hasText = !string.IsNullOrWhiteSpace(_quickInputBox.Text);
+            _quickPlaceholder.Visibility = hasText ? Visibility.Collapsed : Visibility.Visible;
+            _quickClearBtn.Visibility = hasText ? Visibility.Visible : Visibility.Collapsed;
+            BindRes(_quickInputBorder, Border.BorderBrushProperty, hasText ? "BrushAccent" : "BrushControlBorder");
+            if (!hasText)
+            {
+                _overrideStartMin = null;
+                _overrideDurMin = null;
+                _overrideCalIds = null;
+                _timePickerOpen = false;
+                _calPickerOpen = false;
+            }
+            RebuildParsedStrip();
+        }
+
+        private void ClearQuickAdd()
+        {
+            _overrideStartMin = null;
+            _overrideDurMin = null;
+            _overrideCalIds = null;
+            _timePickerOpen = false;
+            _calPickerOpen = false;
+            _quickInputBox.Text = string.Empty;
+            RebuildParsedStrip();
+        }
+
+        private ParsedScheduleDraft CurrentDraft() => NaturalTimeParser.Parse(
+            _quickInputBox.Text,
+            _selectedDate,
+            DateTime.Now,
+            _settings.Calendars,
+            _settings.DefaultNoTimeMode,
+            _overrideStartMin,
+            _overrideDurMin,
+            _overrideCalIds);
+
+        private void RebuildParsedStrip()
+        {
+            if (_parsedCardBorder == null) return;
+            if (_settingsOpen || string.IsNullOrWhiteSpace(_quickInputBox.Text))
+            {
+                _parsedCardBorder.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            var draft = CurrentDraft();
+            var selectedCals = draft.TargetCalendarIds
+                .Select(id => _settings.Calendars.FirstOrDefault(c => string.Equals(c.Id, id, StringComparison.OrdinalIgnoreCase)))
+                .Where(c => c != null)
+                .Cast<ConnectedCalendar>()
+                .ToList();
+            if (selectedCals.Count == 0 && _settings.Calendars.Count > 0)
+                selectedCals.Add(_settings.Calendars[0]);
+
+            var firstColorHex = selectedCals.Count > 0 ? selectedCals[0].ColorHex : "#60CDFF";
+            var firstBrush = ThemePalette.BrushFromHex(firstColorHex);
+            var firstTint = ThemePalette.BrushFromHex(firstColorHex, alpha: 42);
+            bool isMulti = selectedCals.Count > 1;
+            bool allSelected = selectedCals.Count == _settings.Calendars.Count && _settings.Calendars.Count > 1;
+
+            _parsedCardHost.Children.Clear();
+
+            var container = new Grid();
+            container.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3.5) });
+            container.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+            // Left 3.5px accent stripe (solid or vertical gradient when multiple calendars selected)
+            Brush stripeBrush;
+            if (isMulti)
+            {
+                var grad = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1) };
+                for (int i = 0; i < selectedCals.Count; i++)
+                {
+                    double off = selectedCals.Count == 1 ? 0 : (double)i / (selectedCals.Count - 1);
+                    grad.GradientStops.Add(new GradientStop(ThemePalette.BrushFromHex(selectedCals[i].ColorHex).Color, off));
+                }
+                stripeBrush = grad;
+            }
+            else stripeBrush = firstBrush;
+
+            var stripe = new Border { Background = stripeBrush, CornerRadius = new CornerRadius(10, 0, 0, 10) };
+            Grid.SetColumn(stripe, 0);
+            container.Children.Add(stripe);
+
+            var content = new StackPanel { Margin = new Thickness(9, 8, 9, 8) };
+
+            // ROW 1: Parsed Title + Single Smart Calendar Pill (v1.1)
+            var row1 = new Grid();
+            row1.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row1.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            var titleTb = new TextBlock
+            {
+                Text = draft.Title,
+                FontFamily = UiFont,
+                FontSize = 12,
+                FontWeight = FontWeights.SemiBold,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            BindRes(titleTb, TextBlock.ForegroundProperty, "BrushTextPrimary");
+            Grid.SetColumn(titleTb, 0);
+            row1.Children.Add(titleTb);
+
+            var pillContent = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            foreach (var c in selectedCals.Take(3))
+            {
+                pillContent.Children.Add(new Ellipse { Width = 6, Height = 6, Fill = ThemePalette.BrushFromHex(c.ColorHex), Margin = new Thickness(0, 0, 3, 0) });
+            }
+            string pillText = allSelected
+                ? "All"
+                : (selectedCals.Count == 1 ? selectedCals[0].Alias : $"{selectedCals.Count} cals");
+            var pillLbl = new TextBlock
+            {
+                Text = _settings.Calendars.Count >= 3 ? $"{pillText} ▾" : pillText,
+                FontFamily = UiFont,
+                FontSize = 10.5,
+                FontWeight = FontWeights.SemiBold
+            };
+            if (isMulti) BindRes(pillLbl, TextBlock.ForegroundProperty, "BrushTextPrimary");
+            else pillLbl.Foreground = firstBrush;
+            pillContent.Children.Add(pillLbl);
+
+            var calPillBtn = CreateRoundedButton(pillContent, cornerRadius: 10, padding: new Thickness(7, 2, 7, 2));
+            calPillBtn.Margin = new Thickness(8, 0, 0, 0);
+            calPillBtn.Background = isMulti ? (Brush)FindResource("BrushControlBg") : firstTint;
+            calPillBtn.BorderBrush = isMulti ? (Brush)FindResource("BrushAccent") : firstBrush;
+            calPillBtn.ToolTip = _settings.Calendars.Count == 2
+                ? "Click to cycle: Calendar 1 → Calendar 2 → All"
+                : "Click to choose target calendars";
+            calPillBtn.Click += (_, _) => OnCalendarPillClick();
+            Grid.SetColumn(calPillBtn, 1);
+            row1.Children.Add(calPillBtn);
+            content.Children.Add(row1);
+
+            // Optional inline multi-check row when 3+ calendars connected and pill clicked
+            if (_calPickerOpen && _settings.Calendars.Count >= 3)
+            {
+                var multiRow = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
+                foreach (var cal in _settings.Calendars)
+                {
+                    bool act = draft.TargetCalendarIds.Contains(cal.Id, StringComparer.OrdinalIgnoreCase);
+                    var sp = new StackPanel { Orientation = Orientation.Horizontal };
+                    sp.Children.Add(new Ellipse { Width = 6, Height = 6, Fill = ThemePalette.BrushFromHex(cal.ColorHex), Opacity = act ? 1.0 : 0.4, Margin = new Thickness(0, 0, 4, 0) });
+                    var l = new TextBlock { Text = cal.Alias, FontFamily = UiFont, FontSize = 10.5, FontWeight = act ? FontWeights.SemiBold : FontWeights.Normal };
+                    if (act) l.Foreground = ThemePalette.BrushFromHex(cal.ColorHex);
+                    else BindRes(l, TextBlock.ForegroundProperty, "BrushTextSecondary");
+                    sp.Children.Add(l);
+
+                    var cb = CreateRoundedButton(sp, 6, new Thickness(6, 2, 6, 2));
+                    cb.Margin = new Thickness(0, 0, 4, 4);
+                    cb.Background = act ? ThemePalette.BrushFromHex(cal.ColorHex, 36) : (Brush)FindResource("BrushControlBg");
+                    cb.BorderBrush = act ? ThemePalette.BrushFromHex(cal.ColorHex) : (Brush)FindResource("BrushControlBorder");
+                    string cid = cal.Id;
+                    cb.Click += (_, _) => ToggleMultiTargetCal(cid);
+                    multiRow.Children.Add(cb);
+                }
+
+                var allBtnLbl = new TextBlock { Text = "All", FontFamily = UiFont, FontSize = 10.5, FontWeight = FontWeights.SemiBold };
+                BindRes(allBtnLbl, TextBlock.ForegroundProperty, allSelected ? "BrushAccentFg" : "BrushTextPrimary");
+                var allBtn = CreateRoundedButton(allBtnLbl, 6, new Thickness(7, 2, 7, 2));
+                allBtn.Margin = new Thickness(0, 0, 0, 4);
+                BindRes(allBtn, Control.BackgroundProperty, allSelected ? "BrushAccent" : "BrushControlBg");
+                BindRes(allBtn, Control.BorderBrushProperty, allSelected ? "BrushAccent" : "BrushControlBorder");
+                allBtn.Click += (_, _) => { _overrideCalIds = _settings.Calendars.Select(c => c.Id).ToList(); RebuildParsedStrip(); };
+                multiRow.Children.Add(allBtn);
+
+                content.Children.Add(multiRow);
+            }
+
+            // ROW 2: Strictly Single-Line Date | Time + Fixed 4-Slot Duration Bar
+            var row2 = new Grid { Margin = new Thickness(0, 7, 0, 0) };
+            row2.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row2.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            var metaLeft = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            metaLeft.Children.Add(CreateVectorIcon(GeoCal, 11, "BrushTextSecondary", 1.8));
+            var dateTb = new TextBlock
+            {
+                Text = draft.TargetDate.ToString("MMM d", CultureInfo.InvariantCulture),
+                FontFamily = UiFont,
+                FontSize = 11.5,
+                Margin = new Thickness(4, 0, 6, 0),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            BindRes(dateTb, TextBlock.ForegroundProperty, "BrushTextSecondary");
+            metaLeft.Children.Add(dateTb);
+
+            var divLine = new Border { Width = 1, Height = 12, Margin = new Thickness(0, 0, 6, 0) };
+            BindRes(divLine, Border.BackgroundProperty, "BrushSectionBorder");
+            metaLeft.Children.Add(divLine);
+
+            string timeStr = draft.IsAllDay
+                ? "All day"
+                : $"{NaturalTimeParser.FormatMinutes(draft.StartMinutes ?? 540)}–{NaturalTimeParser.FormatMinutes((draft.StartMinutes ?? 540) + draft.DurationMinutes)}";
+
+            var timeStack = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            var clkIcon = CreateVectorIcon(GeoClock, 11, "BrushAccent", 1.8);
+            clkIcon.Stroke = firstBrush;
+            timeStack.Children.Add(clkIcon);
+            var timeTb = new TextBlock
+            {
+                Text = $"{timeStr} ▾",
+                FontFamily = UiFont,
+                FontSize = 11.5,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = firstBrush,
+                Margin = new Thickness(4, 0, 0, 0),
+                TextWrapping = TextWrapping.NoWrap
+            };
+            Typography.SetNumeralAlignment(timeTb, FontNumeralAlignment.Tabular);
+            timeStack.Children.Add(timeTb);
+
+            var timeBtn = CreateRoundedButton(timeStack, 6, new Thickness(6, 2, 6, 2));
+            timeBtn.Background = draft.IsGuessedTime ? Brushes.Transparent : firstTint;
+            timeBtn.BorderBrush = draft.IsGuessedTime ? firstBrush : Brushes.Transparent;
+            timeBtn.ToolTip = "Click for duration & start-time picker · Scroll wheel ±15m";
+            timeBtn.Click += (_, _) => { _timePickerOpen = !_timePickerOpen; if (_timePickerOpen) _calPickerOpen = false; RebuildParsedStrip(); };
+            timeBtn.PreviewMouseWheel += (_, e) => { NudgeStartTime(e.Delta > 0 ? 15 : -15); e.Handled = true; };
+            metaLeft.Children.Add(timeBtn);
+
+            Grid.SetColumn(metaLeft, 0);
+            row2.Children.Add(metaLeft);
+
+            // Fixed 4-slot duration bar (30m | 1h | Day | [Custom or ...])
+            var durGroupBorder = new Border { CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), Padding = new Thickness(2), VerticalAlignment = VerticalAlignment.Center };
+            BindRes(durGroupBorder, Border.BackgroundProperty, "BrushControlBg");
+            BindRes(durGroupBorder, Border.BorderBrushProperty, "BrushControlBorder");
+            var durRow = new StackPanel { Orientation = Orientation.Horizontal };
+
+            foreach (var (mins, label) in new[] { (30, "30m"), (60, "1h"), (0, "Day") })
+            {
+                int m = mins;
+                bool act = draft.DurationMinutes == m;
+                var l = new TextBlock { Text = label, FontFamily = UiFont, FontSize = 10.5, FontWeight = act ? FontWeights.SemiBold : FontWeights.Normal };
+                if (act) l.Foreground = firstBrush; else BindRes(l, TextBlock.ForegroundProperty, "BrushTextSecondary");
+                var b = CreateRoundedButton(l, 4, new Thickness(5, 2, 5, 2));
+                b.Background = act ? firstTint : Brushes.Transparent;
+                b.BorderBrush = Brushes.Transparent;
+                b.Click += (_, _) => { _overrideDurMin = m; RebuildParsedStrip(); };
+                durRow.Children.Add(b);
+            }
+
+            bool isCustomDur = draft.DurationMinutes != 30 && draft.DurationMinutes != 60 && draft.DurationMinutes != 0;
+            var slot4Lbl = new TextBlock
+            {
+                Text = isCustomDur ? NaturalTimeParser.FormatDuration(draft.DurationMinutes) : "⋯",
+                FontFamily = UiFont,
+                FontSize = 10.5,
+                FontWeight = isCustomDur ? FontWeights.SemiBold : FontWeights.Normal
+            };
+            if (isCustomDur) slot4Lbl.Foreground = firstBrush;
+            else BindRes(slot4Lbl, TextBlock.ForegroundProperty, "BrushTextSecondary");
+            var slot4Btn = CreateRoundedButton(slot4Lbl, 4, new Thickness(isCustomDur ? 5 : 4, 2, isCustomDur ? 5 : 4, 2));
+            slot4Btn.Background = isCustomDur ? firstTint : Brushes.Transparent;
+            slot4Btn.BorderBrush = Brushes.Transparent;
+            slot4Btn.ToolTip = "Duration & Quick Start Time picker";
+            slot4Btn.Click += (_, _) => { _timePickerOpen = !_timePickerOpen; if (_timePickerOpen) _calPickerOpen = false; RebuildParsedStrip(); };
+            durRow.Children.Add(slot4Btn);
+
+            durGroupBorder.Child = durRow;
+            Grid.SetColumn(durGroupBorder, 1);
+            row2.Children.Add(durGroupBorder);
+            content.Children.Add(row2);
+
+            // Expandable 1-Row 5-Duration Strip + 4x2 Quick Start Time Grid
+            if (_timePickerOpen)
+            {
+                var pickerBorder = new Border { BorderThickness = new Thickness(0, 1, 0, 0), Margin = new Thickness(0, 8, 0, 0), Padding = new Thickness(0, 7, 0, 0) };
+                BindRes(pickerBorder, Border.BorderBrushProperty, "BrushSectionBorder");
+                var pickerStack = new StackPanel();
+
+                // 1-Row Duration Strip (15m | 30m | 1h | 2h | Day)
+                var dLine = new Grid { Margin = new Thickness(0, 0, 0, 7) };
+                dLine.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                dLine.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                var dLbl = new TextBlock { Text = "Duration", FontFamily = UiFont, FontSize = 10.5, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
+                BindRes(dLbl, TextBlock.ForegroundProperty, "BrushTextSecondary");
+                Grid.SetColumn(dLbl, 0);
+                dLine.Children.Add(dLbl);
+
+                var dGrid = new UniformGrid { Columns = 5 };
+                foreach (var (mins, label) in new[] { (15, "15m"), (30, "30m"), (60, "1h"), (120, "2h"), (0, "Day") })
+                {
+                    int m = mins;
+                    bool act = draft.DurationMinutes == m;
+                    var tl = new TextBlock { Text = label, FontFamily = UiFont, FontSize = 10.5, FontWeight = act ? FontWeights.SemiBold : FontWeights.Normal, HorizontalAlignment = HorizontalAlignment.Center };
+                    BindRes(tl, TextBlock.ForegroundProperty, act ? "BrushAccentFg" : "BrushTextPrimary");
+                    var tb = CreateRoundedButton(tl, 5, new Thickness(2, 3, 2, 3));
+                    tb.Margin = new Thickness(2, 0, 2, 0);
+                    BindRes(tb, Control.BackgroundProperty, act ? "BrushAccent" : "BrushControlBg");
+                    BindRes(tb, Control.BorderBrushProperty, act ? "BrushAccent" : "BrushControlBorder");
+                    tb.Click += (_, _) => { _overrideDurMin = m; RebuildParsedStrip(); };
+                    dGrid.Children.Add(tb);
+                }
+                Grid.SetColumn(dGrid, 1);
+                dLine.Children.Add(dGrid);
+                pickerStack.Children.Add(dLine);
+
+                // Start Time Header + -15m / +15m nudge
+                var tHdr = new Grid { Margin = new Thickness(0, 0, 0, 5) };
+                tHdr.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                tHdr.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                var tLbl = new TextBlock { Text = "Quick Start Time", FontFamily = UiFont, FontSize = 10.5, VerticalAlignment = VerticalAlignment.Center };
+                BindRes(tLbl, TextBlock.ForegroundProperty, "BrushTextSecondary");
+                Grid.SetColumn(tLbl, 0);
+                tHdr.Children.Add(tLbl);
+
+                var nudgePanel = new StackPanel { Orientation = Orientation.Horizontal };
+                foreach (var (delta, label) in new[] { (-15, "−15m"), (15, "+15m") })
+                {
+                    int d = delta;
+                    var nl = new TextBlock { Text = label, FontFamily = UiFont, FontSize = 10.5 };
+                    BindRes(nl, TextBlock.ForegroundProperty, "BrushTextPrimary");
+                    var nb = CreateRoundedButton(nl, 5, new Thickness(6, 2, 6, 2));
+                    nb.Margin = new Thickness(4, 0, 0, 0);
+                    BindRes(nb, Control.BackgroundProperty, "BrushControlBg");
+                    BindRes(nb, Control.BorderBrushProperty, "BrushControlBorder");
+                    nb.Click += (_, _) => NudgeStartTime(d);
+                    nudgePanel.Children.Add(nb);
+                }
+                Grid.SetColumn(nudgePanel, 1);
+                tHdr.Children.Add(nudgePanel);
+                pickerStack.Children.Add(tHdr);
+
+                // 4x2 Quick Start Time Grid
+                var slotsGrid = new UniformGrid { Columns = 4 };
+                foreach (int mins in QuickStartSlots)
+                {
+                    int m = mins;
+                    bool act = !draft.IsAllDay && draft.StartMinutes == m;
+                    var sl = new TextBlock { Text = NaturalTimeParser.FormatMinutes(m), FontFamily = UiFont, FontSize = 11, FontWeight = act ? FontWeights.SemiBold : FontWeights.Normal, HorizontalAlignment = HorizontalAlignment.Center };
+                    Typography.SetNumeralAlignment(sl, FontNumeralAlignment.Tabular);
+                    BindRes(sl, TextBlock.ForegroundProperty, act ? "BrushAccentFg" : "BrushTextPrimary");
+                    var sb = CreateRoundedButton(sl, 5, new Thickness(2, 4, 2, 4));
+                    sb.Margin = new Thickness(2);
+                    BindRes(sb, Control.BackgroundProperty, act ? "BrushAccent" : "BrushControlBg");
+                    BindRes(sb, Control.BorderBrushProperty, act ? "BrushAccent" : "BrushControlBorder");
+                    sb.Click += (_, _) =>
+                    {
+                        _overrideStartMin = m;
+                        if (_overrideDurMin == 0) _overrideDurMin = 30;
+                        _timePickerOpen = false;
+                        RebuildParsedStrip();
+                    };
+                    slotsGrid.Children.Add(sb);
+                }
+                pickerStack.Children.Add(slotsGrid);
+                pickerBorder.Child = pickerStack;
+                content.Children.Add(pickerBorder);
+            }
+
+            Grid.SetColumn(content, 1);
+            container.Children.Add(content);
+            _parsedCardHost.Children.Add(container);
+            _parsedCardBorder.Visibility = Visibility.Visible;
+        }
+
+        private void OnCalendarPillClick()
+        {
+            var all = _settings.Calendars.Select(c => c.Id).ToList();
+            if (all.Count <= 1) return;
+            if (all.Count == 2)
+            {
+                var cur = CurrentDraft().TargetCalendarIds;
+                if (cur.Count == 1 && string.Equals(cur[0], all[0], StringComparison.OrdinalIgnoreCase))
+                    _overrideCalIds = new List<string> { all[1] };
+                else if (cur.Count == 1 && string.Equals(cur[0], all[1], StringComparison.OrdinalIgnoreCase))
+                    _overrideCalIds = new List<string> { all[0], all[1] };
+                else
+                    _overrideCalIds = new List<string> { all[0] };
+                _calPickerOpen = false;
+                RebuildParsedStrip();
+            }
+            else
+            {
+                _calPickerOpen = !_calPickerOpen;
+                if (_calPickerOpen) _timePickerOpen = false;
+                RebuildParsedStrip();
+            }
+        }
+
+        private void ToggleMultiTargetCal(string calId)
+        {
+            var cur = CurrentDraft().TargetCalendarIds.ToList();
+            int idx = cur.FindIndex(id => string.Equals(id, calId, StringComparison.OrdinalIgnoreCase));
+            if (idx >= 0)
+            {
+                if (cur.Count <= 1) { ShowToast("At least one calendar must stay selected"); return; }
+                cur.RemoveAt(idx);
+            }
+            else cur.Add(calId);
+            _overrideCalIds = cur;
+            RebuildParsedStrip();
+        }
+
+        private void NudgeStartTime(int deltaMinutes)
+        {
+            var cur = CurrentDraft();
+            int baseMin = cur.StartMinutes ?? (9 * 60);
+            _overrideStartMin = Math.Clamp(baseMin + deltaMinutes, 0, 23 * 60 + 45);
+            if (_overrideDurMin == 0) _overrideDurMin = 30;
+            RebuildParsedStrip();
+        }
+
+        private async Task CommitQuickAddAsync()
+        {
+            if (string.IsNullOrWhiteSpace(_quickInputBox.Text))
+            {
+                _quickInputBox.Focus();
+                return;
+            }
+            var draft = CurrentDraft();
+            ClearQuickAdd();
+            var created = await _sync.CreateEventAsync(draft);
+
+            _displayYear = draft.TargetDate.Year;
+            _displayMonth = draft.TargetDate.Month;
+            _selectedDate = draft.TargetDate;
+            if (!_drawerOpen) ToggleDrawer(forceOpen: true);
+
+            RebuildMonthGrid();
+            RebuildDrawerContent();
+            UpdateQuickPlaceholder();
+            UpdateUpcomingAlertUi();
+
+            string targetSummary = string.Join(" + ", created.CalendarIds.Select(id =>
+                _settings.Calendars.FirstOrDefault(c => string.Equals(c.Id, id, StringComparison.OrdinalIgnoreCase))?.Alias ?? "Cal"));
+            ShowToast($"Added \"{created.Title}\" → {targetSummary}", undoPayload: (true, created));
+        }
+
+        private async Task DeleteEventWithUndoAsync(CalendarEvent ev)
+        {
+            await _sync.DeleteEventAsync(ev);
+            UpdateUpcomingAlertUi();
+            ShowToast($"Deleted \"{ev.Title}\"", undoPayload: (false, ev));
+        }
+
+        private async Task UndoLastActionAsync()
+        {
+            if (!_pendingUndo.HasValue) return;
+            var (isAdd, ev) = _pendingUndo.Value;
+            _pendingUndo = null;
+            _toastBorder.Visibility = Visibility.Collapsed;
+            _toastBorder.IsHitTestVisible = false;
+
+            if (isAdd)
+            {
+                await _sync.DeleteEventAsync(ev);
+                ShowToast($"Undid \"{ev.Title}\"");
+            }
+            else
+            {
+                await _sync.RestoreEventAsync(ev);
+                ShowToast($"Restored \"{ev.Title}\"");
+            }
+            UpdateUpcomingAlertUi();
+        }
+
+        private async Task TriggerManualSyncAsync()
+        {
+            await _sync.SyncAllAsync();
+            ShowToast("Calendars synced");
+        }
+
+        private void UpdateUpcomingAlertUi()
+        {
+            UpdateTodayHeroHeader();
+            var vis = GetVisibleCalendarIdSet();
+            bool hasAuthError = _settings.Calendars.Any(c => c.NeedsReconnect);
+            var alert = _settings.UpcomingAlertEnabled
+                ? _sync.GetUpcomingAlert(DateTime.Now, _settings.UpcomingAlertMinutes, vis)
+                : null;
+
+            if (alert != null)
+            {
+                _alertPillText.Text = alert.PillText;
+                _alertPillBtn.Visibility = Visibility.Visible;
+                BindRes(_statusDot, Shape.FillProperty, "BrushWarning");
+                _statusDot.ToolTip = $"Upcoming: {alert.PillText}";
+                _tray.SetUpcomingAlert(alert.PillText);
+            }
+            else
+            {
+                _alertPillBtn.Visibility = Visibility.Collapsed;
+                BindRes(_statusDot, Shape.FillProperty, hasAuthError ? "BrushError" : "BrushSuccess");
+                _statusDot.ToolTip = hasAuthError ? "One or more calendars need reconnect" : "Calendars OK";
+                _tray.SetUpcomingAlert(null);
+            }
+        }
+
+        #endregion
+
+        #region Zero-Shift Side Drawer & Locked-Height Settings
+
+        private void ToggleDrawer(bool? forceOpen = null)
+        {
+            bool next = forceOpen ?? !_drawerOpen;
+            if (next == _drawerOpen) return;
+
+            _drawerOpen = next;
+            _settings.DrawerOpen = next;
+            SettingsManager.Save(_settings);
+
+            ApplyDrawerPlacement(animateShift: IsLoaded);
+            UpdateHeaderButtonStates();
+            if (_drawerOpen) RebuildDrawerContent();
+        }
+
+        private void ApplyDrawerPlacement(bool animateShift)
+        {
+            double uiScale = Math.Max(0.85, _currentScalePercent / 100.0);
+            var dpi = _hwnd != IntPtr.Zero ? VisualTreeHelper.GetDpi(this) : new DpiScale(1.0, 1.0);
+            double dpiX = dpi.DpiScaleX > 0 ? dpi.DpiScaleX : 1.0;
+            int shiftPx = (int)Math.Round((_settings.DrawerWidthDip + DrawerGapDip) * uiScale * dpiX);
+
+            if (_drawerOpen)
+            {
+                RECT beforeRect = default;
+                bool hasRect = animateShift && _hwnd != IntPtr.Zero && GetWindowRect(_hwnd, out beforeRect);
+                if (hasRect && TryGetActiveMonitorInfo(out MONITORINFOEX mi))
+                {
+                    int spaceLeft = beforeRect.Left - mi.rcWork.Left;
+                    int spaceRight = mi.rcWork.Right - beforeRect.Right;
+                    _drawerOnLeft = spaceLeft >= shiftPx || spaceLeft >= spaceRight;
+                }
+
+                Grid.SetColumn(_agendaDrawer, _drawerOnLeft ? 0 : 2);
+                Grid.SetColumn(_monthCard, _drawerOnLeft ? 2 : 0);
+                _colGap.Width = new GridLength(DrawerGapDip);
+                _drawerOuterThumb.HorizontalAlignment = _drawerOnLeft ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+                _agendaDrawer.Visibility = Visibility.Visible;
+
+                if (hasRect)
+                {
+                    UpdateLayout();
+                    if (_drawerOnLeft && GetWindowRect(_hwnd, out RECT afterRect))
+                    {
+                        int widthDeltaPx = (afterRect.Right - afterRect.Left) - (beforeRect.Right - beforeRect.Left);
+                        int targetX = beforeRect.Left - Math.Max(0, widthDeltaPx);
+                        SetWindowPos(_hwnd, IntPtr.Zero, targetX, beforeRect.Top, 0, 0,
+                            SwpNoSize | SwpNoZOrder | SwpNoActivate);
+                    }
+                    ClampToActiveMonitorWorkArea();
+                    SavePhysicalPosition();
+                }
+            }
+            else
+            {
+                bool wasOnLeft = _drawerOnLeft;
+                RECT beforeRect = default;
+                bool hasRect = animateShift && _hwnd != IntPtr.Zero && GetWindowRect(_hwnd, out beforeRect);
+
+                _agendaDrawer.Visibility = Visibility.Collapsed;
+                _colGap.Width = new GridLength(0);
+                Grid.SetColumn(_monthCard, 0);
+                Grid.SetColumn(_agendaDrawer, 2);
+
+                if (hasRect)
+                {
+                    UpdateLayout();
+                    if (wasOnLeft && GetWindowRect(_hwnd, out RECT afterRect))
+                    {
+                        int widthDeltaPx = (beforeRect.Right - beforeRect.Left) - (afterRect.Right - afterRect.Left);
+                        int targetX = beforeRect.Left + Math.Max(0, widthDeltaPx);
+                        SetWindowPos(_hwnd, IntPtr.Zero, targetX, beforeRect.Top, 0, 0,
+                            SwpNoSize | SwpNoZOrder | SwpNoActivate);
+                    }
+                    ClampToActiveMonitorWorkArea();
+                    SavePhysicalPosition();
+                }
+            }
+        }
+
+        private void ToggleSettings(bool? forceOpen = null)
+        {
+            bool next = forceOpen ?? !_settingsOpen;
+            if (next == _settingsOpen) return;
+            _settingsOpen = next;
+
+            if (_settingsOpen)
+            {
+                if (!_settings.CustomHeightDip.HasValue && _mainScroll.ActualHeight > 120)
+                    _mainScroll.Height = _mainScroll.ActualHeight;
+                _parsedCardBorder.Visibility = Visibility.Collapsed;
+                _mainViewGrid.Visibility = Visibility.Collapsed;
+                _settingsView.Visibility = Visibility.Visible;
+                RebuildSettingsCalendarList();
+                UpdateFluentSwitchVisual(_swStartup, SettingsManager.IsStartWithWindowsEnabled());
+                UpdateScaleUi();
+                UpdateThemeButtonsUi();
+            }
+            else
+            {
+                FlushPendingAliasSave();
+                FlushPendingOAuthFields();
+                _colorPickerCalId = null;
+                _settingsView.Visibility = Visibility.Collapsed;
+                _mainViewGrid.Visibility = Visibility.Visible;
+                _mainScroll.Height = double.NaN;
+                RebuildMonthGrid();
+                RebuildDrawerContent();
+                RebuildParsedStrip();
+            }
+            UpdateHeaderButtonStates();
+        }
+
+        private void RebuildSettingsCalendarList()
+        {
+            _settingsCalendarsPanel.Children.Clear();
+            foreach (var cal in _settings.Calendars.ToList())
+            {
+                bool pickerOpen = string.Equals(_colorPickerCalId, cal.Id, StringComparison.OrdinalIgnoreCase);
+
+                var row = new Grid { Margin = new Thickness(0, 0, 0, pickerOpen ? 4 : 6) };
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(62) });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+                var calBrush = ThemePalette.BrushFromHex(cal.ColorHex);
+                var chkBtn = CreateRoundedButton(cal.Visible ? CreateVectorIcon(GeoCheck, 11, "BrushAccentFg", 2.5) : new Border(), 5, new Thickness(0));
+                chkBtn.Width = 18; chkBtn.Height = 18;
+                chkBtn.Margin = new Thickness(0, 0, 5, 0);
+                chkBtn.Background = cal.Visible ? calBrush : Brushes.Transparent;
+                chkBtn.BorderBrush = cal.Visible ? calBrush : (Brush)FindResource("BrushCardBorder");
+                chkBtn.ToolTip = cal.Visible ? "Hide calendar" : "Show calendar";
+                string cid = cal.Id;
+                chkBtn.Click += (_, _) => ToggleCalendarVisibility(cal, rebuildSettings: true);
+                Grid.SetColumn(chkBtn, 0);
+                row.Children.Add(chkBtn);
+
+                // Clickable dot color swatch trigger
+                var dotInner = new Ellipse
+                {
+                    Width = 9,
+                    Height = 9,
+                    Fill = calBrush,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                var colorBtn = CreateRoundedButton(dotInner, 9, new Thickness(0));
+                colorBtn.Width = 18;
+                colorBtn.Height = 18;
+                colorBtn.Margin = new Thickness(0, 0, 6, 0);
+                colorBtn.Background = pickerOpen ? ThemePalette.BrushFromHex(cal.ColorHex, 42) : Brushes.Transparent;
+                colorBtn.BorderBrush = pickerOpen ? calBrush : (Brush)FindResource("BrushSectionBorder");
+                colorBtn.ToolTip = "Choose calendar dot color";
+                colorBtn.Click += (_, _) =>
+                {
+                    _colorPickerCalId = pickerOpen ? null : cid;
+                    RebuildSettingsCalendarList();
+                };
+                Grid.SetColumn(colorBtn, 1);
+                row.Children.Add(colorBtn);
+
+                var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) };
+                var emailTb = new TextBlock { Text = cal.AccountEmail, FontFamily = UiFont, FontSize = 11.5, TextTrimming = TextTrimming.CharacterEllipsis };
+                BindRes(emailTb, TextBlock.ForegroundProperty, cal.Visible ? "BrushTextPrimary" : "BrushTextSecondary");
+                var subTb = new TextBlock { Text = cal.NeedsReconnect ? $"{cal.Provider} · Needs reconnect" : $"{cal.Provider}", FontFamily = UiFont, FontSize = 10 };
+                BindRes(subTb, TextBlock.ForegroundProperty, cal.NeedsReconnect ? "BrushError" : "BrushTextSecondary");
+                info.Children.Add(emailTb);
+                info.Children.Add(subTb);
+                Grid.SetColumn(info, 2);
+                row.Children.Add(info);
+
+                var aliasBox = new TextBox
+                {
+                    Text = cal.Alias,
+                    FontFamily = UiFont,
+                    FontSize = 11,
+                    MaxLength = 12,
+                    Padding = new Thickness(4, 3, 4, 3),
+                    BorderThickness = new Thickness(1),
+                    TextAlignment = TextAlignment.Center,
+                    VerticalContentAlignment = VerticalAlignment.Center,
+                    ToolTip = "Short alias (also used for @alias)"
+                };
+                BindRes(aliasBox, Control.BackgroundProperty, "BrushSectionBg");
+                BindRes(aliasBox, Control.BorderBrushProperty, "BrushControlBorder");
+                BindRes(aliasBox, Control.ForegroundProperty, "BrushTextPrimary");
+                BindRes(aliasBox, TextBoxBase.CaretBrushProperty, "BrushTextPrimary");
+                aliasBox.TextChanged += (_, _) =>
+                {
+                    cal.Alias = string.IsNullOrWhiteSpace(aliasBox.Text) ? cal.Provider.ToString() : aliasBox.Text.Trim();
+                    _aliasDirty = true;
+                    _saveAliasTimer.Stop();
+                    _saveAliasTimer.Start();
+                    RebuildMonthCalendarsLegend();
+                    RebuildDrawerContent();
+                };
+                aliasBox.LostFocus += (_, _) =>
+                {
+                    _saveAliasTimer.Stop();
+                    FlushPendingAliasSave();
+                };
+                Grid.SetColumn(aliasBox, 3);
+                row.Children.Add(aliasBox);
+
+                var starLbl = new TextBlock { Text = cal.DefaultTarget ? "★" : "☆", FontSize = 13 };
+                BindRes(starLbl, TextBlock.ForegroundProperty, cal.DefaultTarget ? "BrushWarning" : "BrushTextSecondary");
+                var starBtn = CreateRoundedButton(starLbl, 5, new Thickness(4, 1, 4, 1));
+                starBtn.Background = Brushes.Transparent; starBtn.BorderBrush = Brushes.Transparent;
+                starBtn.ToolTip = "Default Quick-Add target";
+                starBtn.Click += (_, _) =>
+                {
+                    if (cal.DefaultTarget && _settings.Calendars.Count(c => c.DefaultTarget) <= 1) return;
+                    cal.DefaultTarget = !cal.DefaultTarget;
+                    SettingsManager.Save(_settings);
+                    RebuildSettingsCalendarList();
+                };
+                Grid.SetColumn(starBtn, 4);
+                row.Children.Add(starBtn);
+
+                var delLbl = new TextBlock { Text = "×", FontSize = 13 };
+                BindRes(delLbl, TextBlock.ForegroundProperty, "BrushTextSecondary");
+                var delBtn = CreateRoundedButton(delLbl, 5, new Thickness(4, 1, 4, 1));
+                delBtn.Background = Brushes.Transparent; delBtn.BorderBrush = Brushes.Transparent;
+                delBtn.ToolTip = "Disconnect calendar";
+                delBtn.Click += (_, _) =>
+                {
+                    if (string.Equals(_colorPickerCalId, cid, StringComparison.OrdinalIgnoreCase))
+                        _colorPickerCalId = null;
+                    _sync.DisconnectCalendar(cid);
+                    RebuildSettingsCalendarList();
+                    RebuildMonthGrid();
+                    RebuildDrawerContent();
+                    ShowToast("Calendar removed");
+                };
+                Grid.SetColumn(delBtn, 5);
+                row.Children.Add(delBtn);
+
+                _settingsCalendarsPanel.Children.Add(row);
+
+                // Inline 8-color Fluent swatch picker row (shown when this calendar's color dot is clicked)
+                if (pickerOpen)
+                {
+                    var swatchBar = new Border
+                    {
+                        CornerRadius = new CornerRadius(7),
+                        BorderThickness = new Thickness(1),
+                        Padding = new Thickness(7, 5, 7, 5),
+                        Margin = new Thickness(23, 0, 0, 7)
+                    };
+                    BindRes(swatchBar, Border.BackgroundProperty, "BrushSectionBg");
+                    BindRes(swatchBar, Border.BorderBrushProperty, "BrushSectionBorder");
+
+                    var swRow = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left };
+                    foreach (var (hex, name) in ThemePalette.CalendarColorSwatches)
+                    {
+                        string capturedHex = hex;
+                        bool isCur = string.Equals(cal.ColorHex, hex, StringComparison.OrdinalIgnoreCase);
+                        var swBrush = ThemePalette.BrushFromHex(hex);
+                        var circle = new Ellipse
+                        {
+                            Width = isCur ? 11 : 12,
+                            Height = isCur ? 11 : 12,
+                            Fill = swBrush,
+                            HorizontalAlignment = HorizontalAlignment.Center,
+                            VerticalAlignment = VerticalAlignment.Center
+                        };
+                        var swBtn = CreateRoundedButton(circle, 10, new Thickness(0));
+                        swBtn.Width = 20;
+                        swBtn.Height = 20;
+                        swBtn.Margin = new Thickness(0, 0, 5, 0);
+                        swBtn.Background = isCur ? ThemePalette.BrushFromHex(hex, 45) : Brushes.Transparent;
+                        swBtn.BorderThickness = new Thickness(isCur ? 1.5 : 0);
+                        if (isCur) BindRes(swBtn, Control.BorderBrushProperty, "BrushTextPrimary");
+                        else swBtn.BorderBrush = Brushes.Transparent;
+                        swBtn.ToolTip = name;
+                        swBtn.Click += (_, _) =>
+                        {
+                            cal.ColorHex = capturedHex;
+                            _colorPickerCalId = null;
+                            SettingsManager.Save(_settings);
+                            RebuildSettingsCalendarList();
+                            RebuildMonthGrid();
+                            RebuildDrawerContent();
+                            RebuildParsedStrip();
+                        };
+                        swRow.Children.Add(swBtn);
+                    }
+
+                    swatchBar.Child = swRow;
+                    _settingsCalendarsPanel.Children.Add(swatchBar);
+                }
+            }
+        }
+
+        private async Task ConnectProviderAsync(CalendarProvider provider)
+        {
+            try
+            {
+                FlushPendingOAuthFields();
+                ShowToast($"Opening browser for {provider} sign-in…");
+                var cal = provider == CalendarProvider.Outlook
+                    ? await _sync.ConnectOutlookPersonalAsync()
+                    : await _sync.ConnectGoogleAsync();
+                RebuildSettingsCalendarList();
+                RebuildMonthGrid();
+                RebuildDrawerContent();
+                ShowToast($"Connected {cal.Alias} ({cal.AccountEmail})");
+            }
+            catch (Exception ex)
+            {
+                if (!_oauthConfigExpanded && ex.Message.Contains("Client ID", StringComparison.OrdinalIgnoreCase))
+                {
+                    _oauthConfigExpanded = true;
+                    _oauthFieldsPanel.Visibility = Visibility.Visible;
+                }
+                ShowToast(ex.Message);
+            }
+        }
+
+        #endregion
+
+        #region Resizing, Multi-Monitor & Scaling
+
+        private void OnResizeDragStarted(ResizeEdge edges)
+        {
+            if (_hwnd == IntPtr.Zero) return;
+            if (!GetCursorPos(out POINT cursorPx)) return;
+            if (!GetWindowRect(_hwnd, out RECT startRect)) return;
+
+            RECT workRect;
+            if (TryGetActiveMonitorInfo(out MONITORINFOEX mi))
+            {
+                workRect = mi.rcWork;
+            }
+            else
+            {
+                var dpiFallback = VisualTreeHelper.GetDpi(this);
+                Rect wa = SystemParameters.WorkArea;
+                workRect = new RECT
+                {
+                    Left = (int)Math.Round(wa.Left * dpiFallback.DpiScaleX),
+                    Top = (int)Math.Round(wa.Top * dpiFallback.DpiScaleY),
+                    Right = (int)Math.Round(wa.Right * dpiFallback.DpiScaleX),
+                    Bottom = (int)Math.Round(wa.Bottom * dpiFallback.DpiScaleY)
+                };
+            }
+
+            var dpi = VisualTreeHelper.GetDpi(this);
+            double dpiX = dpi.DpiScaleX > 0 ? dpi.DpiScaleX : 1.0;
+            double dpiY = dpi.DpiScaleY > 0 ? dpi.DpiScaleY : 1.0;
+            double uiScale = Math.Max(0.85, _currentScalePercent / 100.0);
+
+            double startW = _monthCard.ActualWidth > 0 ? _monthCard.ActualWidth : _settings.WidthDip;
+            double startH = _monthCard.ActualHeight > 0 ? _monthCard.ActualHeight : (_settings.CustomHeightDip ?? 310.0);
+            double startDW = _agendaDrawer.ActualWidth > 0 ? _agendaDrawer.ActualWidth : _settings.DrawerWidthDip;
+
+            _activeResize = new ResizeDragSession
+            {
+                Edges = edges,
+                StartCursorPx = cursorPx,
+                StartRectPx = startRect,
+                WorkAreaPx = workRect,
+                StartWidthDip = startW,
+                StartHeightDip = startH,
+                StartDrawerWidthDip = startDW,
+                DpiScaleX = dpiX,
+                DpiScaleY = dpiY,
+                UiScale = uiScale
+            };
+
+            _isResizing = true;
+            if (edges == ResizeEdge.DrawerOuter)
+            {
+                BindRes(_agendaDrawer, Border.BorderBrushProperty, "BrushAccent");
+            }
+            else
+            {
+                BindRes(_monthCard, Border.BorderBrushProperty, "BrushAccent");
+                if (_resizeGripVisual != null)
+                {
+                    _resizeGripVisual.Opacity = 1.0;
+                    BindRes(_resizeGripVisual, Shape.StrokeProperty, "BrushAccent");
+                }
+            }
+        }
+
+        private void OnResizeDragDelta()
+        {
+            var s = _activeResize;
+            if (s == null || _hwnd == IntPtr.Zero) return;
+            if (!GetCursorPos(out POINT curPx)) return;
+
+            double dxLogical = (curPx.X - s.StartCursorPx.X) / (s.DpiScaleX * s.UiScale);
+            double dyLogical = (curPx.Y - s.StartCursorPx.Y) / (s.DpiScaleY * s.UiScale);
+
+            if (s.Edges == ResizeEdge.DrawerOuter)
+            {
+                double availPx = _drawerOnLeft
+                    ? (s.StartRectPx.Right - s.WorkAreaPx.Left)
+                    : (s.WorkAreaPx.Right - s.StartRectPx.Left);
+                double maxTotalLogical = ((availPx / s.DpiScaleX) - (2.0 * ShadowMarginDip)) / s.UiScale;
+                double maxDrawerFromWork = Math.Max(240.0, maxTotalLogical - _settings.WidthDip - DrawerGapDip);
+                double maxDW = Math.Min(420.0, maxDrawerFromWork);
+
+                double rawDW = _drawerOnLeft ? (s.StartDrawerWidthDip - dxLogical) : (s.StartDrawerWidthDip + dxLogical);
+                double nextDW = Math.Round(Math.Clamp(rawDW, 240.0, maxDW));
+
+                _agendaDrawer.Width = nextDW;
+                _settings.DrawerWidthDip = nextDW;
+
+                if (_drawerOnLeft)
+                {
+                    UpdateLayout();
+                    if (GetWindowRect(_hwnd, out RECT curRect))
+                    {
+                        int curW = curRect.Right - curRect.Left;
+                        int targetLeft = Math.Max(s.WorkAreaPx.Left, s.StartRectPx.Right - curW);
+                        if (targetLeft != curRect.Left)
+                        {
+                            SetWindowPos(_hwnd, IntPtr.Zero, targetLeft, curRect.Top, 0, 0,
+                                SwpNoSize | SwpNoZOrder | SwpNoActivate);
+                        }
+                    }
+                }
+                return;
+            }
+
+            double workWidthDips = (s.WorkAreaPx.Right - s.WorkAreaPx.Left) / s.DpiScaleX;
+            double workHeightDips = (s.WorkAreaPx.Bottom - s.WorkAreaPx.Top) / s.DpiScaleY;
+            double drawerReserve = _drawerOpen ? (_settings.DrawerWidthDip + DrawerGapDip) : 0.0;
+            double maxWorkW = Math.Clamp(((workWidthDips - 24.0) / s.UiScale) - drawerReserve, 340.0, 760.0);
+            double maxWorkH = Math.Clamp((workHeightDips - 24.0) / s.UiScale, 260.0, 900.0);
+
+            bool adjustW = (s.Edges & (ResizeEdge.Left | ResizeEdge.Right)) != 0;
+            bool adjustH = (s.Edges & (ResizeEdge.Top | ResizeEdge.Bottom)) != 0;
+
+            if (adjustW)
+            {
+                bool isLeft = (s.Edges & ResizeEdge.Left) != 0;
+                double availPx = isLeft
+                    ? (s.StartRectPx.Right - s.WorkAreaPx.Left)
+                    : (s.WorkAreaPx.Right - s.StartRectPx.Left);
+                double maxFromAnchor = Math.Max(340.0, (((availPx / s.DpiScaleX) - 20.0) / s.UiScale) - drawerReserve);
+                double maxW = Math.Min(maxWorkW, maxFromAnchor);
+
+                double rawW = isLeft ? (s.StartWidthDip - dxLogical) : (s.StartWidthDip + dxLogical);
+                double nextW = Math.Round(Math.Clamp(rawW, 340.0, maxW));
+
+                _monthCard.Width = nextW;
+                _settings.WidthDip = nextW;
+            }
+
+            if (adjustH)
+            {
+                bool isTop = (s.Edges & ResizeEdge.Top) != 0;
+                double availPx = isTop
+                    ? (s.StartRectPx.Bottom - s.WorkAreaPx.Top)
+                    : (s.WorkAreaPx.Bottom - s.StartRectPx.Top);
+                double maxFromAnchor = Math.Max(260.0, ((availPx / s.DpiScaleY) - 20.0) / s.UiScale);
+                double maxH = Math.Min(maxWorkH, maxFromAnchor);
+
+                double rawH = isTop ? (s.StartHeightDip - dyLogical) : (s.StartHeightDip + dyLogical);
+                double nextH = Math.Round(Math.Clamp(rawH, 260.0, maxH));
+
+                _monthCard.Height = nextH;
+                _settings.CustomHeightDip = nextH;
+                if (_settingsOpen) _mainScroll.Height = double.NaN;
+            }
+
+            if ((s.Edges & (ResizeEdge.Left | ResizeEdge.Top)) != 0)
+            {
+                UpdateLayout();
+                if (GetWindowRect(_hwnd, out RECT curRect))
+                {
+                    int curW = curRect.Right - curRect.Left;
+                    int curH = curRect.Bottom - curRect.Top;
+                    int targetLeft = (s.Edges & ResizeEdge.Left) != 0
+                        ? Math.Max(s.WorkAreaPx.Left, s.StartRectPx.Right - curW)
+                        : curRect.Left;
+                    int targetTop = (s.Edges & ResizeEdge.Top) != 0
+                        ? Math.Max(s.WorkAreaPx.Top, s.StartRectPx.Bottom - curH)
+                        : curRect.Top;
+
+                    if (targetLeft != curRect.Left || targetTop != curRect.Top)
+                    {
+                        SetWindowPos(_hwnd, IntPtr.Zero, targetLeft, targetTop, 0, 0,
+                            SwpNoSize | SwpNoZOrder | SwpNoActivate);
+                    }
+                }
+            }
+        }
+
+        private void OnResizeDragCompleted()
+        {
+            if (!_isResizing && _activeResize == null) return;
+            _activeResize = null;
+            _isResizing = false;
+
+            BindRes(_monthCard, Border.BorderBrushProperty, "BrushCardBorder");
+            BindRes(_agendaDrawer, Border.BorderBrushProperty, "BrushCardBorder");
+            if (_resizeGripVisual != null)
+            {
+                _resizeGripVisual.Opacity = 0.45;
+                BindRes(_resizeGripVisual, Shape.StrokeProperty, "BrushTextSecondary");
+            }
+
+            SettingsManager.Save(_settings);
+            RebuildMonthGrid();
+            ClampToActiveMonitorWorkArea();
+            SavePhysicalPosition();
+        }
+
+        private void ResetHeightToAutoFit()
+        {
+            if (!_settings.CustomHeightDip.HasValue) return;
+            _settings.CustomHeightDip = null;
+            _monthCard.Height = double.NaN;
+            SettingsManager.Save(_settings);
+            RebuildMonthGrid();
+            UpdateLayout();
+            ClampToActiveMonitorWorkArea();
+            SavePhysicalPosition();
+            ShowToast("Height reset to Auto-fit");
+        }
+
+        private void ResetPositionAndSize()
+        {
+            _settings.WidthDip = 380.0;
+            _settings.CustomHeightDip = null;
+            _settings.DrawerWidthDip = 276.0;
+            _monthCard.Width = 380.0;
+            _monthCard.Height = double.NaN;
+            _agendaDrawer.Width = 276.0;
+            UpdateLayout();
+
+            if (_hwnd != IntPtr.Zero && TryGetActiveMonitorInfo(out MONITORINFOEX mi) && GetWindowRect(_hwnd, out RECT wr))
+            {
+                int w = Math.Max(1, wr.Right - wr.Left);
+                int x = Math.Max(mi.rcWork.Left + 12, mi.rcWork.Right - w - 16);
+                int y = mi.rcWork.Top + 48;
+                SetWindowPos(_hwnd, IntPtr.Zero, x, y, 0, 0, SwpNoSize | SwpNoZOrder | SwpNoActivate);
+            }
+            else
+            {
+                var work = SystemParameters.WorkArea;
+                double scale = _currentScalePercent / 100.0;
+                double totalW = (_settings.WidthDip + (_drawerOpen ? _settings.DrawerWidthDip + DrawerGapDip : 0) + ShadowMarginDip * 2) * scale;
+                Left = Math.Max(work.Left + 12, work.Right - totalW - 14);
+                Top = work.Top + 48;
+            }
+
+            SettingsManager.Save(_settings);
+            SavePhysicalPosition();
+            RebuildMonthGrid();
+            ShowToast("Position & Size reset");
+        }
+
+        private void RestorePositionAndMonitorScale()
+        {
+            if (_hwnd == IntPtr.Zero) return;
+
+            _isRestoringPosition = true;
+            try
+            {
+                if (_settings.HasPixelPosition)
+                {
+                    int anchorX = _settings.LeftPx;
+                    int anchorY = _settings.TopPx;
+                    // First move to saved anchor so MonitorFromWindow resolves the target monitor + DPI
+                    SetWindowPos(_hwnd, IntPtr.Zero, anchorX, anchorY, 0, 0, SwpNoSize | SwpNoZOrder | SwpNoActivate);
+                    SyncScaleForCurrentMonitor();
+
+                    int targetX = anchorX;
+                    if (_drawerOpen && TryGetActiveMonitorInfo(out MONITORINFOEX mi))
+                    {
+                        var dpi = VisualTreeHelper.GetDpi(this);
+                        double dpiX = dpi.DpiScaleX > 0 ? dpi.DpiScaleX : 1.0;
+                        double uiScale = Math.Max(0.85, _currentScalePercent / 100.0);
+                        int drawerShiftPx = (int)Math.Round((_settings.DrawerWidthDip + DrawerGapDip) * uiScale * dpiX);
+                        int monthCardPx = (int)Math.Round(_settings.WidthDip * uiScale * dpiX);
+                        int spaceLeft = anchorX - mi.rcWork.Left;
+                        int spaceRight = mi.rcWork.Right - (anchorX + monthCardPx);
+                        _drawerOnLeft = spaceLeft >= drawerShiftPx || spaceLeft >= spaceRight;
+                        ApplyDrawerPlacement(animateShift: false);
+                        if (_drawerOnLeft) targetX = anchorX - drawerShiftPx;
+                    }
+
+                    UpdateLayout();
+                    SetWindowPos(_hwnd, IntPtr.Zero, targetX, anchorY, 0, 0, SwpNoSize | SwpNoZOrder | SwpNoActivate);
+                    ClampToActiveMonitorWorkArea();
+                }
+                else if (_settings.HasPosition && _settings.Left.HasValue && _settings.Top.HasValue)
+                {
+                    Left = _settings.Left.Value;
+                    Top = _settings.Top.Value;
+                    SyncScaleForCurrentMonitor();
+                    UpdateLayout();
+                    ClampToActiveMonitorWorkArea();
+                }
+                else
+                {
+                    SyncScaleForCurrentMonitor();
+                    var work = SystemParameters.WorkArea;
+                    Left = Math.Max(work.Left + 12, work.Right - 410);
+                    Top = work.Top + 48;
+                    UpdateLayout();
+                    ClampToActiveMonitorWorkArea();
+                }
+            }
+            finally
+            {
+                _isRestoringPosition = false;
+            }
+        }
+
+        private void SavePhysicalPosition()
+        {
+            if (_isRestoringPosition || _isResizing || WindowState == WindowState.Minimized) return;
+            if (_hwnd != IntPtr.Zero && GetWindowRect(_hwnd, out RECT r) && r.Left > -30000 && r.Top > -30000)
+            {
+                // Persist the month-card anchor pixel coordinate (independent of an open left-side drawer)
+                int anchorLeftPx = r.Left;
+                if (_drawerOpen && _drawerOnLeft)
+                {
+                    var dpi = VisualTreeHelper.GetDpi(this);
+                    double dpiX = dpi.DpiScaleX > 0 ? dpi.DpiScaleX : 1.0;
+                    double uiScale = Math.Max(0.85, _currentScalePercent / 100.0);
+                    anchorLeftPx = r.Left + (int)Math.Round((_settings.DrawerWidthDip + DrawerGapDip) * uiScale * dpiX);
+                }
+
+                _settings.LeftPx = anchorLeftPx;
+                _settings.TopPx = r.Top;
+                _settings.HasPixelPosition = true;
+            }
+            if (!double.IsNaN(Left) && !double.IsNaN(Top))
+            {
+                _settings.Left = Left;
+                _settings.Top = Top;
+                _settings.HasPosition = true;
+            }
+            SettingsManager.Save(_settings);
+        }
+
+        private void SyncScaleForCurrentMonitor()
+        {
+            _activeMonitorKey = GetActiveMonitorDeviceName();
+            int pct = _settings.MonitorScalePercent.TryGetValue(_activeMonitorKey, out int saved) ? saved : 100;
+            SetCurrentMonitorScale(pct, save: false);
+        }
+
+        private void AdjustScale(int delta) => SetCurrentMonitorScale(_currentScalePercent + delta, save: true);
+
+        private void SetCurrentMonitorScale(int percent, bool save)
+        {
+            _currentScalePercent = Math.Clamp(percent, 85, 160);
+            double f = _currentScalePercent / 100.0;
+            _uiScale.ScaleX = f;
+            _uiScale.ScaleY = f;
+            if (save)
+            {
+                _settings.MonitorScalePercent[_activeMonitorKey] = _currentScalePercent;
+                SettingsManager.Save(_settings);
+                Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(ClampToActiveMonitorWorkArea));
+                ShowToast($"UI Size: {_currentScalePercent}%");
+            }
+            UpdateScaleUi();
+        }
+
+        private void UpdateScaleUi()
+        {
+            if (_settingsScalePctText != null) _settingsScalePctText.Text = $"{_currentScalePercent}%";
+            if (_settingsMonitorLabel != null)
+            {
+                string shortMon = _activeMonitorKey.Replace(@"\\.\", "", StringComparison.OrdinalIgnoreCase);
+                _settingsMonitorLabel.Text = string.IsNullOrWhiteSpace(shortMon) ? "Display 1" : shortMon;
+            }
+            foreach (var (pct, btn, lbl) in _scalePresetButtons)
+            {
+                bool act = pct == _currentScalePercent;
+                BindRes(btn, Control.BackgroundProperty, act ? "BrushAccentBg" : "BrushSectionBg");
+                BindRes(btn, Control.BorderBrushProperty, act ? "BrushAccent" : "BrushSectionBorder");
+                BindRes(lbl, TextBlock.ForegroundProperty, act ? "BrushAccent" : "BrushTextSecondary");
+                lbl.FontWeight = act ? FontWeights.SemiBold : FontWeights.Normal;
+            }
+        }
+
+        private bool TryGetActiveMonitorInfo(out MONITORINFOEX info)
+        {
+            info = new MONITORINFOEX { cbSize = Marshal.SizeOf<MONITORINFOEX>() };
+            if (_hwnd == IntPtr.Zero) return false;
+            IntPtr hMon = MonitorFromWindow(_hwnd, MonitorDefaultToNearest);
+            if (hMon == IntPtr.Zero) return false;
+            return GetMonitorInfo(hMon, ref info);
+        }
+
+        private string GetActiveMonitorDeviceName()
+        {
+            return TryGetActiveMonitorInfo(out MONITORINFOEX mi) && !string.IsNullOrWhiteSpace(mi.szDevice)
+                ? mi.szDevice
+                : @"\\.\DISPLAY1";
+        }
+
+        private void ClampToActiveMonitorWorkArea()
+        {
+            if (_hwnd == IntPtr.Zero) return;
+            if (!GetWindowRect(_hwnd, out RECT wr)) return;
+            if (!TryGetActiveMonitorInfo(out MONITORINFOEX mi)) return;
+
+            int w = wr.Right - wr.Left;
+            int h = wr.Bottom - wr.Top;
+            int newX = wr.Left;
+            int newY = wr.Top;
+
+            if (newX < mi.rcWork.Left) newX = mi.rcWork.Left;
+            if (newY < mi.rcWork.Top) newY = mi.rcWork.Top;
+            if (newX + w > mi.rcWork.Right) newX = Math.Max(mi.rcWork.Left, mi.rcWork.Right - w);
+            if (newY + h > mi.rcWork.Bottom) newY = Math.Max(mi.rcWork.Top, mi.rcWork.Bottom - h);
+
+            if (newX != wr.Left || newY != wr.Top)
+            {
+                SetWindowPos(_hwnd, IntPtr.Zero, newX, newY, 0, 0, SwpNoSize | SwpNoZOrder | SwpNoActivate);
+            }
+        }
+
+        #endregion
+
+        #region Visual Helpers & Templates
+
+        private void SetTopmost(bool value)
+        {
+            Topmost = value;
+            _settings.AlwaysOnTop = value;
+            SettingsManager.Save(_settings);
+            UpdateHeaderButtonStates();
+            ShowToast(value ? "Pinned Always on Top" : "Unpinned");
+        }
+
+        private void UpdateHeaderButtonStates()
+        {
+            ApplyHeaderBtnVisual(_drawerBtn, _drawerBtnIcon, _drawerOpen);
+            ApplyHeaderBtnVisual(_pinBtn, _pinBtnIcon, Topmost);
+            ApplyHeaderBtnVisual(_settingsBtn, _settingsBtnIcon, _settingsOpen);
+        }
+
+        private static void ApplyHeaderBtnVisual(Button? btn, Path? icon, bool active)
+        {
+            if (btn == null || icon == null) return;
+            if (active)
+            {
+                BindRes(btn, Control.BackgroundProperty, "BrushAccentBg");
+                BindRes(btn, Control.BorderBrushProperty, "BrushAccent");
+                BindRes(icon, Shape.StrokeProperty, "BrushAccent");
+            }
+            else
+            {
+                btn.Background = Brushes.Transparent;
+                btn.BorderBrush = Brushes.Transparent;
+                BindRes(icon, Shape.StrokeProperty, "BrushTextSecondary");
+            }
+        }
+
+        private void UpdateThemeButtonsUi()
+        {
+            string pref = SettingsManager.NormalizeThemePreference(_settings.ThemePreference);
+            if (_themeStatusTag != null)
+            {
+                _themeStatusTag.Text = pref == "Auto"
+                    ? $"Windows {(_isLightTheme ? "Light" : "Dark")}"
+                    : pref;
+            }
+            foreach (var (mode, btn, lbl) in _themeButtons)
+            {
+                bool act = string.Equals(mode, pref, StringComparison.OrdinalIgnoreCase);
+                BindRes(btn, Control.BackgroundProperty, act ? "BrushAccentBg" : "BrushSectionBg");
+                BindRes(btn, Control.BorderBrushProperty, act ? "BrushAccent" : "BrushSectionBorder");
+                BindRes(lbl, TextBlock.ForegroundProperty, act ? "BrushAccent" : "BrushTextSecondary");
+                lbl.FontWeight = act ? FontWeights.SemiBold : FontWeights.Normal;
+            }
+        }
+
+        private void UpdateAlertLeadButtons()
+        {
+            foreach (var (mins, btn, lbl) in _alertLeadButtons)
+            {
+                bool act = mins == _settings.UpcomingAlertMinutes;
+                BindRes(btn, Control.BackgroundProperty, act ? "BrushWarningBg" : "BrushSectionBg");
+                BindRes(btn, Control.BorderBrushProperty, act ? "BrushWarning" : "BrushSectionBorder");
+                BindRes(lbl, TextBlock.ForegroundProperty, act ? "BrushWarning" : "BrushTextSecondary");
+                lbl.FontWeight = act ? FontWeights.SemiBold : FontWeights.Normal;
+            }
+        }
+
+        private void ShowToast(string message, (bool IsAdd, CalendarEvent Event)? undoPayload = null)
+        {
+            _toastText.Text = message;
+            _pendingUndo = undoPayload;
+            bool hasUndo = undoPayload.HasValue;
+            _toastUndoBtn.Visibility = hasUndo ? Visibility.Visible : Visibility.Collapsed;
+            _toastBorder.IsHitTestVisible = hasUndo;
+            _toastBorder.Visibility = Visibility.Visible;
+            _toastTimer.Stop();
+            _toastTimer.Interval = TimeSpan.FromMilliseconds(hasUndo ? 4500 : 2300);
+            _toastTimer.Start();
+        }
+
+        private static Border CreateSettingsGroupCard()
+        {
+            var b = new Border
+            {
+                CornerRadius = new CornerRadius(9),
+                BorderThickness = new Thickness(1),
+                Padding = new Thickness(9, 8, 9, 8),
+                Margin = new Thickness(0, 0, 0, 8)
+            };
+            BindRes(b, Border.BackgroundProperty, "BrushControlBg");
+            BindRes(b, Border.BorderBrushProperty, "BrushSectionBorder");
+            return b;
+        }
+
+        private static Border CreateHairline()
+        {
+            var b = new Border { Height = 1, Margin = new Thickness(0, 2, 0, 2) };
+            BindRes(b, Border.BackgroundProperty, "BrushSectionBorder");
+            return b;
+        }
+
+        private static Button BuildFluentSwitchRow(string label, string? sublabel, bool initial, Action<bool> onChanged)
+        {
+            bool state = initial;
+            var grid = new Grid();
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            var textCol = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
+            var mainTb = new TextBlock { Text = label, FontFamily = UiFont, FontSize = 11.5, FontWeight = FontWeights.Medium };
+            BindRes(mainTb, TextBlock.ForegroundProperty, "BrushTextPrimary");
+            textCol.Children.Add(mainTb);
+            if (!string.IsNullOrEmpty(sublabel))
+            {
+                var subTb = new TextBlock { Text = sublabel, FontFamily = UiFont, FontSize = 10 };
+                BindRes(subTb, TextBlock.ForegroundProperty, "BrushTextSecondary");
+                textCol.Children.Add(subTb);
+            }
+            Grid.SetColumn(textCol, 0);
+            grid.Children.Add(textCol);
+
+            var track = new Border { Width = 38, Height = 20, CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(1), VerticalAlignment = VerticalAlignment.Center };
+            var knob = new Ellipse { Width = 14, Height = 14, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(2, 0, 2, 0) };
+            track.Child = knob;
+            Grid.SetColumn(track, 1);
+            grid.Children.Add(track);
+
+            var btn = CreateRoundedButton(grid, 6, new Thickness(2, 5, 2, 5));
+            btn.Background = Brushes.Transparent;
+            btn.BorderBrush = Brushes.Transparent;
+            btn.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+            btn.Tag = (track, knob, state);
+            UpdateFluentSwitchVisual(btn, state);
+
+            btn.Click += (_, _) =>
+            {
+                var tuple = ((Border Track, Ellipse Knob, bool Checked))btn.Tag;
+                bool next = !tuple.Checked;
+                UpdateFluentSwitchVisual(btn, next);
+                onChanged(next);
+            };
+            return btn;
+        }
+
+        private static void UpdateFluentSwitchVisual(Button btn, bool isOn)
+        {
+            var (track, knob, _) = ((Border, Ellipse, bool))btn.Tag;
+            btn.Tag = (track, knob, isOn);
+            BindRes(track, Border.BackgroundProperty, isOn ? "BrushAccent" : "BrushSwitchTrackOff");
+            BindRes(track, Border.BorderBrushProperty, isOn ? "BrushAccent" : "BrushSwitchBorderOff");
+            BindRes(knob, Shape.FillProperty, isOn ? "BrushAccentFg" : "BrushSwitchKnobOff");
+            knob.HorizontalAlignment = isOn ? HorizontalAlignment.Right : HorizontalAlignment.Left;
+        }
+
+        private static TextBox CreateCompactSettingInput(string tooltip, string value, Action<string> onSave)
+        {
+            var tb = new TextBox
+            {
+                Text = value,
+                FontFamily = UiFont,
+                FontSize = 11,
+                Padding = new Thickness(6, 3, 6, 3),
+                BorderThickness = new Thickness(1),
+                ToolTip = tooltip
+            };
+            BindRes(tb, Control.BackgroundProperty, "BrushSectionBg");
+            BindRes(tb, Control.BorderBrushProperty, "BrushControlBorder");
+            BindRes(tb, Control.ForegroundProperty, "BrushTextPrimary");
+            BindRes(tb, TextBoxBase.CaretBrushProperty, "BrushTextPrimary");
+            tb.LostFocus += (_, _) => onSave(tb.Text.Trim());
+            return tb;
+        }
+
+        private static PasswordBox CreateCompactPasswordInput(string tooltip, string value, Action<string> onSave)
+        {
+            var pb = new PasswordBox
+            {
+                Password = value,
+                FontFamily = UiFont,
+                FontSize = 11,
+                Padding = new Thickness(6, 3, 6, 3),
+                BorderThickness = new Thickness(1),
+                ToolTip = tooltip
+            };
+            BindRes(pb, Control.BackgroundProperty, "BrushSectionBg");
+            BindRes(pb, Control.BorderBrushProperty, "BrushControlBorder");
+            BindRes(pb, Control.ForegroundProperty, "BrushTextPrimary");
+            pb.LostFocus += (_, _) => onSave(pb.Password.Trim());
+            return pb;
+        }
+
+        private static StackPanel WrapLabeledInput(string label, Control box)
+        {
+            var sp = new StackPanel { Margin = new Thickness(0, 0, 0, 5) };
+            var l = new TextBlock { Text = label, FontFamily = UiFont, FontSize = 10, Margin = new Thickness(0, 0, 0, 2) };
+            BindRes(l, TextBlock.ForegroundProperty, "BrushTextSecondary");
+            sp.Children.Add(l);
+            sp.Children.Add(box);
+            return sp;
+        }
+
+        private static bool IsInsideButton(DependencyObject? source)
+        {
+            DependencyObject? cur = source;
+            while (cur != null)
+            {
+                if (cur is ButtonBase) return true;
+                cur = cur is Visual || cur is System.Windows.Media.Media3D.Visual3D
+                    ? VisualTreeHelper.GetParent(cur)
+                    : LogicalTreeHelper.GetParent(cur);
+            }
+            return false;
+        }
+
+        private static void DisableTouchGestures(DependencyObject el)
+        {
+            Stylus.SetIsPressAndHoldEnabled(el, false);
+            Stylus.SetIsFlicksEnabled(el, false);
+            Stylus.SetIsTapFeedbackEnabled(el, false);
+        }
+
+        private static Thumb CreateResizeThumb(Cursor cursor, double width, double height)
+        {
+            const string thumbXaml =
+                "<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' TargetType='Thumb'>" +
+                "  <Border Background='Transparent'/>" +
+                "</ControlTemplate>";
+
+            var t = new Thumb
+            {
+                Cursor = cursor,
+                Focusable = false,
+                Template = (ControlTemplate)XamlReader.Parse(thumbXaml)
+            };
+            if (!double.IsNaN(width)) t.Width = width;
+            if (!double.IsNaN(height)) t.Height = height;
+            DisableTouchGestures(t);
+            return t;
+        }
+
+        private static void BindRes(FrameworkElement el, DependencyProperty prop, string resKey) =>
+            el.SetResourceReference(prop, resKey);
+
+        private static Path CreateVectorIcon(string geometry, double size, string strokeResKey, double strokeWidth = 1.7)
+        {
+            var p = new Path
+            {
+                Data = Geometry.Parse(geometry),
+                Width = size,
+                Height = size,
+                Stretch = Stretch.Uniform,
+                StrokeThickness = strokeWidth,
+                StrokeStartLineCap = PenLineCap.Round,
+                StrokeEndLineCap = PenLineCap.Round,
+                StrokeLineJoin = PenLineJoin.Round,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            BindRes(p, Shape.StrokeProperty, strokeResKey);
+            return p;
+        }
+
+        private static (Button Btn, Path Icon) CreateHeaderIconButton(string geo, string tooltip, double size = 28)
+        {
+            var icon = CreateVectorIcon(geo, size * 0.5, "BrushTextSecondary");
+            var btn = CreateRoundedButton(icon, cornerRadius: 8, padding: new Thickness(0));
+            btn.Width = size;
+            btn.Height = size;
+            btn.ToolTip = tooltip;
+            btn.Background = Brushes.Transparent;
+            btn.BorderBrush = Brushes.Transparent;
+            return (btn, icon);
+        }
+
+        private static Button CreateRoundedButton(object content, double cornerRadius, Thickness padding)
+        {
+            string cr = cornerRadius.ToString(CultureInfo.InvariantCulture);
+            string xaml =
+                "<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' " +
+                "xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='Button'>" +
+                "<Border x:Name='bd' CornerRadius='" + cr + "' Background='{TemplateBinding Background}' " +
+                "BorderBrush='{TemplateBinding BorderBrush}' BorderThickness='{TemplateBinding BorderThickness}' SnapsToDevicePixels='True'>" +
+                "  <Grid>" +
+                "    <Border x:Name='ov' CornerRadius='" + cr + "' Background='Transparent' IsHitTestVisible='False'/>" +
+                "    <ContentPresenter Margin='{TemplateBinding Padding}' HorizontalAlignment='{TemplateBinding HorizontalContentAlignment}' VerticalAlignment='{TemplateBinding VerticalContentAlignment}'/>" +
+                "  </Grid>" +
+                "</Border>" +
+                "<ControlTemplate.Triggers>" +
+                "  <Trigger Property='IsMouseOver' Value='True'>" +
+                "    <Setter TargetName='ov' Property='Background' Value='{DynamicResource BrushHoverOverlay}'/>" +
+                "  </Trigger>" +
+                "  <Trigger Property='IsPressed' Value='True'>" +
+                "    <Setter TargetName='ov' Property='Background' Value='{DynamicResource BrushPressOverlay}'/>" +
+                "  </Trigger>" +
+                "</ControlTemplate.Triggers>" +
+                "</ControlTemplate>";
+
+            return new Button
+            {
+                Content = content,
+                Padding = padding,
+                BorderThickness = new Thickness(1),
+                Cursor = Cursors.Hand,
+                FocusVisualStyle = KeyboardFocusStyle,
+                Template = (ControlTemplate)XamlReader.Parse(xaml)
+            };
+        }
+
+        private static Style CreateKeyboardFocusStyle()
+        {
+            const string xaml =
+                "<Style xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' TargetType='Control'>" +
+                "  <Setter Property='Template'>" +
+                "    <Setter.Value>" +
+                "      <ControlTemplate>" +
+                "        <Rectangle Margin='-2' RadiusX='8' RadiusY='8' StrokeThickness='1.5' Stroke='{DynamicResource BrushFocusRing}' SnapsToDevicePixels='True'/>" +
+                "      </ControlTemplate>" +
+                "    </Setter.Value>" +
+                "  </Setter>" +
+                "</Style>";
+            return (Style)XamlReader.Parse(xaml);
+        }
+
+        private void ApplyScrollBarResources()
+        {
+            const string xaml =
+                "<Style xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' " +
+                "xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='ScrollBar'>" +
+                "  <Setter Property='Width' Value='6'/>" +
+                "  <Setter Property='MinWidth' Value='6'/>" +
+                "  <Setter Property='Background' Value='Transparent'/>" +
+                "  <Setter Property='Template'>" +
+                "    <Setter.Value>" +
+                "      <ControlTemplate TargetType='ScrollBar'>" +
+                "        <Track x:Name='PART_Track' IsDirectionReversed='True'>" +
+                "          <Track.Thumb>" +
+                "            <Thumb>" +
+                "              <Thumb.Template>" +
+                "                <ControlTemplate TargetType='Thumb'>" +
+                "                  <Border x:Name='t' CornerRadius='3' Background='{DynamicResource BrushScrollThumb}'/>" +
+                "                  <ControlTemplate.Triggers>" +
+                "                    <Trigger Property='IsMouseOver' Value='True'>" +
+                "                      <Setter TargetName='t' Property='Background' Value='{DynamicResource BrushScrollThumbHover}'/>" +
+                "                    </Trigger>" +
+                "                  </ControlTemplate.Triggers>" +
+                "                </ControlTemplate>" +
+                "              </Thumb.Template>" +
+                "            </Thumb>" +
+                "          </Track.Thumb>" +
+                "        </Track>" +
+                "      </ControlTemplate>" +
+                "    </Setter.Value>" +
+                "  </Setter>" +
+                "</Style>";
+            Resources[typeof(ScrollBar)] = (Style)XamlReader.Parse(xaml);
+        }
+
+        #endregion
+    }
+}

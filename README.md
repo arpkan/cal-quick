@@ -1,0 +1,176 @@
+<div align="center">
+
+<img src="assets/calquick.png" alt="CalQuick Icon" width="76" />
+
+# CalQuick
+
+**A lightweight, native Windows 11 floating Month calendar widget with natural-text quick-add, zero-shift side-docked Day Agenda, and 2-way Outlook.com + Google Calendar sync.**
+
+Built as a design-matched sibling app to [**AudioRoute**](https://github.com/arpkan/audio-route) and [**CamTune**](https://github.com/arpkan/cam-tune) with **C# + WPF on .NET 8** using direct **OAuth 2.0 PKCE + Microsoft Graph / Google Calendar v3 REST + Windows DPAPI (`crypt32.dll`)** — zero third-party NuGet dependencies, compiled natively for both **ARM64** and **x64**.
+
+[![Build & Release](https://github.com/arpkan/cal-quick/actions/workflows/build-and-release.yml/badge.svg)](https://github.com/arpkan/cal-quick/actions/workflows/build-and-release.yml)
+[![Latest Release](https://img.shields.io/github/v/release/arpkan/cal-quick?label=release&color=0078d4)](https://github.com/arpkan/cal-quick/releases)
+![Platform](https://img.shields.io/badge/Windows%2011-ARM64%20%7C%20x64-0078d4)
+![Stack](https://img.shields.io/badge/.NET%208-C%23%20%2F%20WPF-512bd4)
+[![License: MIT](https://img.shields.io/badge/license-MIT-2ea44f)](LICENSE)
+
+</div>
+
+---
+
+## Preview
+
+<p align="center">
+  <img src="assets/calquick-agenda.png" alt="CalQuick Zero-Shift Side-Docked Day Agenda" width="660" />
+  <br />
+  <sub><strong>Zero-Shift Side-Docked Day Agenda</strong> — Opens outward to the Left or Right at exact Month-card height without shifting the calendar, featuring multi-calendar event deduplication, color-coded dots, and an amber upcoming-meeting alert pill</sub>
+</p>
+
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <img src="assets/calquick-quickadd.png" alt="CalQuick Live-Parsed Quick-Add Preview" width="275" />
+      <br />
+      <sub><strong>Live-Parsed Quick-Add</strong> — Type <code>Dentist 14:30 1h @both</code> to preview dual-calendar routing, time range &amp; 1-tap duration controls</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="assets/calquick-light.png" alt="CalQuick Fluent Light Mode" width="275" />
+      <br />
+      <sub><strong>Light Mode Sync</strong> — Live Windows 11 theme sync, weekday accent mini-tile, tabular dates &amp; 1-click calendar visibility filters</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="assets/calquick-settings.png" alt="CalQuick Settings & Connected Calendars" width="275" />
+      <br />
+      <sub><strong>Settings &amp; Sync</strong> — Outlook.com + Google Calendar OAuth, custom aliases &amp; dot swatches, alert lead time &amp; per-monitor scaling</sub>
+    </td>
+  </tr>
+</table>
+
+---
+
+## What It Solves
+
+- **Instant Scheduling Without Opening a Heavy Calendar App:** Press **`Ctrl+Alt+K`** from anywhere, type a natural phrase like `Dentist 14:30 1h @both` or `Lunch tmr 11-1pm @google`, verify the floating live-parsed preview card, and press **Enter** — your event appears immediately with a `4.5 s` **Undo** toast and syncs in parallel to all target calendars.
+- **Zero-Shift Compact Footprint:** At rest, CalQuick stays a sleek, always-on-top Month card (`~294 px` tall) with color-coded event dots. Clicking any date docks the **Day Agenda** outward to the Left or Right using atomic `SetWindowPos` anchoring (`ΔX = 0 px`), and opening **Settings** locks the card height cleanly.
+- **Unified Personal + Work View, Offline-First:** Works out of the box with a built-in Local calendar, or links multiple **Outlook.com** and **Google Calendar** accounts simultaneously with automatic multi-calendar event deduplication, offline/pending-upload preservation, and encrypted Windows DPAPI token storage (`tokens.bin`).
+
+---
+
+## Natural-Text Quick-Add Syntax
+
+| Input Example | Parsed Result |
+| --- | --- |
+| `Dentist 14:30 1h @both` | Selected date, `14:30–15:30` (`1h`), posted to all connected calendars |
+| `Lunch tmr 11-1pm @google` | Tomorrow, `11:00–13:00` (`2h`), routed to Google Calendar |
+| `Deploy Fri 23:00-01:00` | Next Friday, `23:00–01:00` (`2h` overnight), default calendar |
+| `Day off all day @all` | Selected date, All-day event across every connected calendar |
+| `Review "Q1 2026" 20mins` | Quoted title preserved (`Review Q1 2026`), next half-hour slot, `20m` |
+| `Pay $12.50` / `Release v1.05` | Currency and version decimals are never misparsed as clock times |
+
+> **Interactive Overrides:** Click the floating card's **calendar pill** to cycle targets (`Outlook → Google → All`), **scroll wheel** over the time chip to nudge `±15m`, or click the time chip / `⋯` to open the inline duration strip & 4×2 quick start-time picker.
+
+---
+
+## Engineering Highlights
+
+| Area | Implementation |
+| --- | --- |
+| **Zero-Dependency OAuth 2.0 PKCE + REST** | Custom `HttpListener` loopback OAuth 2.0 PKCE (`S256`) flow supporting both **Microsoft Graph** (`/consumers/oauth2/v2.0` for personal Outlook.com) and **Google Calendar API v3** with full `nextPageToken` / `@odata.nextLink` pagination and multi-day all-day support — **zero NuGet packages**. |
+| **Windows DPAPI Encrypted Vault** | Direct `crypt32.dll` (`CryptProtectData` / `CryptUnprotectData`, CurrentUser scope) vault (`tokens.bin`) storing OAuth refresh/access tokens and optional Google Client Secret with atomic temp-file replacement — no plaintext secrets in `settings.json`. |
+| **Resilient Offline-First Sync Engine** | Per-calendar `SemaphoreSlim` token-refresh locking, `Interlocked` sync guards, auth-vs-transient error classification (offline blips never falsely flag `NeedsReconnect`), and merge logic that preserves local, pending-upload, and transiently offline cached events. |
+| **Natural-Text Schedule Parser** | Compiled & cached `Regex` parser handling quoted titles, `@alias` / `@both` / `@all` routing, relative dates (`today`, `tmr`, weekdays), AM→PM and overnight time ranges, late-night rollover (`23:30–23:59 → next day 00:00`), and currency/version false-positive guards. |
+| **Native ARM64 & x64 Single-File Builds** | Cross-compiles self-contained standalone executables for both `win-arm64` (`PE 0xAA64`, zero Prism emulation) and `win-x64` (`PE 0x8664`) via `build.ps1` and GitHub Actions CI/CD with automated `--selftest` verification and SHA-256 checksums. |
+| **Windows 11 Suite Parity** | Shared Fluent Layered Glass app/header/tray icons, live Windows 11 Dark/Light theme sync (`AppsUseLightTheme`), Win32 `GetCursorPos` + `SetWindowPos` 2-axis resizing (`340–760 px`), per-monitor scaling (`85%–160%`), multi-monitor physical-pixel restore, midnight date rollover, dual-state alert tray icon, and global hotkey (`Ctrl+Alt+K`). |
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+    UI["MainWindow (WPF STA)<br/>Month Card · Sidecar Agenda · Quick-Add Card"]
+    Parser["NaturalTimeParser<br/>Compiled Regex · Ranges · @alias Routing"]
+    Sync["CalendarSyncService<br/>Deduplication · Pending Merge · Upcoming Alerts"]
+    Cloud["REST + OAuth 2.0 PKCE<br/>OutlookCalendarClient · GoogleCalendarClient"]
+    Vault["TokenVault (Win32 DPAPI)<br/>Encrypted tokens.bin · Atomic Writes"]
+    Sys["System Integration<br/>TrayIcon · Hotkey (Ctrl+Alt+K) · SettingsManager"]
+
+    UI --> Parser
+    UI <--> Sync
+    Sync <--> Cloud
+    Sync <--> Vault
+    UI <--> Sys
+```
+
+---
+
+## Quick Start
+
+### Option 1: Download Prebuilt Executable (Zero Install)
+Grab the latest standalone binary from [**GitHub Releases**](https://github.com/arpkan/cal-quick/releases):
+- **`CalQuick-win-arm64.exe`** — Native Windows 11 ARM64 (Snapdragon / Copilot+ PCs)
+- **`CalQuick-win-x64.exe`** — Native Windows 11 / 10 x64 (Intel / AMD)
+
+Place `CalQuick.exe` in any writable folder and run it. Settings (`settings.json`), local cache (`cache.json`), and DPAPI-encrypted OAuth tokens (`tokens.bin`) stay portable beside the executable.
+
+### Option 2: Build from Source
+Requires [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) on Windows:
+
+```powershell
+# Build both win-arm64 and win-x64 single-file executables into dist\
+.\build.ps1 -Arch all
+
+# Or build a single target
+.\build.ps1 -Arch arm64
+.\build.ps1 -Arch x64
+
+# Run the built-in 18-case self-test suite (parser, DPAPI vault, sync merge)
+Start-Process .\CalQuick.exe -ArgumentList '--selftest' -Wait -PassThru
+Get-Content "$env:TEMP\calquick-selftest.txt"
+```
+
+### Connecting Outlook.com or Google Calendar
+Open **Settings → OAuth Client IDs (Outlook / Google)**:
+- **Outlook.com (Personal):** Create a free app registration in Microsoft Entra / Azure (*Personal Microsoft accounts only*, Mobile & desktop platform redirect URI `http://localhost`, delegated permissions `offline_access`, `Calendars.ReadWrite`, `User.Read`) and paste its Client ID.
+- **Google Calendar:** Create a **Desktop app** OAuth 2.0 Client ID in Google Cloud Console with the Google Calendar API enabled, and paste the Client ID (and optional Client Secret, stored encrypted via Windows DPAPI).
+
+> **Quick Controls:** Press **`Ctrl+Alt+K`** anywhere to show/hide CalQuick, **`Ctrl +` / `Ctrl -` / `Ctrl 0`** to scale per monitor, **scroll wheel** over the month header to step months, **click** the colored weekday tile to jump to Today, or **double-click** the bottom/corner resize grip to reset height to Auto-fit.
+
+---
+
+## Project Structure & Documentation
+
+```text
+cal-quick/
+├── CalQuick.csproj                         # .NET 8 WPF multi-RID project (win-arm64; win-x64)
+├── build.ps1                               # Native ARM64 / x64 single-file build script
+├── .github/workflows/build-and-release.yml # Automated CI build, --selftest & GitHub Release + SHA-256
+├── assets/                                 # Fluent Layered Glass app/tray icons & preview screenshots
+├── src/
+│   ├── App.cs                              # Single-instance mutex, wakeup event & 18-case --selftest
+│   ├── CalendarSyncService.cs              # 2-way sync, deduplication, pending merge & upcoming alerts
+│   ├── GoogleCalendarClient.cs             # Google Calendar API v3 paginated REST client
+│   ├── OutlookCalendarClient.cs            # Microsoft Graph paginated REST client (Outlook.com)
+│   ├── OAuthLoopbackService.cs             # Localhost/127.0.0.1 PKCE (S256) OAuth loopback flow
+│   ├── TokenVault.cs                       # Zero-dependency Windows DPAPI encrypted token/secret vault
+│   ├── NaturalTimeParser.cs                # Live natural-text date/time/duration/@alias parser
+│   ├── HotkeyManager.cs                    # Win32 global hotkey (Ctrl+Alt+K show/hide)
+│   ├── MainWindow.cs                       # Month card, zero-shift drawer, Quick-Add preview & Settings
+│   ├── Models.cs                           # Calendar, event, draft & settings persistence models
+│   ├── SettingsManager.cs                  # Atomic portable settings.json & Windows Startup key
+│   ├── ThemePalette.cs                     # AudioRoute-unified Dark/Light palettes & color swatches
+│   └── TrayIconManager.cs                  # Dual-state upcoming-alert tray icon & quick context menu
+└── docs/
+    ├── cal-quick-spec-v1.html              # Full architecture & UX specification
+    └── cal-quick-ui-v1.html                # Interactive browser-based UI prototype
+```
+
+### Companion Apps
+- [**AudioRoute**](https://github.com/arpkan/audio-route) — Sibling Windows 11 floating widget for 1-tap system audio switching and isolated per-app speaker & mic routing.
+- [**CamTune**](https://github.com/arpkan/cam-tune) — Sibling Windows 11 floating widget for live webcam control (focus, exposure, white balance, presets, auto-restore, and zero-shift live preview).
+
+---
+
+## License
+
+Released under the [MIT License](LICENSE).

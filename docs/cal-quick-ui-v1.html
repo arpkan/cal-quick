@@ -1,0 +1,1662 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CalQuick — UI Design v1.3</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    :root {
+      color-scheme: dark light;
+      --background: #0f1117;
+      --content: #161922;
+      --card: #1d212c;
+      --card-border: #32394a;
+      --border: #2a3040;
+      --foreground: #eef1f7;
+      --muted-foreground: #9aa3b5;
+      --placeholder: #6e778a;
+      --primary: #60cdff;
+      --primary-foreground: #09131c;
+      --success: #6ee7b7;
+      --warning: #fbbf24;
+      --error: #f87171;
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --background: #f5f7fb;
+        --content: #eef2f7;
+        --card: #ffffff;
+        --card-border: #cfd7e6;
+        --border: #d8dee9;
+        --foreground: #161b26;
+        --muted-foreground: #556075;
+        --placeholder: #808b9f;
+        --primary: #0067c0;
+        --primary-foreground: #ffffff;
+        --success: #0f7b4c;
+        --warning: #b45309;
+        --error: #dc2626;
+      }
+    }
+    body {
+      font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+    }
+
+    /* Unified Windows 11 Fluent Widget Tokens (AudioRoute + CamTune + CalQuick Suite) */
+    .win-shell[data-widget-theme="dark"] {
+      --w-card: rgba(25, 28, 36, 0.96);
+      --w-card-border: rgba(255, 255, 255, 0.22);
+      --w-card-top-spec: rgba(255, 255, 255, 0.14);
+      --w-section: rgba(255, 255, 255, 0.055);
+      --w-section-sys: rgba(96, 205, 255, 0.05);
+      --w-section-border: rgba(255, 255, 255, 0.11);
+      --w-control: #20242e;
+      --w-control-border: #2f3648;
+      --w-text: #eef1f7;
+      --w-muted: #9aa3b5;
+      --w-weekend: #a5b4fc;
+      --w-switch-off: #20242e;
+      --w-switch-border-off: rgba(255, 255, 255, 0.28);
+      --w-switch-knob-off: #b5bece;
+      --w-accent: #60cdff;
+      --w-accent-fg: #09131c;
+      --w-accent-bg: rgba(96, 205, 255, 0.17);
+      --w-success: #6ee7b7;
+      --w-success-fg: #082018;
+      --w-success-bg: rgba(110, 231, 183, 0.16);
+      --w-warn: #fbbf24;
+      --w-warn-bg: rgba(251, 191, 36, 0.16);
+      --w-error: #f87171;
+      --w-error-bg: rgba(239, 68, 68, 0.18);
+      --w-popover: rgba(26, 31, 44, 0.98);
+      --w-toast: rgba(22, 42, 56, 0.97);
+      --w-hover: rgba(255, 255, 255, 0.11);
+      --w-shadow: 0 18px 42px rgba(0, 0, 0, 0.55);
+    }
+    .win-shell[data-widget-theme="light"] {
+      --w-card: rgba(249, 250, 253, 0.97);
+      --w-card-border: rgba(22, 27, 38, 0.14);
+      --w-card-top-spec: rgba(255, 255, 255, 0.95);
+      --w-section: rgba(22, 27, 38, 0.035);
+      --w-section-sys: rgba(0, 103, 192, 0.055);
+      --w-section-border: rgba(22, 27, 38, 0.10);
+      --w-control: #ffffff;
+      --w-control-border: #cfd7e6;
+      --w-text: #161b26;
+      --w-muted: #5a657b;
+      --w-weekend: #6366f1;
+      --w-switch-off: #e2e7f0;
+      --w-switch-border-off: rgba(90, 101, 123, 0.40);
+      --w-switch-knob-off: #5a657b;
+      --w-accent: #0067c0;
+      --w-accent-fg: #ffffff;
+      --w-accent-bg: rgba(0, 103, 192, 0.12);
+      --w-success: #0f7b4c;
+      --w-success-fg: #ffffff;
+      --w-success-bg: rgba(15, 123, 76, 0.12);
+      --w-warn: #b45309;
+      --w-warn-bg: rgba(180, 83, 9, 0.11);
+      --w-error: #c42b1c;
+      --w-error-bg: rgba(196, 43, 28, 0.11);
+      --w-popover: rgba(255, 255, 255, 0.98);
+      --w-toast: rgba(24, 34, 48, 0.96);
+      --w-hover: rgba(0, 0, 0, 0.05);
+      --w-shadow: 0 16px 36px rgba(15, 23, 42, 0.18);
+    }
+
+    .win-card {
+      background: var(--w-card);
+      border: 1px solid var(--w-card-border);
+      box-shadow: inset 0 1px 0 var(--w-card-top-spec), var(--w-shadow);
+      color: var(--w-text);
+    }
+
+    .btn-semantic {
+      position: relative;
+      overflow: hidden;
+      transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+    }
+    .btn-semantic::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: transparent;
+      pointer-events: none;
+      transition: background 0.14s ease;
+    }
+    .btn-semantic:hover::after {
+      background: var(--w-hover);
+    }
+
+    .widget-scroll::-webkit-scrollbar { width: 6px; }
+    .widget-scroll::-webkit-scrollbar-track { background: transparent; }
+    .widget-scroll::-webkit-scrollbar-thumb {
+      background: rgba(154, 163, 181, 0.35);
+      border-radius: 999px;
+    }
+    .widget-scroll::-webkit-scrollbar-thumb:hover {
+      background: rgba(96, 205, 255, 0.65);
+    }
+
+    .desktop-stage {
+      background-image:
+        radial-gradient(circle at 20% 18%, rgba(167, 139, 250, 0.16), transparent 45%),
+        radial-gradient(circle at 82% 82%, rgba(96, 205, 255, 0.14), transparent 48%);
+    }
+
+    .fluent-switch {
+      width: 38px;
+      height: 20px;
+      border-radius: 999px;
+      position: relative;
+      transition: background 0.16s ease, border-color 0.16s ease;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .fluent-switch-knob {
+      width: 14px;
+      height: 14px;
+      border-radius: 999px;
+      position: absolute;
+      top: 2px;
+      transition: left 0.16s ease, background 0.16s ease;
+    }
+
+    @keyframes popUp {
+      from { opacity: 0; transform: translateY(5px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .pop-up { animation: popUp 0.14s ease-out; }
+
+    @keyframes pulseSoft {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.45; }
+    }
+    .alert-pulse { animation: pulseSoft 1.5s ease-in-out infinite; }
+
+    /* Interactive Edge & Corner Resize Handles */
+    .resize-handle {
+      position: absolute;
+      z-index: 25;
+      touch-action: none;
+    }
+    .resize-handle-e { top: 12px; bottom: 14px; right: -4px; width: 9px; cursor: ew-resize; }
+    .resize-handle-w { top: 12px; bottom: 14px; left: -4px; width: 9px; cursor: ew-resize; }
+    .resize-handle-s { left: 14px; right: 14px; bottom: -4px; height: 9px; cursor: ns-resize; }
+    .resize-handle-se {
+      right: 0; bottom: 0; width: 16px; height: 16px;
+      cursor: nwse-resize;
+      display: flex; align-items: flex-end; justify-content: flex-end;
+      padding: 3px;
+      color: var(--w-muted);
+      opacity: 0.5;
+      transition: opacity 0.14s ease, color 0.14s ease;
+    }
+    .resize-handle-se:hover,
+    .win-card.is-resizing .resize-handle-se {
+      opacity: 1;
+      color: var(--w-accent);
+    }
+    .win-card.is-resizing { border-color: var(--w-accent); }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-4 sm:p-6">
+  <div class="max-w-7xl mx-auto space-y-5">
+
+    <!-- Header & Theme Switch -->
+    <header class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-[var(--border)]">
+      <div class="space-y-1.5">
+        <div class="flex flex-wrap items-center gap-2">
+          <h1 class="text-lg font-semibold text-[var(--foreground)]">CalQuick — Interactive UI Design (v1.3)</h1>
+          <span class="px-2 py-0.5 rounded-full text-xs font-medium bg-[var(--card)] border border-[var(--border)] text-[var(--primary)]">Zero-Shift · Outlook + Google · AudioRoute Suite</span>
+        </div>
+        <p class="text-xs text-[var(--muted-foreground)]">
+          Ultra-compact Month calendar widget with a <strong class="text-[var(--foreground)]">7-day weekday-colored Today mini-tile</strong>, <strong class="text-[var(--foreground)]">Stacked Editorial Month/Year header</strong>, <strong class="text-[var(--foreground)]">Sat/Sun column tint</strong>, clickable connected calendars strip, <strong class="text-[var(--foreground)]">zero-shift side-docked Day Agenda</strong>, <strong class="text-[var(--foreground)]">Style 1 Live-Parsed Chip Quick-Add</strong>, and inline 8-color calendar dot picker.
+        </p>
+        <div class="flex flex-wrap items-center gap-2 pt-0.5">
+          <a href="./cal-quick-spec-v1.html" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition">Specification v1.3 →</a>
+          <span class="text-xs text-[var(--muted-foreground)]">·</span>
+          <span class="text-xs text-[var(--muted-foreground)]">Try typing <code>Dentist 14:30 45m @both</code>, clicking the <code>SAT 26</code> tile, or picking dot colors in Settings!</span>
+        </div>
+      </div>
+
+      <!-- Widget Theme Control -->
+      <div class="flex items-center gap-2.5 shrink-0">
+        <span class="text-xs text-[var(--muted-foreground)]">Widget Theme:</span>
+        <div class="inline-flex rounded-xl p-1 bg-[var(--card)] border border-[var(--border)]">
+          <button id="theme-dark" onclick="setWidgetTheme('dark')"
+            class="px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer">Dark</button>
+          <button id="theme-light" onclick="setWidgetTheme('light')"
+            class="px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer">Light</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- View Scenario Pills -->
+    <div class="flex flex-wrap items-center gap-2">
+      <span class="text-xs font-medium text-[var(--muted-foreground)] mr-1">Scenarios:</span>
+      <button data-scenario="compact" onclick="applyScenario('compact')" class="scenario-btn px-3 py-1.5 rounded-lg text-xs font-medium border transition cursor-pointer">Compact Month (~294 px)</button>
+      <button data-scenario="quickadd" onclick="applyScenario('quickadd')" class="scenario-btn px-3 py-1.5 rounded-lg text-xs font-medium border transition cursor-pointer">Side Drawer + Quick Add</button>
+      <button data-scenario="both" onclick="applyScenario('both')" class="scenario-btn px-3 py-1.5 rounded-lg text-xs font-medium border transition cursor-pointer">Multi-Calendar (Both)</button>
+      <button data-scenario="custom-dur" onclick="applyScenario('custom-dur')" class="scenario-btn px-3 py-1.5 rounded-lg text-xs font-medium border transition cursor-pointer">Custom Duration (20m)</button>
+      <button data-scenario="settings" onclick="applyScenario('settings')" class="scenario-btn px-3 py-1.5 rounded-lg text-xs font-medium border transition cursor-pointer">Settings &amp; Accounts</button>
+      <button onclick="resetDemo()" class="ml-auto px-3 py-1.5 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition cursor-pointer">Reset Demo</button>
+    </div>
+
+    <!-- Main 2-Column Workspace -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- Left: Simulated Windows 11 Desktop Stage + Side-Docked Agenda + Floating Month Card + Tray -->
+      <div class="lg:col-span-8 space-y-4">
+        <div id="desktop-stage" class="desktop-stage rounded-2xl border border-[var(--border)] bg-[var(--content)] p-4 sm:p-5 flex flex-col gap-4 overflow-x-auto">
+
+          <!-- Stage Toolbar: Dock Side + Resize Presets + Live Readout -->
+          <div class="w-full flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted-foreground)]">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="inline-block w-2 h-2 rounded-full bg-[var(--primary)]"></span>
+              <span>Screen Anchor:</span>
+              <button onclick="setDockSide('right')" id="dock-right" class="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] cursor-pointer transition">Right Edge (Drawer ←)</button>
+              <button onclick="setDockSide('left')" id="dock-left" class="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] cursor-pointer transition">Left Edge (→ Drawer)</button>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button onclick="setCardPreset(380, null)" class="size-preset-btn px-2 py-0.5 rounded text-xs border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] transition cursor-pointer" data-preset="default">380 × Auto</button>
+              <button onclick="setCardPreset(450, null)" class="size-preset-btn px-2 py-0.5 rounded text-xs border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] transition cursor-pointer" data-preset="wide">450 Wide</button>
+              <button onclick="setCardPreset(380, 370)" class="size-preset-btn px-2 py-0.5 rounded text-xs border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] transition cursor-pointer" data-preset="tall">Tall 370h</button>
+              <span id="size-readout" class="font-mono text-xs px-2 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)]"></span>
+            </div>
+          </div>
+
+          <!-- Anchor Arena: Month Card stays strictly pinned motionless when Side Drawer toggles! -->
+          <div id="anchor-arena" class="w-full min-h-[325px] flex items-start py-1">
+            <div id="win-shell" class="win-shell flex items-stretch gap-2" data-widget-theme="dark">
+
+              <!-- ZERO-SHIFT SIDE-DOCKED DAY AGENDA DRAWER -->
+              <div id="agenda-drawer" class="win-card rounded-[14px] p-3 flex flex-col justify-between gap-2 relative select-none shrink-0" style="width:276px;">
+                <div id="drawer-resize-handle" class="resize-handle resize-handle-w" onpointerdown="startResize(event, 'drawer')" title="Drag outer edge to resize Side Drawer width"></div>
+                <div class="space-y-2 flex-1 min-h-0 flex flex-col">
+                  <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-1.5">
+                      <span id="drawer-day-title" class="text-xs font-semibold" style="color:var(--w-text);">Sat, Dec 26</span>
+                      <span id="drawer-count" class="px-1.5 py-0.5 rounded text-xs" style="background:var(--w-control);color:var(--w-muted);font-size:11px;">3</span>
+                    </div>
+                    <button onclick="toggleDrawer()" title="Close Day Agenda Drawer" class="btn-semantic w-6 h-6 rounded-md flex items-center justify-center text-xs cursor-pointer" style="color:var(--w-muted);">✕</button>
+                  </div>
+                  <div id="drawer-agenda" class="widget-scroll overflow-y-auto space-y-1.5 flex-1 pr-0.5" style="max-height:208px;"></div>
+                </div>
+                <div class="pt-2 flex items-center justify-between gap-2 text-xs shrink-0" style="border-top:1px solid var(--w-section-border);color:var(--w-muted);">
+                  <div id="drawer-legend" class="flex items-center gap-2.5 min-w-0 truncate"></div>
+                  <button onclick="manualSync()" title="Sync all connected calendars now" class="btn-semantic px-1.5 py-0.5 rounded font-medium cursor-pointer shrink-0" style="color:var(--w-accent);">↻ Synced</button>
+                </div>
+              </div>
+
+              <!-- MAIN FLOATING MONTH CARD (Pinned Motionless on Screen!) -->
+              <div id="win-month" class="win-card flex flex-col max-w-full rounded-[14px] p-3 relative select-none shrink-0" style="width:380px;">
+                <!-- Interactive Edge & Corner Resize Handles -->
+                <div class="resize-handle resize-handle-w" onpointerdown="startResize(event, 'w')" title="Drag left edge to resize width"></div>
+                <div class="resize-handle resize-handle-e" onpointerdown="startResize(event, 'e')" title="Drag right edge to resize width"></div>
+                <div class="resize-handle resize-handle-s" onpointerdown="startResize(event, 's')" ondblclick="resetCardHeight()" title="Drag bottom edge to resize height · Double-click for Auto-fit"></div>
+                <div class="resize-handle resize-handle-se" onpointerdown="startResize(event, 'se')" ondblclick="resetCardHeight()" title="Drag corner to resize width &amp; height · Double-click for Auto-fit">
+                  <svg class="w-2.5 h-2.5" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round">
+                    <path d="M9 4.5 L4.5 9 M9 7.8 L7.8 9" />
+                  </svg>
+                </div>
+
+                <!-- Header Bar (20x20 App Icon w/ corner Status Dot + CalQuick + Upcoming Alert Pill + 4 Actions) -->
+                <div class="flex items-center justify-between gap-1.5 mb-2 shrink-0">
+                  <div class="flex items-center gap-1.5 min-w-0 cursor-move" title="Drag here to move widget">
+                    <div class="relative w-[22px] h-[20px] shrink-0 flex items-center">
+                      <svg class="w-5 h-5" viewBox="0 0 100 100">
+                        <defs>
+                          <linearGradient id="hdr-cq-back" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#a78bfa"/><stop offset="52%" stop-color="#6366f1"/><stop offset="100%" stop-color="#0ea5e9"/></linearGradient>
+                          <linearGradient id="hdr-cq-glass" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f5f3ff" stop-opacity="0.95"/><stop offset="100%" stop-color="#c4b5fd" stop-opacity="0.72"/></linearGradient>
+                        </defs>
+                        <rect x="26" y="10" width="63" height="62" rx="19" fill="url(#hdr-cq-back)"/>
+                        <rect x="9" y="23" width="73" height="64" rx="18" fill="url(#hdr-cq-glass)" stroke="rgba(255,255,255,0.9)" stroke-width="2.2"/>
+                        <rect x="19" y="34" width="53" height="10" rx="5" fill="#0f172a"/>
+                        <rect x="28" y="17" width="7" height="14" rx="3.5" fill="#0f172a"/>
+                        <rect x="56" y="17" width="7" height="14" rx="3.5" fill="#0f172a"/>
+                        <circle cx="27" cy="57" r="5" fill="#0f172a" opacity="0.8"/>
+                        <circle cx="45.5" cy="57" r="5.5" fill="#0284c7"/>
+                        <circle cx="64" cy="73" r="5.5" fill="#10b981"/>
+                      </svg>
+                      <span id="hdr-dot" class="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full transition-colors" style="border:1.5px solid var(--w-card);"></span>
+                    </div>
+                    <span class="text-[13px] font-semibold truncate" style="color:var(--w-text);">CalQuick</span>
+                    <button id="hdr-alert-pill" onclick="jumpToUpcoming()" title="Upcoming Outlook.com meeting — click to inspect"
+                      class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold cursor-pointer btn-semantic shrink-0"
+                      style="background:var(--w-warn-bg);color:var(--w-warn);border:1px solid var(--w-warn);">
+                      <span class="w-1.5 h-1.5 rounded-full alert-pulse" style="background:var(--w-warn);"></span>
+                      <span>8m · Design</span>
+                    </button>
+                  </div>
+                  <div class="flex items-center gap-1 shrink-0" id="header-actions"></div>
+                </div>
+
+                <!-- Main Body OR Locked-Height Settings Subview -->
+                <div id="widget-body" class="widget-scroll flex-1 min-h-0 overflow-y-auto flex flex-col justify-between gap-2 pr-0.5"></div>
+
+                <!-- ZERO-SHIFT FLOATING STYLE 1 EVENT CARD PREVIEW (Anchored above Quick-Add — 0 px shift!) -->
+                <div id="parsed-strip" class="hidden absolute left-3 right-3 bottom-[48px] z-30 rounded-[11px] shadow-2xl pop-up"
+                  style="background:var(--w-popover);border:1px solid var(--w-section-border);"></div>
+
+                <!-- Non-Resizing Floating Toast Overlay (4.5 s Undo on add/delete) -->
+                <div id="toast-overlay" class="hidden absolute left-2.5 right-2.5 bottom-2.5 z-40 pop-up">
+                  <div class="rounded-lg px-3 py-1.5 flex items-center justify-between gap-2 text-xs shadow-lg"
+                    style="background:var(--w-toast);border:1px solid var(--w-accent);color:#eef1f7;">
+                    <span id="toast-msg" class="truncate"></span>
+                    <button id="toast-undo-btn" onclick="undoLastAction()"
+                      class="hidden px-2 py-0.5 rounded-md font-semibold text-xs shrink-0 cursor-pointer"
+                      style="background:var(--w-accent);color:var(--w-accent-fg);">
+                      Undo
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+            </div>
+          </div>
+
+          <!-- Simulated Windows System Tray Strip (Fluent Layered Glass CalQuick Icon + Amber Alert Dot) -->
+          <div class="w-full pt-1 flex justify-end">
+            <div class="w-full max-w-[380px] flex items-center justify-between px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)]">
+              <div class="text-xs text-[var(--muted-foreground)] flex items-center gap-2">
+                <span class="font-medium text-[var(--foreground)]">System Tray</span>
+                <span id="tray-status-note" class="text-xs"></span>
+              </div>
+              <div class="relative">
+                <button id="tray-icon-btn" onclick="toggleTrayMenu()" title="Click to open tray context menu"
+                  class="w-8 h-8 rounded-lg flex items-center justify-center border border-[var(--border)] bg-[var(--content)] hover:border-[var(--primary)] transition cursor-pointer relative">
+                  <!-- Finalized Option I Fluent Layered Glass CalQuick Icon -->
+                  <svg class="w-5 h-5" viewBox="0 0 100 100">
+                    <defs>
+                      <linearGradient id="tr-cq-back" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#a78bfa"/><stop offset="52%" stop-color="#6366f1"/><stop offset="100%" stop-color="#0ea5e9"/></linearGradient>
+                      <linearGradient id="tr-cq-glass" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f5f3ff" stop-opacity="0.95"/><stop offset="100%" stop-color="#c4b5fd" stop-opacity="0.72"/></linearGradient>
+                    </defs>
+                    <rect x="26" y="10" width="63" height="62" rx="19" fill="url(#tr-cq-back)"/>
+                    <rect x="9" y="23" width="73" height="64" rx="18" fill="url(#tr-cq-glass)" stroke="rgba(255,255,255,0.9)" stroke-width="2.2"/>
+                    <rect x="19" y="34" width="53" height="10" rx="5" fill="#0f172a"/>
+                    <rect x="28" y="17" width="7" height="14" rx="3.5" fill="#0f172a"/>
+                    <rect x="56" y="17" width="7" height="14" rx="3.5" fill="#0f172a"/>
+                    <circle cx="27" cy="57" r="5" fill="#0f172a" opacity="0.8"/>
+                    <circle cx="45.5" cy="57" r="5.5" fill="#0284c7"/>
+                    <circle cx="64" cy="73" r="5.5" fill="#10b981"/>
+                  </svg>
+                  <span id="tray-alert-dot" class="absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-[var(--card)]" style="background:#fbbf24;"></span>
+                </button>
+                <div id="tray-menu" class="hidden absolute right-0 bottom-10 z-40 w-60 rounded-xl border border-[var(--border)] bg-[var(--card)] shadow-2xl p-1.5 text-xs space-y-0.5"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Quick-Add Test Samples + Interactive Walkthrough -->
+      <div class="lg:col-span-4 space-y-4">
+        <div class="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-2.5">
+          <h2 class="text-sm font-semibold text-[var(--foreground)]">Try Natural-Text Quick-Add</h2>
+          <p class="text-xs text-[var(--muted-foreground)]">Click any example to test live parsing &amp; Style 1 preview:</p>
+          <div class="flex flex-wrap gap-1.5 text-xs">
+            <button onclick="tryExample('Dentist 14:30 1h @both')" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--content)] hover:border-[var(--primary)] cursor-pointer transition">Dentist 14:30 1h @both</button>
+            <button onclick="tryExample('Meeting 20mins @google')" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--content)] hover:border-[var(--primary)] cursor-pointer transition">Meeting 20mins @google</button>
+            <button onclick="tryExample('Design Sync 10-11:30')" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--content)] hover:border-[var(--primary)] cursor-pointer transition">Design Sync 10-11:30</button>
+            <button onclick="tryExample('Call Alex tmr 9am')" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--content)] hover:border-[var(--primary)] cursor-pointer transition">Call Alex tmr 9am</button>
+            <button onclick="tryExample('Day off all day @both')" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--content)] hover:border-[var(--primary)] cursor-pointer transition">Day off all day @both</button>
+            <button onclick="tryExample('Coffee w/ Maya')" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--content)] hover:border-[var(--primary)] cursor-pointer transition">Coffee w/ Maya (no time)</button>
+          </div>
+        </div>
+
+        <div class="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-sm font-semibold text-[var(--foreground)]">Interactive Walkthrough</h2>
+            <span class="text-xs text-[var(--muted-foreground)]">Click to inspect</span>
+          </div>
+          <div id="callout-list" class="space-y-2"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Document Revision History -->
+    <footer class="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-2.5">
+      <div class="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border)]">
+        <h2 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Document Change Log</h2>
+        <span class="text-xs text-[var(--muted-foreground)]">Current: v1.3</span>
+      </div>
+      <div class="space-y-2 text-xs">
+        <div class="flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-3">
+          <span class="font-mono font-semibold text-[var(--primary)] shrink-0">v1.3 · 2026-12-26</span>
+          <span class="text-[var(--muted-foreground)]">Upgraded the 2-tone Today mini-tile to <strong class="text-[var(--foreground)]">7-day traditional weekday colors</strong> (Sun Red, Mon Yellow, Tue Pink, Wed Green, Thu Orange, Fri Blue, Sat Purple — Dark &amp; Light tuned) and styled the Month &amp; Year nav as <strong class="text-[var(--foreground)]">Style A Stacked Editorial</strong> (bold Month over tracked micro-year matching the 30 px tile height).</span>
+        </div>
+        <div class="flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-3">
+          <span class="font-mono font-semibold text-[var(--muted-foreground)] shrink-0">v1.2 · 2026-12-26</span>
+          <span class="text-[var(--muted-foreground)]">Full <strong class="text-[var(--foreground)]">AudioRoute &amp; CamTune suite parity</strong> + Month Card polish: embedded <code>20×20</code> header app icon with top-right <code>8×8</code> status dot, <code>380 px</code> default width, <strong>2-tone Fluent Today mini-tile</strong> at front of Month nav + clickable right-aligned connected calendars strip, <strong>Sat/Sun column tint</strong>, inline <strong>8-color Fluent dot picker</strong> in Settings, live <code>Windows Dark/Light</code> tag in Appearance, Light-mode off-switch contrast, and single <code>Ctrl+Alt+K</code> Show/Hide hotkey.</span>
+        </div>
+        <div class="flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-3">
+          <span class="font-mono font-semibold text-[var(--muted-foreground)] shrink-0">v1.1 · 2026-12-26</span>
+          <span class="text-[var(--muted-foreground)]">Streamlined Style 1 Quick-Add Row 1 into a <strong class="text-[var(--foreground)]">single compact Calendar Pill</strong> giving event titles generous space: 1-tap cycles <code>Outlook → Google → All</code> with 2 accounts, or expands an inline multi-check strip when 3+ calendars are connected.</span>
+        </div>
+        <div class="flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-3">
+          <span class="font-mono font-semibold text-[var(--muted-foreground)] shrink-0">v1.0 · 2026-12-26</span>
+          <span class="text-[var(--muted-foreground)]">Initial standalone interactive UI design for <strong class="text-[var(--foreground)]">CalQuick</strong> aligned with the <strong class="text-[var(--foreground)]">AudioRoute</strong> &amp; <strong class="text-[var(--foreground)]">CamTune</strong> Windows 11 Fluent suite: ultra-compact Option B Month card (~294 px tall), zero-shift side-docked Day Agenda Drawer with multi-calendar dual-dot deduplication, Style 1 floating Live-Parsed Event Card Preview with multi-select <code>Outlook</code> / <code>Google</code> / <code>Both</code> calendar chips, single-line custom duration reflection + 1-row 5-duration &amp; <code>4×2</code> time popover, Upcoming Meeting Alert Pill + amber tray badge, multi-account Settings, free 2-axis resizing, and Fluent Layered Glass icon.</span>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    const SVG = {
+      panel: `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16"/></svg>`,
+      pin: `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 10.8c0 .8-.5 1.4-1.1 1.7l-1.8.9c-.7.4-1.1 1.1-1.1 1.8V16h14v-.8c0-.7-.4-1.4-1.1-1.8l-1.8-.9c-.6-.3-1.1-.9-1.1-1.7V6l1-1V4H8v1l1 1z"/></svg>`,
+      gear: `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`,
+      min: `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 12h12"/></svg>`,
+      chevL: `<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>`,
+      chevR: `<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>`,
+      calSm: `<svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>`,
+      clockSm: `<svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>`,
+      check: `<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5 11-11"/></svg>`
+    };
+
+    const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+    const DAY_NAMES = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+    const QUICK_SLOTS = [9*60, 10*60, 11*60, 13*60, 14*60, 15*60, 16*60, 18*60];
+    const WEEKDAY_TILE_COLORS = [
+      { dark: '#f87171', darkFg: '#09131c', light: '#dc2626', lightFg: '#ffffff' }, // Sun
+      { dark: '#facc15', darkFg: '#09131c', light: '#eab308', lightFg: '#161b26' }, // Mon
+      { dark: '#f472b6', darkFg: '#09131c', light: '#db2777', lightFg: '#ffffff' }, // Tue
+      { dark: '#34d399', darkFg: '#09131c', light: '#0f7b4c', lightFg: '#ffffff' }, // Wed
+      { dark: '#fb923c', darkFg: '#09131c', light: '#ea580c', lightFg: '#ffffff' }, // Thu
+      { dark: '#60cdff', darkFg: '#09131c', light: '#0284c7', lightFg: '#ffffff' }, // Fri
+      { dark: '#a78bfa', darkFg: '#09131c', light: '#7c3aed', lightFg: '#ffffff' }  // Sat
+    ];
+    const FLUENT_SWATCHES = [
+      { hex: '#60cdff', name: 'Cyan' },
+      { hex: '#3b82f6', name: 'Azure' },
+      { hex: '#34d399', name: 'Mint' },
+      { hex: '#2dd4bf', name: 'Teal' },
+      { hex: '#a78bfa', name: 'Violet' },
+      { hex: '#f472b6', name: 'Berry' },
+      { hex: '#fb7185', name: 'Coral' },
+      { hex: '#fbbf24', name: 'Amber' }
+    ];
+
+    const CALLOUTS = [
+      {
+        id: 'side-drawer',
+        tag: 'Spec §3.2',
+        title: 'Zero-Shift Side-Docked Day Agenda',
+        desc: 'Clicking any date expands the Day Agenda outward to the Left (when right-docked) or Right (when left-docked) while the Month card stays 100% motionless.',
+        action: () => { applyScenario('quickadd'); }
+      },
+      {
+        id: 'style1',
+        tag: 'Spec §3.3',
+        title: 'Style 1 Live-Parsed Preview + Single Calendar Pill',
+        desc: 'Compact single pill on Row 1 cycles Outlook → Google → All in 1 tap (or expands a multi-check strip for 3+ accounts), leaving generous room for the event title.',
+        action: () => { applyScenario('both'); }
+      },
+      {
+        id: 'custom-dur',
+        tag: 'Spec §3.3',
+        title: 'Single-Line Custom Duration & 1-Row Picker',
+        desc: 'Typing "Meeting 20mins" swaps ⋯ for a highlighted 20m chip without wrapping the time range. Clicking the time opens a 1-row 5-duration strip + 4×2 start-time grid.',
+        action: () => { applyScenario('custom-dur'); }
+      },
+      {
+        id: 'alert-pill',
+        tag: 'Spec §2.3',
+        title: 'Upcoming Meeting Alert Pill & Tray Badge',
+        desc: 'Shows an amber countdown pill ("8m · Design") in the header and amber tray icon badge within 5–15 min of your next meeting.',
+        action: () => { state.view = 'main'; state.alertEnabled = true; state.trayMenuOpen = true; render(); }
+      },
+      {
+        id: 'accounts',
+        tag: 'Spec §4',
+        title: 'Multi-Account Settings & AudioRoute Parity',
+        desc: 'Connect multiple Outlook.com & Google accounts with editable aliases, Fluent switches, [ − ] % [ + ] per-monitor UI Size stepper, and locked-height Settings.',
+        action: () => { applyScenario('settings'); }
+      }
+    ];
+
+    let state = {};
+    let toastTimer = null;
+
+    function dateKey(y, m, d) {
+      return `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    }
+
+    function initState() {
+      state = {
+        widgetTheme: 'dark',
+        themePref: 'Auto',
+        view: 'main',
+        dockSide: 'right',
+        drawerOpen: true,
+        pinnedTop: true,
+        startMonday: true,
+        alertEnabled: true,
+        alertMinutes: 15,
+        startup: true,
+        hotkeys: true,
+        scale: 125,
+        cardWidth: 380,
+        cardHeight: null,
+        lockedBodyHeight: 244,
+        drawerWidth: 276,
+        trayMenuOpen: false,
+        colorPickerCalId: null,
+        activeCallout: null,
+        year: 2026,
+        month: 11, // December (0-indexed)
+        selectedDay: 26,
+        todayYear: 2026,
+        todayMonth: 11,
+        todayDay: 26,
+        rawText: 'Dentist 14:30 1h @both',
+        timePickerOpen: false,
+        calPickerOpen: false,
+        overrideStartMin: null,
+        overrideDurMin: null,
+        overrideCalIds: null,
+        lastUndo: null,
+        calendars: [
+          { id: 'outlook', provider: 'Outlook', email: 'you@outlook.com', alias: 'Outlook', color: '#60cdff', visible: true, defaultTarget: true },
+          { id: 'google', provider: 'Google', email: 'you@gmail.com', alias: 'Google', color: '#34d399', visible: true, defaultTarget: false }
+        ],
+        events: {
+          '2026-12-22': [{ id: 1, startMin: 600, durMin: 60, title: 'Product Review', calIds: ['outlook'] }],
+          '2026-12-24': [{ id: 2, startMin: null, durMin: 0, title: 'Christmas Eve', calIds: ['google'] }],
+          '2026-12-26': [
+            { id: 3, startMin: 840, durMin: 30, title: 'Design Sync', calIds: ['outlook'] },
+            { id: 4, startMin: 990, durMin: 60, title: 'Dentist Checkup', calIds: ['outlook', 'google'] },
+            { id: 5, startMin: 1140, durMin: 60, title: 'Dinner w/ Family', calIds: ['google'] }
+          ],
+          '2026-12-27': [{ id: 6, startMin: 660, durMin: 45, title: 'Gym Session', calIds: ['google'] }],
+          '2026-12-28': [
+            { id: 7, startMin: 570, durMin: 30, title: 'Weekly Standup', calIds: ['outlook'] },
+            { id: 8, startMin: 900, durMin: 60, title: 'Q1 Roadmap', calIds: ['outlook'] }
+          ],
+          '2026-12-30': [{ id: 9, startMin: 780, durMin: 30, title: '1:1 Check-in', calIds: ['outlook'] }]
+        }
+      };
+    }
+
+    function fmtMin(m) {
+      m = ((m % 1440) + 1440) % 1440;
+      return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+    }
+
+    function fmtDur(d) {
+      if (d === 0) return 'All day';
+      if (d % 60 === 0) return `${d / 60}h`;
+      if (d % 30 === 0 && d > 60) return `${d / 60}h`;
+      if (d > 60) return `${Math.floor(d / 60)}h${d % 60}m`;
+      return `${d}m`;
+    }
+
+    function shortDayLabel(y, m, d) {
+      const dow = new Date(y, m, d).getDay();
+      return `${DAY_NAMES[dow]}, ${MONTHS[m].slice(0, 3)} ${d}`;
+    }
+
+    function calById(id) {
+      return state.calendars.find(c => c.id === id) || state.calendars[0];
+    }
+
+    function visibleCalIds() {
+      return new Set(state.calendars.filter(c => c.visible).map(c => c.id));
+    }
+
+    function defaultTargetCalIds() {
+      const defs = state.calendars.filter(c => c.defaultTarget).map(c => c.id);
+      return defs.length ? defs : [state.calendars[0].id];
+    }
+
+    // Deterministic Local Natural-Text Parser (Spec §3.3)
+    function parseSchedule(raw) {
+      let text = (raw || '').trim();
+      let targetYear = state.year, targetMonth = state.month, targetDay = state.selectedDay;
+      let startMin = null;
+      let durMin = 30;
+      let explicitTime = false;
+      let parsedCalIds = null;
+
+      // Protect quoted phrases
+      const quoted = [];
+      text = text.replace(/"([^"]+)"/g, (_, inner) => { quoted.push(inner); return `__Q${quoted.length - 1}__`; });
+
+      // 1. Multi-calendar @tags (@both, @all, @outlook, @google, or custom @alias)
+      if (/@(both|all)\b/i.test(text)) {
+        parsedCalIds = state.calendars.map(c => c.id);
+        text = text.replace(/@(both|all)\b/i, '').trim();
+      } else {
+        const matched = [];
+        state.calendars.forEach(c => {
+          const rx = new RegExp(`@(${c.alias.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}|${c.provider})\\b`, 'i');
+          if (rx.test(text)) {
+            matched.push(c.id);
+            text = text.replace(rx, '').trim();
+          }
+        });
+        if (matched.length) parsedCalIds = matched;
+      }
+
+      // 2. Relative dates
+      const daysInMonth = new Date(targetYear, targetMonth + 1, 0).getDate();
+      if (/\b(tmr|tomorrow)\b/i.test(text)) {
+        targetYear = state.todayYear; targetMonth = state.todayMonth;
+        targetDay = Math.min(daysInMonth, state.todayDay + 1);
+        text = text.replace(/\b(tmr|tomorrow)\b/i, '').trim();
+      } else if (/\btoday\b/i.test(text)) {
+        targetYear = state.todayYear; targetMonth = state.todayMonth; targetDay = state.todayDay;
+        text = text.replace(/\btoday\b/i, '').trim();
+      } else {
+        const wd = text.match(/\b(mon|tue|wed|thu|fri|sat|sun)\b/i);
+        if (wd) {
+          const map = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 };
+          const want = map[wd[1].toLowerCase()];
+          for (let d = state.todayDay + 1; d <= daysInMonth; d++) {
+            if (new Date(state.todayYear, state.todayMonth, d).getDay() === want) {
+              targetYear = state.todayYear; targetMonth = state.todayMonth; targetDay = d; break;
+            }
+          }
+          text = text.replace(wd[0], '').trim();
+        }
+      }
+
+      // 3. All day vs time range vs single time + duration
+      if (/\ball[\s-]?day\b/i.test(text)) {
+        durMin = 0; explicitTime = true;
+        text = text.replace(/\ball[\s-]?day\b/i, '').trim();
+      } else {
+        const rangeRx = /\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s*[-–]\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b/i;
+        const mRange = text.match(rangeRx);
+        if (mRange) {
+          let h1 = parseInt(mRange[1], 10), m1 = parseInt(mRange[2] || '0', 10), ap1 = (mRange[3] || '').toLowerCase();
+          let h2 = parseInt(mRange[4], 10), m2 = parseInt(mRange[5] || '0', 10), ap2 = (mRange[6] || '').toLowerCase();
+          if (!ap1 && ap2) ap1 = ap2;
+          if (ap1 === 'pm' && h1 < 12) h1 += 12;
+          if (ap1 === 'am' && h1 === 12) h1 = 0;
+          if (ap2 === 'pm' && h2 < 12) h2 += 12;
+          if (ap2 === 'am' && h2 === 12) h2 = 0;
+          if (h1 <= 23 && h2 <= 23 && m1 < 60 && m2 < 60) {
+            startMin = h1 * 60 + m1;
+            const endMin = h2 * 60 + m2;
+            durMin = endMin > startMin ? (endMin - startMin) : 60;
+            explicitTime = true;
+            text = text.replace(mRange[0], '').trim();
+          }
+        }
+        if (!explicitTime) {
+          const m12 = text.match(/\b(1[0-2]|[1-9])(?:[:.](\d{2}))?\s*(am|pm)\b/i);
+          const m24 = text.match(/\b([01]?\d|2[0-3])[:.](\d{2})\b/);
+          if (m12) {
+            let h = parseInt(m12[1], 10), mm = parseInt(m12[2] || '0', 10);
+            const ap = m12[3].toLowerCase();
+            if (ap === 'pm' && h < 12) h += 12;
+            if (ap === 'am' && h === 12) h = 0;
+            startMin = h * 60 + mm; explicitTime = true;
+            text = text.replace(m12[0], '').trim();
+          } else if (m24) {
+            startMin = parseInt(m24[1], 10) * 60 + parseInt(m24[2], 10); explicitTime = true;
+            text = text.replace(m24[0], '').trim();
+          }
+        }
+        const mDur = text.match(/\b(\d+(?:\.\d+)?)\s*(h|hr|hrs|m|min|mins)\b/i);
+        if (mDur) {
+          const num = parseFloat(mDur[1]);
+          durMin = mDur[2].toLowerCase().startsWith('h') ? Math.round(num * 60) : Math.round(num);
+          text = text.replace(mDur[0], '').trim();
+        }
+      }
+
+      text = text.replace(/__Q(\d+)__/g, (_, i) => quoted[Number(i)] || '').replace(/\s+/g, ' ').trim();
+
+      if (state.overrideStartMin !== null) { startMin = state.overrideStartMin; explicitTime = true; }
+      if (state.overrideDurMin !== null) durMin = state.overrideDurMin;
+      const calIds = state.overrideCalIds && state.overrideCalIds.length
+        ? state.overrideCalIds
+        : (parsedCalIds || defaultTargetCalIds());
+
+      if (durMin !== 0 && startMin === null) {
+        const isToday = targetYear === state.todayYear && targetMonth === state.todayMonth && targetDay === state.todayDay;
+        startMin = isToday ? 15 * 60 : 9 * 60;
+      }
+
+      return {
+        title: text || 'New Schedule',
+        year: targetYear, month: targetMonth, day: targetDay,
+        startMin: durMin === 0 ? null : startMin,
+        durMin, calIds,
+        guessedTime: !explicitTime && durMin !== 0
+      };
+    }
+
+    function setWidgetTheme(t) { state.widgetTheme = t; state.themePref = t === 'dark' ? 'Dark' : 'Light'; render(); }
+    function setDockSide(s) { state.dockSide = s; render(); }
+
+    function applyScenario(name) {
+      state.trayMenuOpen = false;
+      if (name === 'compact') {
+        state.view = 'main'; state.drawerOpen = false; clearDraft();
+        state.cardWidth = 380; state.cardHeight = null;
+      } else if (name === 'quickadd') {
+        state.view = 'main'; state.drawerOpen = true;
+        tryExample('Design Sync 10-11:30', false);
+      } else if (name === 'both') {
+        state.view = 'main'; state.drawerOpen = true;
+        tryExample('Dentist 14:30 1h @both', false);
+      } else if (name === 'custom-dur') {
+        state.view = 'main'; state.drawerOpen = true;
+        tryExample('Meeting 20mins @google', true);
+      } else if (name === 'settings') {
+        const body = document.getElementById('widget-body');
+        if (state.view === 'main' && body) state.lockedBodyHeight = Math.round(body.getBoundingClientRect().height);
+        state.view = 'settings'; clearDraft();
+      }
+      render();
+    }
+
+    function resetDemo() { initState(); hideToast(); render(); }
+
+    function showToast(msg, undoPayload = null) {
+      const box = document.getElementById('toast-overlay');
+      document.getElementById('toast-msg').textContent = msg;
+      const undoBtn = document.getElementById('toast-undo-btn');
+      state.lastUndo = undoPayload;
+      undoBtn.classList.toggle('hidden', !undoPayload);
+      box.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { box.classList.add('hidden'); state.lastUndo = null; }, undoPayload ? 4500 : 2300);
+    }
+
+    function hideToast() { document.getElementById('toast-overlay').classList.add('hidden'); clearTimeout(toastTimer); }
+
+    function undoLastAction() {
+      if (!state.lastUndo) return;
+      const u = state.lastUndo;
+      if (u.kind === 'add') {
+        state.events[u.key] = (state.events[u.key] || []).filter(e => e.id !== u.ev.id);
+        showToast(`Undid "${u.ev.title}"`);
+      } else if (u.kind === 'delete') {
+        if (!state.events[u.key]) state.events[u.key] = [];
+        state.events[u.key].push(u.ev);
+        sortDay(u.key);
+        showToast(`Restored "${u.ev.title}"`);
+      }
+      state.lastUndo = null;
+      render();
+    }
+
+    function sortDay(key) {
+      (state.events[key] || []).sort((a, b) => (a.startMin ?? -1) - (b.startMin ?? -1));
+    }
+
+    function tryExample(str, openPicker = false) {
+      state.view = 'main';
+      state.rawText = str;
+      state.overrideStartMin = null;
+      state.overrideDurMin = null;
+      state.overrideCalIds = null;
+      state.timePickerOpen = openPicker || (str === 'Coffee w/ Maya');
+      render();
+      setTimeout(() => { const inp = document.getElementById('quick-input'); if (inp) { inp.value = str; inp.focus(); } }, 20);
+    }
+
+    function clearDraft() {
+      state.rawText = '';
+      state.overrideStartMin = null;
+      state.overrideDurMin = null;
+      state.overrideCalIds = null;
+      state.timePickerOpen = false;
+      state.calPickerOpen = false;
+      const inp = document.getElementById('quick-input');
+      if (inp) inp.value = '';
+      renderParsedStrip();
+    }
+
+    function onInputChange(val) {
+      state.rawText = val;
+      if (!val.trim()) {
+        state.overrideStartMin = null; state.overrideDurMin = null; state.overrideCalIds = null; state.timePickerOpen = false; state.calPickerOpen = false;
+      }
+      renderParsedStrip();
+    }
+
+    function onInputKeyDown(e) {
+      if (e.key === 'Enter') { e.preventDefault(); commitEvent(); }
+      else if (e.key === 'Escape') { e.preventDefault(); clearDraft(); e.target.blur(); }
+    }
+
+    function commitEvent() {
+      if (!state.rawText.trim()) {
+        const inp = document.getElementById('quick-input');
+        if (inp) inp.focus();
+        return;
+      }
+      const p = parseSchedule(state.rawText);
+      const key = dateKey(p.year, p.month, p.day);
+      const ev = { id: Date.now(), startMin: p.startMin, durMin: p.durMin, title: p.title, calIds: p.calIds.slice() };
+      if (!state.events[key]) state.events[key] = [];
+      state.events[key].push(ev);
+      sortDay(key);
+      state.year = p.year; state.month = p.month; state.selectedDay = p.day;
+      state.drawerOpen = true;
+      clearDraft();
+      render();
+      const targets = ev.calIds.map(id => calById(id).alias).join(' + ');
+      showToast(`Added "${ev.title}" → ${targets}`, { kind: 'add', key, ev });
+    }
+
+    function deleteEvent(key, id) {
+      const list = state.events[key] || [];
+      const idx = list.findIndex(e => e.id === id);
+      if (idx < 0) return;
+      const [ev] = list.splice(idx, 1);
+      render();
+      showToast(`Deleted "${ev.title}"`, { kind: 'delete', key, ev });
+    }
+
+    function onCalendarPillClick() {
+      const allIds = state.calendars.map(c => c.id);
+      if (allIds.length <= 1) return;
+      if (allIds.length === 2) {
+        // Clean 1-tap cycle: Outlook -> Google -> All -> Outlook
+        const cur = parseSchedule(state.rawText).calIds;
+        if (cur.length === 1 && cur[0] === allIds[0]) state.overrideCalIds = [allIds[1]];
+        else if (cur.length === 1 && cur[0] === allIds[1]) state.overrideCalIds = [allIds[0], allIds[1]];
+        else state.overrideCalIds = [allIds[0]];
+        state.calPickerOpen = false;
+        renderParsedStrip();
+      } else {
+        // 3+ accounts: toggle compact inline multi-check strip
+        state.calPickerOpen = !state.calPickerOpen;
+        if (state.calPickerOpen) state.timePickerOpen = false;
+        renderParsedStrip();
+      }
+    }
+
+    function selectAllCals() {
+      state.overrideCalIds = state.calendars.map(c => c.id);
+      renderParsedStrip();
+    }
+
+    function toggleTargetCal(calId) {
+      const cur = parseSchedule(state.rawText).calIds.slice();
+      const idx = cur.indexOf(calId);
+      if (idx >= 0) {
+        if (cur.length <= 1) { showToast('At least one calendar must stay selected'); return; }
+        cur.splice(idx, 1);
+      } else {
+        cur.push(calId);
+      }
+      state.overrideCalIds = cur;
+      renderParsedStrip();
+    }
+
+    function toggleTimePicker() {
+      state.timePickerOpen = !state.timePickerOpen;
+      if (state.timePickerOpen) state.calPickerOpen = false;
+      renderParsedStrip();
+    }
+    function setDurDirect(d) { state.overrideDurMin = d; renderParsedStrip(); }
+    function pickTimeSlot(m) {
+      state.overrideStartMin = m;
+      if (state.overrideDurMin === 0) state.overrideDurMin = 30;
+      state.timePickerOpen = false;
+      renderParsedStrip();
+    }
+    function nudgeTime(delta) {
+      const cur = parseSchedule(state.rawText);
+      const base = cur.startMin !== null ? cur.startMin : 9 * 60;
+      state.overrideStartMin = Math.max(0, Math.min(23 * 60 + 45, base + delta));
+      if (state.overrideDurMin === 0) state.overrideDurMin = 30;
+      renderParsedStrip();
+    }
+    function wheelTimeChip(e) { e.preventDefault(); nudgeTime(e.deltaY < 0 ? 15 : -15); }
+
+    function stepMonth(delta) {
+      let m = state.month + delta, y = state.year;
+      if (m < 0) { m = 11; y--; } else if (m > 11) { m = 0; y++; }
+      state.month = m; state.year = y;
+      const maxD = new Date(y, m + 1, 0).getDate();
+      if (state.selectedDay > maxD) state.selectedDay = maxD;
+      render();
+    }
+
+    function jumpToday() {
+      state.year = state.todayYear; state.month = state.todayMonth; state.selectedDay = state.todayDay;
+      render();
+    }
+
+    function jumpToUpcoming() {
+      state.view = 'main'; state.drawerOpen = true; jumpToday();
+      showToast('Design Sync starts in 8 min (Outlook)');
+    }
+
+    function selectDay(day) {
+      state.selectedDay = day;
+      state.drawerOpen = true;
+      render();
+    }
+
+    function toggleDrawer() { state.drawerOpen = !state.drawerOpen; render(); }
+
+    function toggleSettingsView() {
+      if (state.view !== 'settings') {
+        const body = document.getElementById('widget-body');
+        if (body) state.lockedBodyHeight = Math.round(body.getBoundingClientRect().height);
+        state.view = 'settings';
+        clearDraft();
+      } else {
+        state.view = 'main';
+      }
+      render();
+    }
+
+    function manualSync() { showToast('Synced all connected calendars'); }
+
+    function connectMockAccount(provider) {
+      if (state.calendars.length >= 4) { showToast('Demo capped at 4 calendars'); return; }
+      const palette = ['#a78bfa', '#fb7185', '#fbbf24'];
+      const color = palette[(state.calendars.length - 2) % palette.length];
+      const alias = provider === 'Google' ? 'Family' : 'Work 2';
+      state.calendars.push({
+        id: `${provider.toLowerCase()}-${Date.now()}`,
+        provider, email: provider === 'Google' ? 'family@gmail.com' : 'team@outlook.com',
+        alias, color, visible: true, defaultTarget: false
+      });
+      render();
+      showToast(`Connected ${provider} (${alias}) via OAuth PKCE`);
+    }
+
+    function toggleCalVisible(id) {
+      const c = state.calendars.find(x => x.id === id);
+      if (!c) return;
+      c.visible = !c.visible;
+      render();
+    }
+
+    function toggleCalDefault(id) {
+      const c = state.calendars.find(x => x.id === id);
+      if (!c) return;
+      if (c.defaultTarget && state.calendars.filter(x => x.defaultTarget).length <= 1) return;
+      c.defaultTarget = !c.defaultTarget;
+      render();
+    }
+
+    function updateCalAlias(id, val) {
+      const c = state.calendars.find(x => x.id === id);
+      if (c) c.alias = val.slice(0, 12) || c.provider;
+    }
+
+    function toggleCalColorPicker(id) {
+      state.colorPickerCalId = state.colorPickerCalId === id ? null : id;
+      render();
+    }
+
+    function setCalColor(id, hex) {
+      const c = state.calendars.find(x => x.id === id);
+      if (!c) return;
+      c.color = hex;
+      state.colorPickerCalId = null;
+      render();
+    }
+
+    function removeCalAccount(id) {
+      if (state.calendars.length <= 1) { showToast('Keep at least one calendar connected'); return; }
+      state.calendars = state.calendars.filter(c => c.id !== id);
+      render();
+      showToast('Calendar disconnected & DPAPI token purged');
+    }
+
+    function adjustScale(delta) { state.scale = Math.max(85, Math.min(160, state.scale + delta)); showToast(`UI Size: ${state.scale}% (Display 2)`); render(); }
+    function setScale(val) { state.scale = Math.max(85, Math.min(160, val)); showToast(`UI Size: ${state.scale}% (Display 2)`); render(); }
+
+    function setCardPreset(w, h) {
+      const stage = document.getElementById('desktop-stage');
+      const maxW = stage ? Math.max(380, Math.min(600, stage.clientWidth - 40)) : 600;
+      state.cardWidth = Math.max(340, Math.min(maxW, w));
+      state.cardHeight = h === null ? null : Math.max(260, Math.min(520, h));
+      render();
+    }
+
+    function resetCardHeight() {
+      if (state.cardHeight === null) return;
+      state.cardHeight = null;
+      render();
+      showToast('Height reset to Auto-fit');
+    }
+
+    function resetPositionAndSize() {
+      state.cardWidth = 380; state.cardHeight = null; state.drawerWidth = 276; state.trayMenuOpen = false;
+      render();
+      showToast('Position & Size reset (380 px × Auto)');
+    }
+
+    // Interactive 2-Axis Resizing
+    let resizeSession = null;
+    function startResize(e, mode) {
+      e.preventDefault(); e.stopPropagation();
+      const card = document.getElementById('win-month');
+      const drw = document.getElementById('agenda-drawer');
+      const stage = document.getElementById('desktop-stage');
+      if (!card) return;
+      const cRect = card.getBoundingClientRect();
+      const dRect = drw ? drw.getBoundingClientRect() : { width: state.drawerWidth };
+      const maxW = stage ? Math.max(380, Math.min(600, stage.clientWidth - 40)) : 600;
+      resizeSession = {
+        mode, startX: e.clientX, startY: e.clientY,
+        startW: Math.round(cRect.width), startH: Math.round(cRect.height), startDW: Math.round(dRect.width),
+        maxW, pointerId: e.pointerId, target: e.currentTarget
+      };
+      card.classList.add('is-resizing');
+      try { e.currentTarget.setPointerCapture(e.pointerId); } catch (_) {}
+      window.addEventListener('pointermove', onResizeMove);
+      window.addEventListener('pointerup', onResizeEnd);
+      window.addEventListener('pointercancel', onResizeEnd);
+    }
+
+    function onResizeMove(e) {
+      if (!resizeSession) return;
+      const { mode, startX, startY, startW, startH, startDW, maxW } = resizeSession;
+      const dx = e.clientX - startX, dy = e.clientY - startY;
+      if (mode === 'drawer') {
+        const delta = state.dockSide === 'right' ? -dx : dx;
+        state.drawerWidth = Math.round(Math.max(240, Math.min(390, startDW + delta)));
+      } else {
+        if (mode === 'e' || mode === 'se') state.cardWidth = Math.round(Math.max(340, Math.min(maxW, startW + dx)));
+        else if (mode === 'w') state.cardWidth = Math.round(Math.max(340, Math.min(maxW, startW - dx)));
+        if (mode === 's' || mode === 'se') state.cardHeight = Math.round(Math.max(260, Math.min(520, startH + dy)));
+      }
+      applyCardDimensions();
+    }
+
+    function onResizeEnd() {
+      if (!resizeSession) return;
+      const card = document.getElementById('win-month');
+      if (card) card.classList.remove('is-resizing');
+      try { resizeSession.target.releasePointerCapture(resizeSession.pointerId); } catch (_) {}
+      resizeSession = null;
+      window.removeEventListener('pointermove', onResizeMove);
+      window.removeEventListener('pointerup', onResizeEnd);
+      window.removeEventListener('pointercancel', onResizeEnd);
+      renderPresetHighlights();
+    }
+
+    function applyCardDimensions() {
+      const card = document.getElementById('win-month');
+      const drw = document.getElementById('agenda-drawer');
+      if (!card) return;
+      card.style.width = `${state.cardWidth}px`;
+      card.style.height = state.cardHeight !== null ? `${state.cardHeight}px` : '';
+      if (drw) drw.style.width = `${state.drawerWidth}px`;
+      updateSizeReadout();
+    }
+
+    function updateSizeReadout() {
+      const card = document.getElementById('win-month');
+      const el = document.getElementById('size-readout');
+      if (!card || !el) return;
+      const r = card.getBoundingClientRect();
+      el.textContent = state.cardHeight === null
+        ? `Month: ${Math.round(r.width)} × Auto (${Math.round(r.height)} px)`
+        : `Month: ${Math.round(r.width)} × ${Math.round(r.height)} px`;
+    }
+
+    function renderPresetHighlights() {
+      document.querySelectorAll('.size-preset-btn').forEach(btn => {
+        const p = btn.dataset.preset;
+        const active = (p === 'default' && state.cardWidth === 380 && state.cardHeight === null)
+          || (p === 'wide' && state.cardWidth >= 430 && state.cardHeight === null)
+          || (p === 'tall' && state.cardHeight !== null && state.cardHeight >= 350);
+        btn.style.borderColor = active ? 'var(--primary)' : '';
+        btn.style.color = active ? 'var(--primary)' : '';
+      });
+    }
+
+    function renderParsedStrip() {
+      const strip = document.getElementById('parsed-strip');
+      const wrap = document.getElementById('quick-input-wrap');
+      const clearX = document.getElementById('clear-x');
+      const hasText = state.view === 'main' && state.rawText.trim().length > 0;
+
+      if (clearX) clearX.classList.toggle('hidden', !hasText);
+      if (wrap) wrap.style.borderColor = hasText ? 'var(--w-accent)' : 'var(--w-control-border)';
+      strip.classList.toggle('hidden', !hasText);
+      if (!hasText) return;
+
+      const p = parseSchedule(state.rawText);
+      const selectedCals = p.calIds.map(calById);
+      const firstColor = selectedCals[0]?.color || 'var(--w-accent)';
+      const isMulti = selectedCals.length > 1;
+      const leftBorderStyle = isMulti
+        ? `border-left:3px solid transparent;border-image:linear-gradient(to bottom, ${selectedCals.map(c => c.color).join(', ')}) 1;`
+        : `border-left:3px solid ${firstColor};`;
+      const timeLabel = p.durMin === 0 ? 'All day' : `${fmtMin(p.startMin)}–${fmtMin(p.startMin + p.durMin)}`;
+
+      const durOptions = [
+        { v: 15, l: '15m' }, { v: 30, l: '30m' }, { v: 60, l: '1h' }, { v: 120, l: '2h' }, { v: 0, l: 'Day' }
+      ];
+      const popoverHtml = state.timePickerOpen ? `
+        <div class="pt-2 mt-2" style="border-top:1px solid var(--w-section-border);">
+          <div class="flex items-center justify-between gap-2 pb-2 mb-2" style="border-bottom:1px solid var(--w-section-border);">
+            <span class="text-xs shrink-0" style="color:var(--w-muted);font-size:11px;">Duration</span>
+            <div class="grid grid-cols-5 gap-1 flex-1">
+              ${durOptions.map(d => {
+                const act = p.durMin === d.v;
+                return `<button onclick="setDurDirect(${d.v})" class="py-0.5 rounded-md text-xs text-center cursor-pointer transition ${act ? 'font-semibold' : ''}" style="background:${act ? 'var(--w-accent)' : 'var(--w-control)'};border:1px solid ${act ? 'var(--w-accent)' : 'var(--w-control-border)'};color:${act ? 'var(--w-accent-fg)' : 'var(--w-text)'};font-size:11px;">${d.l}</button>`;
+              }).join('')}
+            </div>
+          </div>
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs" style="color:var(--w-muted);font-size:11px;">Quick Start Time</span>
+            <div class="inline-flex items-center gap-1">
+              <button onclick="nudgeTime(-15)" class="px-1.5 py-0.5 rounded text-xs cursor-pointer" style="background:var(--w-control);border:1px solid var(--w-control-border);color:var(--w-text);font-size:11px;">−15m</button>
+              <button onclick="nudgeTime(15)" class="px-1.5 py-0.5 rounded text-xs cursor-pointer" style="background:var(--w-control);border:1px solid var(--w-control-border);color:var(--w-text);font-size:11px;">+15m</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-4 gap-1">
+            ${QUICK_SLOTS.map(m => {
+              const active = p.startMin === m && p.durMin !== 0;
+              return `<button onclick="pickTimeSlot(${m})" class="py-1 rounded-md text-xs font-mono tabular-nums text-center cursor-pointer transition" style="background:${active ? 'var(--w-accent)' : 'var(--w-control)'};border:1px solid ${active ? 'var(--w-accent)' : 'var(--w-control-border)'};color:${active ? 'var(--w-accent-fg)' : 'var(--w-text)'};">${fmtMin(m)}</button>`;
+            }).join('')}
+          </div>
+        </div>
+      ` : '';
+
+      const allSelected = p.calIds.length === state.calendars.length && state.calendars.length > 1;
+      const calPillDots = selectedCals.slice(0, 3).map(c =>
+        `<span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:${c.color};"></span>`
+      ).join('');
+      const calPillText = allSelected
+        ? 'All'
+        : (selectedCals.length === 1 ? selectedCals[0].alias : `${selectedCals.length} cals`);
+      const calPillColor = allSelected || isMulti ? 'var(--w-text)' : firstColor;
+      const calPillBg = allSelected || isMulti ? 'var(--w-control)' : 'rgba(96,205,255,0.14)';
+      const calPillBorder = allSelected || isMulti ? 'var(--w-accent)' : firstColor;
+      const calTip = state.calendars.length === 2
+        ? 'Click to cycle: Outlook → Google → All'
+        : 'Click to select target calendars';
+
+      const calPickerHtml = state.calPickerOpen && state.calendars.length >= 3 ? `
+        <div class="pt-2 mt-2 flex flex-wrap items-center gap-1" style="border-top:1px solid var(--w-section-border);">
+          ${state.calendars.map(c => {
+            const act = p.calIds.includes(c.id);
+            return `
+              <button onclick="toggleTargetCal('${c.id}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs cursor-pointer ${act ? 'font-semibold' : ''}"
+                style="background:${act ? 'var(--w-accent-bg)' : 'var(--w-control)'};border:1px solid ${act ? c.color : 'var(--w-control-border)'};color:${act ? c.color : 'var(--w-muted)'};font-size:11px;">
+                <span class="w-1.5 h-1.5 rounded-full" style="background:${c.color};opacity:${act ? '1' : '0.4'};"></span>
+                <span>${c.alias}</span>
+              </button>
+            `;
+          }).join('')}
+          <button onclick="selectAllCals()" class="ml-auto px-2 py-0.5 rounded-md text-xs font-semibold cursor-pointer"
+            style="background:${allSelected ? 'var(--w-accent)' : 'var(--w-control)'};border:1px solid ${allSelected ? 'var(--w-accent)' : 'var(--w-control-border)'};color:${allSelected ? 'var(--w-accent-fg)' : 'var(--w-text)'};font-size:11px;">All</button>
+        </div>
+      ` : '';
+
+      strip.setAttribute('style', `background:var(--w-popover);border:1px solid var(--w-section-border);${leftBorderStyle}`);
+      strip.innerHTML = `
+        <div class="p-2.5">
+          <!-- Row 1: Parsed Title + Single Compact Calendar Pill -->
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-semibold truncate min-w-0" style="color:var(--w-text);">${p.title}</span>
+            <button onclick="onCalendarPillClick()" title="${calTip}"
+              class="btn-semantic inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+              style="background:${calPillBg};border:1px solid ${calPillBorder};color:${calPillColor};font-size:11px;">
+              <span class="inline-flex items-center gap-0.5">${calPillDots}</span>
+              <span>${calPillText}</span>
+              ${state.calendars.length >= 3 ? '<span style="opacity:0.7;font-size:9.5px;">▾</span>' : ''}
+            </button>
+          </div>
+          ${calPickerHtml}
+
+          <!-- Row 2: Strictly Single-Line Date | Time + Fixed 4-Slot Duration Bar -->
+          <div class="mt-2 flex items-center justify-between gap-1.5">
+            <div class="flex items-center gap-1.5 min-w-0 text-xs whitespace-nowrap">
+              <span class="inline-flex items-center gap-1 shrink-0 whitespace-nowrap" style="color:var(--w-muted);">
+                ${SVG.calSm}<span>${MONTHS[p.month].slice(0, 3)} ${p.day}</span>
+              </span>
+              <span style="color:var(--w-section-border);">|</span>
+              <button onclick="toggleTimePicker()" onwheel="wheelTimeChip(event)"
+                title="Click for 1-row duration &amp; start-time picker · Scroll wheel ±15m"
+                class="inline-flex items-center gap-1 font-mono font-semibold tabular-nums whitespace-nowrap shrink-0 cursor-pointer px-1.5 py-0.5 rounded-md"
+                style="color:${firstColor};background:${p.guessedTime ? 'transparent' : 'var(--w-accent-bg)'};border:1px ${p.guessedTime ? 'dashed' : 'solid'} ${p.guessedTime ? firstColor : 'transparent'};">
+                ${SVG.clockSm}<span>${timeLabel}</span><span style="opacity:0.7;font-size:10px;">▾</span>
+              </button>
+            </div>
+            <div class="inline-flex items-center rounded-md p-0.5 shrink-0 whitespace-nowrap" style="background:var(--w-control);border:1px solid var(--w-control-border);">
+              ${[{ v: 30, l: '30m' }, { v: 60, l: '1h' }, { v: 0, l: 'Day' }].map(d => {
+                const act = p.durMin === d.v;
+                return `<button onclick="setDurDirect(${d.v})" class="px-1.5 py-0.5 rounded text-xs cursor-pointer ${act ? 'font-semibold' : ''}" style="background:${act ? 'var(--w-accent-bg)' : 'transparent'};color:${act ? firstColor : 'var(--w-muted)'};font-size:10.5px;">${d.l}</button>`;
+              }).join('')}
+              ${![30, 60, 0].includes(p.durMin)
+                ? `<button onclick="toggleTimePicker()" title="Custom duration (${fmtDur(p.durMin)}) — click to adjust" class="px-1.5 py-0.5 rounded text-xs font-semibold cursor-pointer" style="background:var(--w-accent-bg);color:${firstColor};font-size:10.5px;">${fmtDur(p.durMin)}</button>`
+                : `<button onclick="toggleTimePicker()" title="More durations (15m, 2h) &amp; start times" class="px-1 py-0.5 rounded text-xs cursor-pointer" style="color:var(--w-muted);font-size:10.5px;">⋯</button>`}
+            </div>
+          </div>
+          ${popoverHtml}
+        </div>
+      `;
+    }
+
+    function renderMainView() {
+      const weekdays = state.startMonday ? ['Mo','Tu','We','Th','Fr','Sa','Su'] : ['Su','Mo','Tu','We','Th','Fr','Sa'];
+      const firstDow = new Date(state.year, state.month, 1).getDay();
+      const lead = state.startMonday ? ((firstDow + 6) % 7) : firstDow;
+      const daysInMonth = new Date(state.year, state.month + 1, 0).getDate();
+      const prevDays = new Date(state.year, state.month, 0).getDate();
+
+      const cells = [];
+      for (let i = lead - 1; i >= 0; i--) cells.push({ day: prevDays - i, outside: true });
+      for (let d = 1; d <= daysInMonth; d++) cells.push({ day: d, outside: false });
+      while (cells.length % 7 !== 0) cells.push({ day: cells.length - lead - daysInMonth + 1, outside: true });
+
+      const visIds = visibleCalIds();
+      const cellH = state.cardHeight && state.cardHeight >= 350 ? 'h-[34px]' : 'h-[26px]';
+
+      const todayDowIdx = new Date(state.todayYear, state.todayMonth, state.todayDay).getDay();
+      const todayDowShort = DAY_NAMES[todayDowIdx].toUpperCase();
+      const tilePalette = WEEKDAY_TILE_COLORS[todayDowIdx];
+      const tileAccent = state.widgetTheme === 'light' ? tilePalette.light : tilePalette.dark;
+      const tileFg = state.widgetTheme === 'light' ? tilePalette.lightFg : tilePalette.darkFg;
+      const monthGrid = `
+        <div class="rounded-[10px] p-2 space-y-1.5 flex-1 flex flex-col justify-center" style="background:var(--w-section-sys);border:1px solid var(--w-section-border);">
+          <div class="flex items-center justify-between gap-1.5 px-0.5" onwheel="event.preventDefault();stepMonth(event.deltaY>0?1:-1);">
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button onclick="jumpToday()" title="Jump to Today"
+                class="btn-semantic w-[32px] h-[30px] rounded-[6px] overflow-hidden flex flex-col cursor-pointer shrink-0"
+                style="background:var(--w-control);border:1px solid ${tileAccent};">
+                <span class="w-full h-[10px] flex items-center justify-center text-[7px] font-bold tracking-wider leading-none" style="background:${tileAccent};color:${tileFg};">${todayDowShort}</span>
+                <span class="flex-1 w-full flex items-center justify-center text-[12px] font-bold tabular-nums leading-none" style="color:var(--w-text);">${state.todayDay}</span>
+              </button>
+              <div class="flex items-center gap-1">
+                <button onclick="stepMonth(-1)" title="Previous month" class="btn-semantic w-5 h-5 rounded flex items-center justify-center cursor-pointer" style="color:var(--w-muted);">${SVG.chevL}</button>
+                <div class="flex flex-col justify-center leading-none px-0.5">
+                  <span class="text-[13.5px] font-bold tracking-tight" style="color:var(--w-text);">${MONTHS[state.month]}</span>
+                  <span class="text-[9.5px] font-semibold tabular-nums mt-0.5" style="color:var(--w-muted);letter-spacing:0.14em;">${state.year}</span>
+                </div>
+                <button onclick="stepMonth(1)" title="Next month" class="btn-semantic w-5 h-5 rounded flex items-center justify-center cursor-pointer" style="color:var(--w-muted);">${SVG.chevR}</button>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center justify-end gap-x-1.5 gap-y-0.5 min-w-0">
+              ${state.calendars.map(c => `
+                <button onclick="toggleCalVisible('${c.id}')" title="${c.alias} (${c.email}) · Click to ${c.visible ? 'hide' : 'show'}"
+                  class="btn-semantic inline-flex items-center gap-1 px-1 py-0.5 rounded text-[10.5px] cursor-pointer transition"
+                  style="color:${c.visible ? 'var(--w-text)' : 'var(--w-muted)'};opacity:${c.visible ? '1' : '0.42'};">
+                  <span class="w-[6.5px] h-[6.5px] rounded-full shrink-0" style="background:${c.color};"></span>
+                  <span class="${c.visible ? 'font-medium' : ''}">${c.alias}</span>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+          <div class="grid grid-cols-7 gap-0.5 text-center">
+            ${weekdays.map(w => {
+              const isWknd = w === 'Sa' || w === 'Su';
+              return `<div class="text-xs font-medium" style="color:${isWknd ? 'var(--w-weekend)' : 'var(--w-muted)'};opacity:${isWknd ? '0.9' : '0.72'};font-size:11px;">${w}</div>`;
+            }).join('')}
+            ${cells.map(c => {
+              const k = dateKey(state.year, state.month, c.day);
+              const evs = !c.outside ? (state.events[k] || []) : [];
+              const dotColors = [];
+              evs.forEach(ev => ev.calIds.forEach(cid => {
+                if (visIds.has(cid)) {
+                  const col = calById(cid).color;
+                  if (!dotColors.includes(col) && dotColors.length < 3) dotColors.push(col);
+                }
+              }));
+              const isSel = !c.outside && c.day === state.selectedDay;
+              const isToday = !c.outside && state.year === state.todayYear && state.month === state.todayMonth && c.day === state.todayDay;
+              const dow = new Date(state.year, state.month, c.day).getDay();
+              const isWknd = !c.outside && (dow === 0 || dow === 6);
+              const bg = isSel ? 'var(--w-accent)' : (isToday ? 'var(--w-accent-bg)' : 'transparent');
+              const fg = isSel ? 'var(--w-accent-fg)' : (c.outside ? 'var(--w-muted)' : (isWknd ? 'var(--w-weekend)' : 'var(--w-text)'));
+              const bd = isToday && !isSel ? '1px solid var(--w-accent)' : '1px solid transparent';
+              return `
+                <button ${c.outside ? 'disabled' : `onclick="selectDay(${c.day})"`}
+                  class="${cellH} rounded-md flex flex-col items-center justify-center cursor-pointer transition ${isSel ? 'font-semibold' : 'font-medium'}"
+                  style="background:${bg};color:${fg};border:${bd};opacity:${c.outside ? '0.35' : '1'};font-size:11.5px;">
+                  <span class="leading-none tabular-nums">${c.day}</span>
+                  <span class="flex items-center gap-0.5 h-1.5 mt-0.5">
+                    ${dotColors.map(col => `<span class="w-1 h-1 rounded-full" style="background:${isSel ? 'var(--w-accent-fg)' : col};"></span>`).join('')}
+                  </span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+
+      const quickBar = `
+        <div class="flex items-center gap-1.5 relative z-20 shrink-0">
+          <div id="quick-input-wrap" class="flex-1 min-w-0 flex items-center rounded-[8px] px-2.5"
+            style="background:var(--w-control);border:1px solid ${state.rawText.trim() ? 'var(--w-accent)' : 'var(--w-control-border)'};">
+            <input id="quick-input" type="text" value="${state.rawText.replace(/"/g, '&quot;')}"
+              oninput="onInputChange(this.value)"
+              onkeydown="onInputKeyDown(event)"
+              placeholder="Quick add ${MONTHS[state.month].slice(0,3)} ${state.selectedDay}: Dentist 14:30 1h…"
+              class="w-full py-1.5 text-xs bg-transparent outline-none"
+              style="color:var(--w-text);" />
+            <button id="clear-x" onclick="clearDraft()" title="Clear (Esc)"
+              class="${state.rawText.trim() ? '' : 'hidden'} text-xs px-1 cursor-pointer shrink-0" style="color:var(--w-muted);">✕</button>
+          </div>
+          <button onclick="commitEvent()" title="Add schedule (Enter)"
+            class="btn-semantic h-[30px] px-3 rounded-[8px] text-xs font-semibold cursor-pointer shrink-0"
+            style="background:var(--w-accent);color:var(--w-accent-fg);">+ Add</button>
+        </div>
+      `;
+
+      return monthGrid + quickBar;
+    }
+
+    function renderFluentSwitch(label, sublabel, checked, onClickExpr) {
+      return `
+        <button onclick="${onClickExpr}" class="w-full flex items-center justify-between gap-2 py-1.5 px-1 text-left cursor-pointer">
+          <div class="min-w-0">
+            <div class="text-xs font-medium" style="color:var(--w-text);">${label}</div>
+            ${sublabel ? `<div class="text-[11px]" style="color:var(--w-muted);">${sublabel}</div>` : ''}
+          </div>
+          <span class="fluent-switch"
+            style="background:${checked ? 'var(--w-accent)' : 'var(--w-switch-off)'};border:1px solid ${checked ? 'var(--w-accent)' : 'var(--w-switch-border-off)'};">
+            <span class="fluent-switch-knob"
+              style="left:${checked ? '20px' : '2px'};background:${checked ? 'var(--w-accent-fg)' : 'var(--w-switch-knob-off)'};"></span>
+          </span>
+        </button>
+      `;
+    }
+
+    function renderSettingsView() {
+      const presets = [
+        { v: 100, l: '100% Normal' },
+        { v: 125, l: '125% Touch' },
+        { v: 145, l: '145% Large' }
+      ];
+      return `
+        <div class="rounded-[11px] p-2.5 space-y-2.5" style="background:var(--w-section);border:1px solid var(--w-section-border);">
+          <div class="flex items-center justify-between">
+            <button onclick="toggleSettingsView()"
+              class="btn-semantic px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer"
+              style="background:var(--w-control);border:1px solid var(--w-section-border);color:var(--w-text);">← Back</button>
+            <span class="text-xs font-semibold tracking-wide" style="color:var(--w-muted);">SETTINGS</span>
+            <span class="w-12"></span>
+          </div>
+
+          <div class="rounded-[9px] p-2.5 space-y-2" style="background:var(--w-control);border:1px solid var(--w-section-border);">
+            <div class="flex items-center justify-between text-xs pb-1.5" style="border-bottom:1px solid var(--w-section-border);">
+              <span class="font-semibold" style="color:var(--w-accent);">CONNECTED CALENDARS</span>
+              <span style="color:var(--w-muted);">${state.calendars.length} linked</span>
+            </div>
+            ${state.calendars.map(c => {
+              const pickerOpen = state.colorPickerCalId === c.id;
+              return `
+              <div class="space-y-1">
+                <div class="flex items-center gap-1.5 text-xs">
+                  <button onclick="toggleCalVisible('${c.id}')" title="${c.visible ? 'Hide calendar' : 'Show calendar'}"
+                    class="w-[18px] h-[18px] rounded-[5px] flex items-center justify-center shrink-0 cursor-pointer"
+                    style="background:${c.visible ? c.color : 'transparent'};border:1.2px solid ${c.visible ? c.color : 'var(--w-card-border)'};color:#09131c;">
+                    ${c.visible ? SVG.check : ''}
+                  </button>
+                  <button onclick="toggleCalColorPicker('${c.id}')" title="Choose calendar dot color"
+                    class="w-[18px] h-[18px] rounded-full flex items-center justify-center shrink-0 cursor-pointer"
+                    style="background:${pickerOpen ? 'var(--w-accent-bg)' : 'transparent'};border:1px solid ${pickerOpen ? c.color : 'var(--w-section-border)'};">
+                    <span class="w-[9px] h-[9px] rounded-full" style="background:${c.color};"></span>
+                  </button>
+                  <div class="flex-1 min-w-0">
+                    <div class="truncate ${c.visible ? '' : 'line-through'}" style="color:${c.visible ? 'var(--w-text)' : 'var(--w-muted)'};">${c.email}</div>
+                    <div class="text-[10.5px]" style="color:var(--w-muted);">${c.provider} · OAuth PKCE</div>
+                  </div>
+                  <input type="text" maxlength="12" value="${c.alias}" oninput="updateCalAlias('${c.id}', this.value)"
+                    title="Short chip alias (used for @alias)"
+                    class="w-[62px] px-1.5 py-0.5 rounded-[6px] text-xs font-medium text-center shrink-0 outline-none"
+                    style="background:var(--w-section);border:1px solid var(--w-control-border);color:var(--w-text);" />
+                  <button onclick="toggleCalDefault('${c.id}')" title="Default Quick-Add target"
+                    class="w-5 h-5 rounded flex items-center justify-center text-xs cursor-pointer shrink-0"
+                    style="color:${c.defaultTarget ? 'var(--w-warn)' : 'var(--w-muted)'};">${c.defaultTarget ? '★' : '☆'}</button>
+                  <button onclick="removeCalAccount('${c.id}')" title="Disconnect calendar"
+                    class="w-5 h-5 rounded flex items-center justify-center text-xs cursor-pointer shrink-0"
+                    style="color:var(--w-muted);">×</button>
+                </div>
+                ${pickerOpen ? `
+                  <div class="ml-6 flex items-center gap-1.5 px-2 py-1.5 rounded-[7px]" style="background:var(--w-section);border:1px solid var(--w-section-border);">
+                    ${FLUENT_SWATCHES.map(sw => {
+                      const isCur = c.color.toLowerCase() === sw.hex.toLowerCase();
+                      return `<button onclick="setCalColor('${c.id}','${sw.hex}')" title="${sw.name}"
+                        class="w-5 h-5 rounded-full flex items-center justify-center cursor-pointer"
+                        style="border:${isCur ? '1.5px solid var(--w-text)' : '1.5px solid transparent'};">
+                        <span class="w-3 h-3 rounded-full" style="background:${sw.hex};"></span>
+                      </button>`;
+                    }).join('')}
+                  </div>
+                ` : ''}
+              </div>
+              `;
+            }).join('')}
+            <div class="grid grid-cols-2 gap-1.5 pt-1">
+              <button onclick="connectMockAccount('Outlook')" class="btn-semantic py-1 rounded-md text-xs font-medium cursor-pointer"
+                style="background:var(--w-accent-bg);border:1px solid var(--w-accent);color:var(--w-accent);">+ Outlook.com</button>
+              <button onclick="connectMockAccount('Google')" class="btn-semantic py-1 rounded-md text-xs font-medium cursor-pointer"
+                style="background:var(--w-success-bg);border:1px solid var(--w-success);color:var(--w-success);">+ Google Cal</button>
+            </div>
+          </div>
+
+          <div class="rounded-[9px] px-2.5 py-1.5 space-y-0.5" style="background:var(--w-control);border:1px solid var(--w-section-border);">
+            ${renderFluentSwitch('Upcoming Meeting Alert', `Header pill & tray dot (${state.alertMinutes}m before)`, state.alertEnabled, "state.alertEnabled=!state.alertEnabled;render();")}
+            ${state.alertEnabled ? `
+              <div class="grid grid-cols-3 gap-1 pb-1.5">
+                ${[5, 10, 15].map(m => `
+                  <button onclick="state.alertMinutes=${m};render();" class="py-1 rounded text-xs cursor-pointer ${state.alertMinutes===m?'font-semibold':''}"
+                    style="background:${state.alertMinutes===m?'var(--w-warn-bg)':'var(--w-section)'};border:1px solid ${state.alertMinutes===m?'var(--w-warn)':'var(--w-section-border)'};color:${state.alertMinutes===m?'var(--w-warn)':'var(--w-muted)'};">${m} min</button>
+                `).join('')}
+              </div>
+            ` : ''}
+            <div class="h-px" style="background:var(--w-section-border);"></div>
+            ${renderFluentSwitch('Start Week on Monday', '', state.startMonday, "state.startMonday=!state.startMonday;render();")}
+            <div class="h-px" style="background:var(--w-section-border);"></div>
+            ${renderFluentSwitch('Start with Windows', '', state.startup, "state.startup=!state.startup;showToast(state.startup?'Auto-start enabled':'Auto-start disabled');render();")}
+            <div class="h-px" style="background:var(--w-section-border);"></div>
+            ${renderFluentSwitch('Global Hotkey', 'Ctrl+Alt+K show / hide', state.hotkeys, "state.hotkeys=!state.hotkeys;render();")}
+          </div>
+
+          <div class="rounded-[9px] p-2.5 space-y-2" style="background:var(--w-control);border:1px solid var(--w-section-border);">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-semibold" style="color:var(--w-accent);">UI SIZE (THIS MONITOR)</span>
+              <span style="color:var(--w-muted);">Display 2</span>
+            </div>
+            <div class="grid grid-cols-[46px_1fr_46px] gap-1.5 items-center">
+              <button onclick="adjustScale(-10)" title="Smaller (Ctrl -)" class="btn-semantic h-8 rounded-[7px] text-base font-semibold flex items-center justify-center cursor-pointer" style="background:var(--w-section);border:1px solid var(--w-section-border);color:var(--w-text);">−</button>
+              <button onclick="setScale(100)" title="Tap to reset to 100% (Ctrl 0)" class="btn-semantic h-8 rounded-[7px] text-xs font-semibold tabular-nums flex items-center justify-center cursor-pointer" style="background:transparent;border:1px solid var(--w-section-border);color:var(--w-text);">${state.scale}%</button>
+              <button onclick="adjustScale(10)" title="Larger (Ctrl +)" class="btn-semantic h-8 rounded-[7px] text-base font-semibold flex items-center justify-center cursor-pointer" style="background:var(--w-section);border:1px solid var(--w-section-border);color:var(--w-text);">+</button>
+            </div>
+            <div class="grid grid-cols-3 gap-1.5">
+              ${presets.map(p => {
+                const active = state.scale === p.v;
+                return `<button onclick="setScale(${p.v})" class="btn-semantic py-1.5 rounded-md text-xs cursor-pointer ${active?'font-semibold':''}" style="background:${active?'var(--w-accent-bg)':'var(--w-section)'};border:1px solid ${active?'var(--w-accent)':'var(--w-section-border)'};color:${active?'var(--w-accent)':'var(--w-muted)'};">${p.l}</button>`;
+              }).join('')}
+            </div>
+          </div>
+
+          <div class="rounded-[9px] p-2.5 space-y-2" style="background:var(--w-control);border:1px solid var(--w-section-border);">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-semibold" style="color:var(--w-accent);">APPEARANCE</span>
+              <span style="color:var(--w-muted);">${state.themePref === 'Auto' ? (state.widgetTheme === 'light' ? 'Windows Light' : 'Windows Dark') : state.themePref}</span>
+            </div>
+            <div class="grid grid-cols-3 gap-1.5">
+              ${['Auto','Dark','Light'].map(t => {
+                const active = state.themePref === t;
+                return `<button onclick="state.themePref='${t}';state.widgetTheme='${t==='Light'?'light':'dark'}';render();" class="btn-semantic py-1.5 rounded-md text-xs cursor-pointer ${active?'font-semibold':''}" style="background:${active?'var(--w-accent-bg)':'var(--w-section)'};border:1px solid ${active?'var(--w-accent)':'var(--w-section-border)'};color:${active?'var(--w-accent)':'var(--w-muted)'};">${t}</button>`;
+              }).join('')}
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 pt-0.5">
+            <button onclick="resetPositionAndSize()" class="btn-semantic py-1.5 rounded-[7px] text-xs cursor-pointer" style="background:var(--w-control);border:1px solid var(--w-section-border);color:var(--w-text);">Reset Position &amp; Size</button>
+            <button onclick="showToast('Quit App triggered')" class="btn-semantic py-1.5 rounded-[7px] text-xs font-medium cursor-pointer" style="background:var(--w-control);border:1px solid var(--w-section-border);color:var(--w-error);">Quit App</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderDrawer() {
+      const drw = document.getElementById('agenda-drawer');
+      const handle = document.getElementById('drawer-resize-handle');
+      drw.classList.toggle('hidden', !state.drawerOpen);
+      drw.classList.toggle('flex', state.drawerOpen);
+      handle.className = `resize-handle ${state.dockSide === 'right' ? 'resize-handle-w' : 'resize-handle-e'}`;
+
+      const key = dateKey(state.year, state.month, state.selectedDay);
+      const visIds = visibleCalIds();
+      const list = (state.events[key] || []).filter(ev => ev.calIds.some(id => visIds.has(id)));
+
+      document.getElementById('drawer-day-title').textContent = shortDayLabel(state.year, state.month, state.selectedDay);
+      document.getElementById('drawer-count').textContent = `${list.length}`;
+      document.getElementById('drawer-legend').innerHTML = state.calendars.filter(c => c.visible).map(c =>
+        `<span class="inline-flex items-center gap-1 shrink-0"><span class="w-2 h-2 rounded-full" style="background:${c.color};"></span>${c.alias}</span>`
+      ).join('');
+
+      const container = document.getElementById('drawer-agenda');
+      if (!list.length) {
+        container.innerHTML = `<div class="text-xs py-8 text-center" style="color:var(--w-muted);">No schedules on ${MONTHS[state.month].slice(0,3)} ${state.selectedDay}.<br/>Type in the bottom bar to add one.</div>`;
+        return;
+      }
+
+      container.innerHTML = list.map(ev => {
+        const dots = ev.calIds.filter(id => visIds.has(id)).map(id => {
+          const c = calById(id);
+          return `<span class="w-2 h-2 rounded-full shrink-0" style="background:${c.color};" title="${c.alias} (${c.provider})"></span>`;
+        }).join('');
+        const timeStr = ev.durMin === 0 ? 'All day' : `${fmtMin(ev.startMin)}–${fmtMin(ev.startMin + ev.durMin)} · ${fmtDur(ev.durMin)}`;
+        return `
+          <div class="flex items-center gap-2 px-2 py-1.5 rounded-[8px]" style="background:var(--w-control);border:1px solid var(--w-section-border);">
+            <div class="flex items-center gap-0.5 shrink-0">${dots}</div>
+            <div class="min-w-0 flex-1">
+              <div class="text-xs font-medium truncate" style="color:var(--w-text);">${ev.title}</div>
+              <div class="text-xs font-mono tabular-nums" style="color:var(--w-muted);font-size:11px;">${timeStr}</div>
+            </div>
+            <button onclick="deleteEvent('${key}', ${ev.id})" title="Delete event${ev.calIds.length > 1 ? ' from all linked calendars' : ''}"
+              class="btn-semantic w-5 h-5 rounded flex items-center justify-center text-xs cursor-pointer"
+              style="color:var(--w-muted);">×</button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function toggleTrayMenu() { state.trayMenuOpen = !state.trayMenuOpen; render(); }
+
+    function renderTray() {
+      const dot = document.getElementById('tray-alert-dot');
+      const note = document.getElementById('tray-status-note');
+      const menu = document.getElementById('tray-menu');
+      dot.classList.toggle('hidden', !state.alertEnabled);
+      note.textContent = state.alertEnabled ? '· Amber badge (In 8m: Design)' : '· Click icon for menu';
+      menu.classList.toggle('hidden', !state.trayMenuOpen);
+      if (!state.trayMenuOpen) return;
+
+      menu.innerHTML = `
+        <button onclick="state.trayMenuOpen=false;render();" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[var(--content)] font-semibold cursor-pointer">Show / Hide CalQuick</button>
+        <button onclick="state.trayMenuOpen=false;state.view='main';render();setTimeout(()=>{const i=document.getElementById('quick-input');if(i)i.focus();},20);" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[var(--content)] cursor-pointer">Quick Add Event…</button>
+        <div class="h-px bg-[var(--border)] my-1"></div>
+        <div class="px-2.5 py-1 text-[var(--muted-foreground)]">Next: 14:00 Design Sync (8m)</div>
+        <button onclick="manualSync();state.trayMenuOpen=false;render();" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[var(--content)] cursor-pointer">Sync Calendars Now</button>
+        <div class="h-px bg-[var(--border)] my-1"></div>
+        <button onclick="resetPositionAndSize()" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[var(--content)] cursor-pointer">Reset Position &amp; Size</button>
+      `;
+    }
+
+    function renderCallouts() {
+      document.getElementById('callout-list').innerHTML = CALLOUTS.map(c => {
+        const active = state.activeCallout === c.id;
+        return `
+          <button onclick="state.activeCallout='${c.id}';CALLOUTS.find(x=>x.id==='${c.id}').action();renderCallouts();"
+            class="w-full text-left p-2.5 rounded-xl border transition cursor-pointer ${active ? 'border-[var(--primary)] bg-[var(--content)]' : 'border-[var(--border)] bg-transparent hover:bg-[var(--content)]'}">
+            <div class="flex items-center justify-between gap-2 mb-0.5">
+              <span class="text-xs font-semibold text-[var(--foreground)]">${c.title}</span>
+              <span class="px-1.5 py-0.5 rounded text-xs font-medium shrink-0 bg-[var(--content)] border border-[var(--border)] text-[var(--primary)]">${c.tag}</span>
+            </div>
+            <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">${c.desc}</p>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function renderHeaderActions() {
+      const activeStyle = (on) => on
+        ? `background:var(--w-accent-bg);border:1px solid var(--w-accent);color:var(--w-accent);`
+        : `background:transparent;border:1px solid transparent;color:var(--w-muted);`;
+      return `
+        <button onclick="toggleDrawer()" title="Toggle Side-Docked Day Agenda Drawer"
+          class="btn-semantic w-7 h-7 rounded-lg flex items-center justify-center cursor-pointer"
+          style="${activeStyle(state.drawerOpen)}">${SVG.panel}</button>
+        <button onclick="state.pinnedTop=!state.pinnedTop;showToast(state.pinnedTop?'Pinned Always on Top':'Unpinned');render();"
+          title="Always on Top" class="btn-semantic w-7 h-7 rounded-lg flex items-center justify-center cursor-pointer"
+          style="${activeStyle(state.pinnedTop)}">${SVG.pin}</button>
+        <button onclick="toggleSettingsView()" title="Settings &amp; Connected Calendars"
+          class="btn-semantic w-7 h-7 rounded-lg flex items-center justify-center cursor-pointer"
+          style="${activeStyle(state.view === 'settings')}">${SVG.gear}</button>
+        <button onclick="state.trayMenuOpen=true;showToast('Hidden to System Tray (Ctrl+Alt+K)');render();"
+          title="Hide to System Tray (Ctrl+Alt+K)" class="btn-semantic w-7 h-7 rounded-lg flex items-center justify-center cursor-pointer"
+          style="${activeStyle(false)}">${SVG.min}</button>
+      `;
+    }
+
+    function render() {
+      const dBtn = document.getElementById('theme-dark');
+      const lBtn = document.getElementById('theme-light');
+      dBtn.className = `px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer ${state.widgetTheme === 'dark' ? 'bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'}`;
+      lBtn.className = `px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer ${state.widgetTheme === 'light' ? 'bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'}`;
+
+      const dr = document.getElementById('dock-right');
+      const dl = document.getElementById('dock-left');
+      dr.style.borderColor = state.dockSide === 'right' ? 'var(--primary)' : '';
+      dr.style.color = state.dockSide === 'right' ? 'var(--primary)' : '';
+      dl.style.borderColor = state.dockSide === 'left' ? 'var(--primary)' : '';
+      dl.style.color = state.dockSide === 'left' ? 'var(--primary)' : '';
+
+      const arena = document.getElementById('anchor-arena');
+      const shell = document.getElementById('win-shell');
+      arena.style.justifyContent = state.dockSide === 'right' ? 'flex-end' : 'flex-start';
+      shell.style.flexDirection = state.dockSide === 'right' ? 'row' : 'row-reverse';
+      shell.setAttribute('data-widget-theme', state.widgetTheme);
+
+      document.querySelectorAll('.scenario-btn').forEach(btn => {
+        const s = btn.dataset.scenario;
+        const match = (s === 'compact' && state.view === 'main' && !state.drawerOpen && !state.rawText.trim())
+          || (s === 'quickadd' && state.view === 'main' && state.drawerOpen && state.rawText.includes('Design'))
+          || (s === 'both' && state.view === 'main' && state.rawText.includes('@both'))
+          || (s === 'custom-dur' && state.view === 'main' && state.rawText.includes('20mins'))
+          || (s === 'settings' && state.view === 'settings');
+        btn.className = match
+          ? 'scenario-btn px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--primary)] bg-[var(--card)] text-[var(--primary)] transition cursor-pointer'
+          : 'scenario-btn px-3 py-1.5 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition cursor-pointer';
+      });
+
+      const hdrDot = document.getElementById('hdr-dot');
+      const alertPill = document.getElementById('hdr-alert-pill');
+      hdrDot.style.background = state.alertEnabled ? 'var(--w-warn)' : 'var(--w-success)';
+      alertPill.classList.toggle('hidden', !state.alertEnabled);
+      alertPill.classList.toggle('inline-flex', state.alertEnabled);
+      document.getElementById('header-actions').innerHTML = renderHeaderActions();
+
+      const body = document.getElementById('widget-body');
+      if (state.view === 'settings') {
+        body.style.height = state.cardHeight === null ? `${state.lockedBodyHeight}px` : '';
+        body.innerHTML = renderSettingsView();
+      } else {
+        body.style.height = '';
+        body.innerHTML = renderMainView();
+      }
+
+      applyCardDimensions();
+      renderDrawer();
+      renderParsedStrip();
+      renderPresetHighlights();
+      renderTray();
+      renderCallouts();
+
+      requestAnimationFrame(() => updateSizeReadout());
+    }
+
+    initState();
+    render();
+  </script>
+</body>
+</html>

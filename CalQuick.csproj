@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <AssemblyName>CalQuick</AssemblyName>
+    <RootNamespace>CalQuick</RootNamespace>
+    <AssemblyTitle>CalQuick</AssemblyTitle>
+    <Product>CalQuick</Product>
+    <Version>1.1.0</Version>
+    <Description>Lightweight native Windows 11 floating month calendar widget with natural-text quick-add and 2-way Outlook.com + Google Calendar sync.</Description>
+    <ApplicationIcon>assets\calquick.ico</ApplicationIcon>
+    <RuntimeIdentifiers>win-arm64;win-x64</RuntimeIdentifiers>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="src\**\*.cs" />
+    <EmbeddedResource Include="assets\calquick.ico" LogicalName="CalQuick.assets.calquick.ico" />
+    <EmbeddedResource Include="assets\calquick-alert.ico" LogicalName="CalQuick.assets.calquick-alert.ico" />
+    <EmbeddedResource Include="assets\calquick.png" LogicalName="CalQuick.assets.calquick.png" />
+  </ItemGroup>
+</Project>

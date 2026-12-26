@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CalQuick — Specification v1.3</title>
+  <style>
+    :root {
+      color-scheme: dark light;
+      --bg: #0f1117;
+      --surface: #171a22;
+      --surface-2: #1f232e;
+      --border: #2c3242;
+      --text: #eef1f7;
+      --muted: #9aa3b5;
+      --accent: #60cdff;
+      --success: #6ee7b7;
+      --warning: #fbbf24;
+      --error: #f87171;
+      --code-bg: #232836;
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f6f8fb;
+        --surface: #ffffff;
+        --surface-2: #f0f3f8;
+        --border: #d8dee9;
+        --text: #161b26;
+        --muted: #556075;
+        --accent: #0067c0;
+        --success: #0f7b4c;
+        --warning: #b45309;
+        --error: #dc2626;
+        --code-bg: #e9eef6;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 32px 20px 64px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+      font-size: 14.5px;
+      line-height: 1.65;
+    }
+    .container { max-width: 940px; margin: 0 auto; }
+    header {
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 24px;
+    }
+    h1 {
+      margin: 0 0 12px;
+      font-size: 25px;
+      font-weight: 650;
+      letter-spacing: -0.02em;
+    }
+    .badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 500;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .badge strong { color: var(--text); }
+    .badge.accent { border-color: var(--accent); color: var(--accent); }
+    .badge.success { border-color: var(--success); color: var(--success); }
+    a.nav-link {
+      padding: 5px 12px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+      text-decoration: none;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--accent);
+    }
+    a.nav-link.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #09131c;
+    }
+    .toc {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 22px;
+    }
+    .toc a {
+      font-size: 12.5px;
+      padding: 4px 10px;
+      border-radius: 7px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      text-decoration: none;
+    }
+    .toc a:hover { border-color: var(--accent); color: var(--accent); }
+    section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 22px 24px;
+      margin-bottom: 20px;
+    }
+    h2 {
+      margin: 0 0 14px;
+      font-size: 18px;
+      font-weight: 650;
+      color: var(--accent);
+    }
+    h3 {
+      margin: 20px 0 8px;
+      font-size: 15px;
+      font-weight: 650;
+      color: var(--text);
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+    h3:first-of-type { border-top: none; padding-top: 0; margin-top: 8px; }
+    p { margin: 0 0 10px; }
+    ul, ol { margin: 6px 0 12px; padding-left: 22px; }
+    li { margin-bottom: 6px; }
+    code {
+      font-family: "Cascadia Code", Consolas, monospace;
+      font-size: 12.5px;
+      background: var(--code-bg);
+      padding: 1.5px 5.5px;
+      border-radius: 5px;
+    }
+    pre {
+      margin: 10px 0 14px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      overflow-x: auto;
+      font-family: "Cascadia Code", Consolas, monospace;
+      font-size: 12.5px;
+      line-height: 1.55;
+      color: var(--text);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 12px 0 14px;
+      font-size: 13.5px;
+    }
+    th, td {
+      text-align: left;
+      padding: 9px 11px;
+      border: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th {
+      background: var(--surface-2);
+      font-weight: 600;
+    }
+    .diagram-wrap {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      overflow-x: auto;
+      margin: 12px 0;
+    }
+    .note {
+      background: var(--surface-2);
+      border-left: 3px solid var(--accent);
+      border-radius: 0 8px 8px 0;
+      padding: 10px 14px;
+      margin: 12px 0;
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+    .note strong { color: var(--text); }
+    .swatch {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+      border: 1px solid var(--border);
+      vertical-align: -2px;
+      margin-right: 6px;
+    }
+    .qa-list {
+      list-style: none;
+      padding-left: 0;
+    }
+    .qa-list li {
+      padding: 8px 12px;
+      border-radius: 8px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      margin-bottom: 8px;
+      font-size: 13.5px;
+    }
+    .qa-id {
+      display: inline-block;
+      font-family: "Cascadia Code", Consolas, monospace;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent);
+      margin-right: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>CalQuick — Specification v1.3</h1>
+      <div class="badges">
+        <span class="badge success"><strong>Status:</strong> Complete Standalone Specification (v1.3)</span>
+        <span class="badge accent"><strong>Target:</strong> Windows 11 Native ARM64 &amp; x64</span>
+        <span class="badge"><strong>Stack:</strong> C# + WPF (.NET 8)</span>
+        <span class="badge"><strong>Design Family:</strong> AudioRoute &amp; CamTune Suite</span>
+        <span class="badge"><strong>Updated:</strong> 2026-12-26</span>
+        <a class="nav-link primary" href="./cal-quick-ui-v1.html">Interactive UI Design v1.3 →</a>
+      </div>
+    </header>
+
+    <nav class="toc" aria-label="Specification sections">
+      <a href="#sec-1">1. Purpose &amp; Platform</a>
+      <a href="#sec-2">2. Window, Resizing &amp; Header</a>
+      <a href="#sec-3">3. Zero-Shift Calendar &amp; Quick-Add</a>
+      <a href="#sec-4">4. Settings &amp; Accounts</a>
+      <a href="#sec-5">5. Icons, Tray &amp; Hotkeys</a>
+      <a href="#sec-6">6. Design System &amp; Theme</a>
+      <a href="#sec-7">7. Architecture, OAuth &amp; Schema</a>
+      <a href="#sec-8">8. QA Verification</a>
+      <a href="#sec-changelog">9. Change Log</a>
+    </nav>
+
+    <!-- SECTION 1 -->
+    <section id="sec-1">
+      <h2>1. Purpose, Design Principles &amp; Target Platform</h2>
+      <p>
+        Checking a month calendar or adding a quick appointment on Windows 11 typically requires launching a heavy web
+        browser tab or full Outlook/Calendar client, waiting for it to load, and clicking through multi-field forms.
+        <strong>CalQuick</strong> is a lightweight, always-accessible floating desktop calendar widget built as a
+        design-matched sibling to <strong>AudioRoute</strong> and <strong>CamTune</strong>:
+      </p>
+      <ol>
+        <li><strong>Ultra-Compact Month Glance (~294 px tall):</strong> An always-on-top floating Month grid with color-coded event dots and an integrated 1-line Quick-Add bar that occupies minimal desktop space.</li>
+        <li><strong>Multi-Account 2-Way Sync (Outlook.com + Google Calendar):</strong> Connect one or more <strong>Outlook.com</strong> (Microsoft Graph) and <strong>Google Calendar</strong> accounts simultaneously—read unified schedules, create events on a single calendar or <strong>multiple calendars at once</strong> (with automatic dual-dot deduplication in the Day Agenda), and delete with 4.5 s Undo.</li>
+        <li><strong>Instant Natural-Text Quick-Add + Live Preview Card:</strong> Type naturally (e.g., <code>Dentist 14:30 1h @google</code> or <code>Meeting 20mins @both</code>) to see a zero-shift floating Event Card Preview right above the input—confirming parsed date, time range, duration, and target calendars before pressing <code>Enter</code>, with 1-tap or mouse-wheel adjustment when you prefer tapping over typing.</li>
+        <li><strong>Strict Zero-Shift Layout:</strong> Opening the side-docked Day Agenda drawer, typing into Quick-Add, or switching to Settings never moves the Month grid under the user's pointer or finger (<code>DeltaX_month = 0 px</code>, <code>DeltaY = 0 px</code>).</li>
+      </ol>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Attribute</th>
+            <th>Specification</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Target OS &amp; Architecture</strong></td>
+            <td>Windows 11 Native ARM64 (<code>win-arm64</code>, PE32+ <code>0xAA64</code>) &amp; x64 (<code>win-x64</code>), self-contained single-file <code>CalQuick.exe</code> with zero Electron/WebView runtime bloat.</td>
+          </tr>
+          <tr>
+            <td><strong>Framework &amp; UI</strong></td>
+            <td>C# + WPF on <strong>.NET 8</strong> (<code>net8.0-windows</code>, <code>UseWPF</code> + <code>UseWindowsForms</code> for <code>NotifyIcon</code>).</td>
+          </tr>
+          <tr>
+            <td><strong>DPI Awareness</strong></td>
+            <td><code>PerMonitorV2</code> via <code>&lt;ApplicationHighDpiMode&gt;PerMonitorV2&lt;/ApplicationHighDpiMode&gt;</code> plus per-monitor remembered vector scaling (<code>85%–160%</code>).</td>
+          </tr>
+          <tr>
+            <td><strong>Calendar APIs &amp; Security</strong></td>
+            <td>Direct HTTPS REST via <code>HttpClient</code> to <strong>Microsoft Graph API v1.0</strong> (Outlook.com personal accounts) and <strong>Google Calendar API v3</strong>. Authentication uses standard <strong>OAuth 2.0 Authorization Code + PKCE</strong> over a local loopback listener (<code>http://localhost:&lt;ephemeral-port&gt;/</code>) with refresh tokens encrypted at rest via Win32 DPAPI (<code>crypt32.dll</code> <code>CryptProtectData</code>, CurrentUser scope) with zero third-party NuGet dependencies.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- SECTION 2 -->
+    <section id="sec-2">
+      <h2>2. Floating Window, Free 2-Axis Resizing &amp; Header</h2>
+
+      <h3>§2.1 Floating Card Geometry &amp; Free 2-Axis Resizing</h3>
+      <ul>
+        <li><strong>Borderless Translucent Card:</strong> <code>WindowStyle.None</code>, <code>AllowsTransparency = true</code>, <code>ResizeMode.NoResize</code> (using custom WPF edge/corner <code>Thumb</code> grips to avoid DWM border artifacts), <code>ShowInTaskbar = false</code>, <code>Window.Icon = calquick.ico</code>, <code>SizeToContent = WidthAndHeight</code> on the outer <code>Window</code> while explicit logical dimensions are applied to <code>_monthCard</code> (<code>CornerRadius = 14</code>, outer drop-shadow <code>BlurRadius = 20, ShadowDepth = 5</code> matching AudioRoute &amp; CamTune, margin <code>10 px</code>) inside a <code>LayoutTransform</code>-scaled root container.</li>
+        <li><strong>Default Footprint &amp; Clamped Logical Bounds (before per-monitor <code>LayoutTransform</code>):</strong>
+          <ul>
+            <li><strong>Month Card Width (<code>WidthDip</code>):</strong> Default <code>380 px</code> (matching AudioRoute &amp; CamTune); freely resizable between <code>MinWidth = 340 px</code> and <code>MaxWidth = Math.Min(760, (workWidthDips - 24) / scaleFactor)</code>.</li>
+            <li><strong>Card Height (<code>CustomHeightDip</code>):</strong> Default <strong>Auto-Fit</strong> (<code>null</code>, compact <code>~294 px</code> tall). Dragging top or bottom edges switches to a <strong>User-Constrained Fixed Height</strong> clamped between <code>MinHeight = 260 px</code> and <code>MaxHeight = (workHeightDips - 24) / scaleFactor</code> (expanding day cell height and Day Agenda scroll area proportionally).</li>
+            <li><strong>Side-Docked Day Agenda Drawer Width (<code>DrawerWidthDip</code>):</strong> Default <code>276 px</code>, resizable via its outer edge between <code>240 px</code> and <code>420 px</code>, matching <code>_monthCard</code>'s exact rendered height.</li>
+          </ul>
+        </li>
+        <li><strong>Edge &amp; Corner WPF <code>Thumb</code> Resize Grips (Mouse + Touch Friendly):</strong>
+          <ul>
+            <li><strong>4 Edges:</strong> Left/Right (<code>7 DIP</code> wide, <code>SizeWE</code>) and Top/Bottom (<code>7 DIP</code> tall, <code>SizeNS</code>), inset <code>12 DIP</code> from corners. Dragging Left or Top shifts window <code>Left</code>/<code>Top</code> by the scaled delta so the opposite edge stays anchored.</li>
+            <li><strong>4 Corners:</strong> <code>12×12 DIP</code> corner <code>Thumb</code>s (<code>SizeNWSE</code> / <code>SizeNESW</code>) + subtle <code>10×10 px</code> two-stroke bottom-right corner grip cue (tinting to <code>BrushAccent</code> on hover/drag).</li>
+            <li><strong>Instant Size Reset:</strong> Double-clicking the bottom edge or corner grip resets height to <strong>Auto-Fit</strong> (<code>CustomHeightDip = null</code>, toast <em>"Height reset to Auto-fit"</em>). Clicking <em>Reset Position &amp; Size</em> in Settings (§4) or Tray (§5.1) restores default dock position, width <code>380 px</code>, drawer width <code>276 px</code>, and Auto-Fit height.</li>
+          </ul>
+        </li>
+        <li><strong>Title-Bar-Only Dragging:</strong> Both <code>DragMove()</code> and <code>WM_NCHITTEST</code> → <code>HTCAPTION</code> are scoped strictly to <code>_titleDragArea</code> so clicking dates, scrolling agendas, typing in Quick-Add, and resizing are never hijacked as window drags.</li>
+        <li><strong>Keyboard Accessibility:</strong> Subtle keyboard-only focus rings (<code>FocusVisualStyle</code>); <code>Esc</code> clears/dismisses Quick-Add preview or closes Settings; <code>Enter</code> commits the parsed Quick-Add schedule; window <code>Closing</code> hides to tray unless explicitly quitting.</li>
+      </ul>
+
+      <h3>§2.2 Multi-Monitor Positioning, Size Persistence &amp; Per-Monitor Scaling</h3>
+      <ul>
+        <li><strong>Physical Pixel Position &amp; Logical Size Persistence:</strong> Store coordinates of the <em>Month card anchor</em> in physical screen pixels (<code>LeftPx</code>, <code>TopPx</code> via Win32 <code>GetWindowRect</code> / <code>SetWindowPos</code>) to support secondary and negative-coordinate monitors. Persist <code>WidthDip</code>, nullable <code>CustomHeightDip</code>, and <code>DrawerWidthDip</code> in logical DIPs on <code>DragCompleted</code>.</li>
+        <li><strong>Active-Monitor Work-Area Clamping:</strong> On move/resize completion, drawer open/close, restore, scale change, or <code>SystemEvents.DisplaySettingsChanged</code>, clamp coordinates and dimensions strictly inside the active display's <code>MONITORINFOEX.rcWork</code> via <code>MonitorFromWindow(..., MONITOR_DEFAULTTONEAREST)</code>.</li>
+        <li><strong>Per-Monitor Remembered UI Scale (<code>85%–160%</code>):</strong> Matches AudioRoute &amp; CamTune exactly. Applied via WPF vector <code>LayoutTransform</code> (<code>ScaleTransform</code>), saved per display key (<code>MONITORINFOEX.szDevice</code>) in <code>MonitorScalePercent</code>, and controlled via Settings <code>[ − ] % [ + ]</code> stepper, presets (<code>100% Normal</code>, <code>125% Touch</code>, <code>145% Large</code>), or <code>Ctrl +</code> / <code>Ctrl -</code> / <code>Ctrl 0</code>.</li>
+      </ul>
+
+      <h3>§2.3 Header Bar, Upcoming Meeting Alert Pill &amp; Floating Toast</h3>
+      <ul>
+        <li><strong>Header Layout (AudioRoute &amp; CamTune Suite Parity):</strong> Left drag region holds a <code>22×20</code> icon host rendering the embedded <code>20×20</code> <code>assets/calquick.png</code> logo with an <code>8×8</code> live status dot tucked onto its top-right corner (<code>1.5 px</code> <code>BrushCardBg</code> cutout ring, hover tooltip: <code>BrushSuccess</code> calendars OK, <code>BrushWarning</code> upcoming meeting, <code>BrushError</code> reconnect needed), followed by the <code>13 px</code> SemiBold title <code>"CalQuick"</code> (<code>CharacterEllipsis</code>), and—only when an event starts within the configured alert lead window (default <code>15 min</code>, configurable <code>5m / 10m / 15m</code> or Off)—a compact clickable amber pill (<code>"8m · Design"</code>, counting down live to <code>"Now · Design"</code>). Clicking the pill jumps straight to today in the Side Drawer to inspect that event.</li>
+        <li><strong>4 Crisp Right-Aligned Header Icon Buttons (<code>30×30 DIP</code>):</strong>
+          <ol>
+            <li><strong>Day Agenda Drawer Toggle:</strong> Split-panel icon (opens/closes zero-shift side-docked Day Agenda Drawer; highlights in <code>BrushAccentBg</code> / <code>BrushAccent</code> when open).</li>
+            <li><strong>Always on Top Toggle:</strong> Pin icon (controls <code>Window.Topmost</code>).</li>
+            <li><strong>Settings Toggle:</strong> Gear icon (opens/closes locked-height Settings &amp; Accounts subview).</li>
+            <li><strong>Hide to Tray:</strong> Minimize bar icon (hides to system tray; <code>Ctrl+Alt+K</code> restores).</li>
+          </ol>
+        </li>
+        <li><strong>Non-Resizing Floating Toast Overlay:</strong> Layered at the bottom of <code>_monthCard</code> inside its overlay <code>Grid</code>, guaranteeing <code>DeltaH = 0 px</code> and <code>DeltaY = 0 px</code>. Normal toasts auto-hide after <code>2.3 s</code> (<code>IsHitTestVisible = false</code>); interactive Undo toasts (adding or deleting an event) stay <code>4.5 s</code> with <code>IsHitTestVisible = true</code> and a clickable <code>Undo</code> pill.</li>
+      </ul>
+    </section>
+
+    <!-- SECTION 3 -->
+    <section id="sec-3">
+      <h2>3. Zero-Shift Main View (Month Grid, Side Agenda &amp; Quick-Add)</h2>
+
+      <h3 id="sec-3-1">§3.1 Compact Month Grid</h3>
+      <p>
+        Positioned inside an accent-tinted card (<code>BrushSystemSectionBg</code>) occupying the center of
+        <code>_monthCard</code>:
+      </p>
+      <ul>
+        <li><strong>Single-Row Month Header (Today Tile + Navigation + Connected Calendars):</strong>
+          <ul>
+            <li><strong>Left — 7-Day Weekday-Colored 2-Tone Today Mini-Tile Button (<code>32×30 px</code>):</strong> Acts directly as the <em>Jump to Today</em> button (replacing any duplicate text <code>Today</code> button). Styled as a crisp 2-tone Fluent calendar page whose top weekday band (e.g., <code>SAT</code>) and <code>1 px</code> outline automatically change color each day of the week following traditional 7-day weekday colors tuned for both Dark &amp; Light Fluent themes (<strong>Sun</strong> Red <code>#F87171</code>/<code>#DC2626</code>, <strong>Mon</strong> Yellow <code>#FACC15</code>/<code>#EAB308</code>, <strong>Tue</strong> Pink <code>#F472B6</code>/<code>#DB2777</code>, <strong>Wed</strong> Green <code>#34D399</code>/<code>#0F7B4C</code>, <strong>Thu</strong> Orange <code>#FB923C</code>/<code>#EA580C</code>, <strong>Fri</strong> Blue <code>#60CDFF</code>/<code>#0284C7</code>, <strong>Sat</strong> Purple <code>#A78BFA</code>/<code>#7C3AED</code>), above a <code>BrushControlBg</code> lower body showing today's bold tabular date (updates automatically on theme switch and midnight rollover).</li>
+            <li><strong>Middle — Stacked Editorial Month &amp; Year Navigation (Style A):</strong> <code>‹</code> previous-month, a compact two-line editorial stack (bold <code>13.5 px</code> <code>Month</code> above a hair-spaced <code>9.5 px</code> SemiBold tabular <code>YYYY</code> aligned to the <code>30 px</code> Today tile height), and <code>›</code> next-month (plus mouse-wheel over the header row to step months smoothly).</li>
+            <li><strong>Right — Connected Calendars Strip:</strong> Right-aligned colored dots + aliases (e.g., <code>● Outlook  ● Google</code>) for all connected calendars. Clicking any calendar item toggles its visibility on the spot (dimming to <code>0.42</code> opacity when hidden). When 3+ calendars are connected, the strip wraps neatly onto two slim rows inside the <code>30 px</code> header height without expanding card height.</li>
+          </ul>
+        </li>
+        <li><strong>7-Column Calendar Grid &amp; Weekend Column Tint:</strong> Respects the <em>Start Week on Monday</em> setting (<code>Mo–Su</code> default, or <code>Su–Sa</code>). Saturday and Sunday headers and in-month weekend date numbers tint softly with <code>BrushWeekendText</code> (<code>#A5B4FC</code> Dark / <code>#6366F1</code> Light) for effortless week scanning. Each day cell (<code>26 px</code> tall in Auto-Fit mode, scaling gently when resized taller) renders tabular date numerals and up to 3 color-coded event dots directly underneath matching the active visible calendars.</li>
+        <li><strong>Day States:</strong> Outside-month filler days dim to <code>0.35</code> opacity; <strong>Today</strong> gets a subtle <code>BrushAccentBg</code> fill + <code>1 px</code> <code>BrushAccent</code> outline; the <strong>Selected Day</strong> fills solid <code>BrushAccent</code> with <code>BrushAccentFg</code> text and inverted dots. Clicking any in-month date selects it and opens the side-docked Day Agenda Drawer (if closed).</li>
+      </ul>
+
+      <h3 id="sec-3-2">§3.2 Zero-Shift Side-Docked Day Agenda Drawer</h3>
+      <div class="note">
+        <strong>Core UX Guarantee:</strong> Opening or closing the Day Agenda Drawer must <strong>never</strong> shift
+        <code>_monthCard</code> on screen (<code>DeltaX_month = 0 px</code>, <code>DeltaY = 0 px</code>).
+      </div>
+      <ul>
+        <li><strong>Smart Auto-Side Anchor (Identical to CamTune):</strong> When toggled ON, measure <code>spaceLeft</code> and <code>spaceRight</code> inside <code>MONITORINFOEX.rcWork</code>. When docked near the right half of the screen, place <code>_agendaDrawer</code> to the <strong>Left</strong> of <code>_monthCard</code> and atomically shift <code>Window.Left -= scaledDrawerTotalWidth</code> in the same frame so <code>_monthCard</code> remains pinned at its exact screen pixel coordinates. When near the left edge, open to the <strong>Right</strong> with <code>Window.Left</code> unchanged.</li>
+        <li><strong>Drawer Header:</strong> Displays formatted selected date (e.g., <code>Sat, Dec 26</code>), compact event-count badge, and a <code>✕</code> close button.</li>
+        <li><strong>Unified Chronological Event List (Multi-Calendar Deduplication):</strong>
+          <ul>
+            <li>Lists all-day events first followed by timed events sorted by start time inside a slim vertical <code>ScrollViewer</code>.</li>
+            <li>Each row displays the calendar color dot(s), event title (<code>CharacterEllipsis</code>), tabular time range + duration (e.g., <code>14:30–15:30 · 1h</code> or <code>All day</code>), and a subtle <code>×</code> delete button on hover/focus.</li>
+            <li><strong>Multi-Calendar Deduplication:</strong> Events created simultaneously across multiple calendars (or matching an exact local <code>LinkedEventGroup</code>) render as <strong>one clean row with multiple color dots</strong> (e.g., <code>● ●</code> cyan + mint) instead of duplicate rows. Deleting a linked event removes it from all linked calendars with a single <code>4.5 s</code> Undo toast.</li>
+          </ul>
+        </li>
+        <li><strong>Clean Footer (No Duplicate Add Button):</strong> Left shows compact color legend for active connected calendars (e.g., <code>● Outlook  ● Google</code>); right holds a clickable <code>↻ Synced</code> button (shows relative timestamp / spinner during sync and triggers an immediate manual refresh).</li>
+      </ul>
+
+      <h3 id="sec-3-3">§3.3 Style 1 Live-Parsed Chip Quick-Add</h3>
+      <p>
+        Anchored permanently along the bottom of <code>_monthCard</code>, the 1-line Quick-Add bar pairs an instant
+        offline natural-text parser with a <strong>zero-shift floating Event Card Preview (Style 1)</strong> that
+        appears right above the input the moment the user types—never shifting the Month grid:
+      </p>
+      <ul>
+        <li><strong>Bottom 1-Line Input Bar:</strong> Rounded Fluent <code>TextBox</code> (<code>CornerRadius = 8</code>, border highlights to <code>BrushAccent</code> while typing, trailing <code>✕</code> clear button, contextual placeholder <code>"Quick add Dec 26: Dentist 14:30 1h…"</code>) + primary accent <code>+ Add</code> button.</li>
+        <li><strong>Deterministic Local Natural-Text Parser (<code>NaturalTimeParser</code> — Zero Latency, 100% Offline):</strong>
+          <table>
+            <thead>
+              <tr>
+                <th>Token Category</th>
+                <th>Supported Patterns</th>
+                <th>Example</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Start Time (24h &amp; 12h)</strong></td>
+                <td><code>HH:mm</code>, <code>HH.mm</code>, <code>h am/pm</code>, <code>h:mm am/pm</code></td>
+                <td><code>14:30</code>, <code>9.15</code>, <code>2pm</code>, <code>9:30am</code></td>
+              </tr>
+              <tr>
+                <td><strong>Time Range</strong></td>
+                <td><code>start-end</code> / <code>start–end</code> (inherits <code>am/pm</code> from end if omitted on start)</td>
+                <td><code>10-11:30</code>, <code>2-3pm</code>, <code>14:00-15:30</code></td>
+              </tr>
+              <tr>
+                <td><strong>Duration / All-Day</strong></td>
+                <td><code>Nm</code>, <code>Nmin</code>, <code>Nmins</code>, <code>Nh</code>, <code>N.5h</code>, <code>Nhr</code>, <code>all day</code></td>
+                <td><code>20mins</code>, <code>45m</code>, <code>1.5h</code>, <code>all day</code></td>
+              </tr>
+              <tr>
+                <td><strong>Relative Date</strong></td>
+                <td><code>today</code>, <code>tmr</code> / <code>tomorrow</code>, <code>mon</code>–<code>sun</code> (overrides selected date only if typed)</td>
+                <td><code>Call Alex tmr 9am</code></td>
+              </tr>
+              <tr>
+                <td><strong>Calendar Tag</strong></td>
+                <td><code>@alias</code> (matches any connected calendar alias), <code>@outlook</code>, <code>@google</code>, <code>@both</code>, <code>@all</code></td>
+                <td><code>Dentist 14:30 @both</code></td>
+              </tr>
+              <tr>
+                <td><strong>Quoted Title Protection</strong></td>
+                <td>Double quotes protect numbers/keywords inside the title from being stripped as times</td>
+                <td><code>Review "Q1 2026" 15:00</code></td>
+              </tr>
+            </tbody>
+          </table>
+          <strong>Smart Fallback When No Time Is Typed:</strong> Defaults cleanly to the next rounded <code>:00</code>/<code>:30</code> slot if adding on <em>Today</em>, or <code>09:00</code> (or <em>All day</em>, configurable in Settings) on future dates—rendering the time pill with a subtle <strong>dashed border</strong> so the user can see at a glance it was auto-suggested.
+        </li>
+        <li><strong>Floating Style 1 Event Card Preview (Layered in Root <code>Grid</code>, <code>DeltaH = 0 px</code>):</strong>
+          <ul>
+            <li><strong>Left Color Bar (<code>3 px</code>):</strong> Solid calendar accent color when targeting 1 calendar, or a smooth vertical multi-color gradient (e.g., <code>BrushAccent</code> → <code>BrushSuccess</code>) when targeting 2+ calendars simultaneously.</li>
+            <li><strong>Row 1 — Parsed Title + Single Smart Calendar Pill:</strong> Displays the clean stripped event title (<code>CharacterEllipsis</code>) with generous horizontal room on the left, paired with <strong>one compact Calendar Pill</strong> on the right:
+              <ul>
+                <li><strong>1 connected calendar:</strong> Static subtle dot + alias pill.</li>
+                <li><strong>2 connected calendars (e.g., Outlook + Google):</strong> 1-tap click cycles cleanly through <code>● Outlook</code> (cyan) → <code>● Google</code> (mint) → <code>●● All</code> (dual colored dots + cyan-to-mint left border gradient).</li>
+                <li><strong>3+ connected calendars:</strong> Displays a single compact summary pill (<code>● Work ▾</code>, <code>●● 2 cals ▾</code>, or <code>●●● All ▾</code>); clicking expands a tidy inline multi-check row inside the floating card so any 1, subset, or all calendars can be toggled without crowding Row 1.</li>
+                <li>Typing <code>@alias</code>, <code>@outlook</code>, <code>@google</code>, <code>@both</code>, or <code>@all</code> updates the single pill live.</li>
+              </ul>
+            </li>
+            <li><strong>Row 2 — Single-Line Metadata + 4-Slot Duration Bar (Strict <code>NoWrap</code>):</strong>
+              <ul>
+                <li>Left (strictly single-line, <code>TextWrapping = NoWrap</code>): calendar icon + <code>Dec 26</code> | hairline divider | clock icon + tabular time range pill (<code>14:30–15:30 ▾</code>). Mouse-wheel over the time pill steps start time by <code>±15 min</code> (`e.Handled = true`); clicking toggles the expandable Time &amp; Duration Picker below.</li>
+                <li>Right (fixed 4-slot segmented bar so Row 2 never wraps): <code>[ 30m | 1h | Day | ⋯ ]</code>. Whenever a custom duration is typed or chosen (e.g., <code>20m</code>, <code>45m</code>, <code>1.5h</code>, <code>2h</code>), the highlighted custom badge <strong>replaces <code>⋯</code> in place</strong> (still clickable to open the picker), keeping the bar strictly 4 slots wide and guaranteeing the time range never breaks onto 2 lines.</li>
+              </ul>
+            </li>
+            <li><strong>Expandable 1-Row Duration + Quick Start Time Popover:</strong> Clicking the time pill or <code>⋯</code>/custom badge expands two compact sections inside the floating card:
+              <ol>
+                <li><strong>Single-Row 5-Pill Duration Bar:</strong> <code>Duration</code> label alongside <code>[ 15m | 30m | 1h | 2h | Day ]</code> on one clean horizontal row.</li>
+                <li><strong>Quick Start Time Grid:</strong> Header with <code>−15m</code> / <code>+15m</code> nudge buttons above a neat <code>4 × 2</code> grid (<code>09:00</code>, <code>10:00</code>, <code>11:00</code>, <code>13:00</code> / <code>14:00</code>, <code>15:00</code>, <code>16:00</code>, <code>18:00</code>).</li>
+              </ol>
+            </li>
+          </ul>
+        </li>
+        <li><strong>Instant Commit &amp; 4.5 s Undo:</strong> Pressing <code>Enter</code> or clicking <code>+ Add</code> updates the local calendar cache and UI optimistically, dispatches parallel API <code>POST</code> requests to every selected calendar, dismisses the floating preview card, and displays a <code>4.5 s</code> Undo toast (clicking <code>Undo</code> immediately deletes the created event(s) cleanly).</li>
+      </ul>
+    </section>
+
+    <!-- SECTION 4 -->
+    <section id="sec-4">
+      <h2>4. Dedicated Fixed-Height Settings &amp; Accounts Subview</h2>
+      <p>
+        Clicking the header Gear icon hides the Month view inside <code>_mainScroll</code> while preserving
+        <code>_monthCard</code>'s exact rendered height (locking <code>_mainScroll.Height</code> in Auto-Fit mode so
+        switching to/from Settings produces <code>DeltaH = 0 px</code>; returning via <code>← Back</code>, <code>Esc</code>,
+        or hiding to tray releases the lock).
+      </p>
+      <ul>
+        <li><strong>Top Navigation Bar:</strong> Left <code>← Back</code> button, centered <code>SETTINGS</code> micro-title, matching AudioRoute and CamTune.</li>
+        <li><strong>Connected Calendars &amp; Aliases Card (Multi-Account):</strong>
+          <ul>
+            <li>Supports <strong>multiple Outlook.com and Google Calendar accounts</strong> (plus an offline Local calendar on first run). Each connected calendar row provides:
+              <ol>
+                <li>Color-matched square visibility checkbox (show/hide events on Month grid &amp; Day Agenda).</li>
+                <li>Clickable <strong>Calendar Dot Color Swatch</strong> button — expands a compact inline 1-row <strong>8-color Fluent swatch bar</strong> directly beneath that calendar (<code>Cyan #60CDFF</code>, <code>Azure #3B82F6</code>, <code>Mint #34D399</code>, <code>Teal #2DD4BF</code>, <code>Violet #A78BFA</code>, <code>Berry #F472B6</code>, <code>Coral #FB7185</code>, <code>Amber #FBBF24</code> — tuned for both Dark &amp; Light themes). Picking a swatch persists immediately and updates the month grid dots, connected-calendar legend, agenda drawer, and Quick-Add accent live.</li>
+                <li>Account / calendar email + provider subtitle (e.g., <code>you@outlook.com · Outlook</code>).</li>
+                <li>Compact editable <strong>Alias</strong> text box (<code>62 px</code>, <code>MaxLength = 12</code>, used on Quick-Add pill, connected-calendars legend, and <code>@alias</code> parsing) + default-target star toggle (pre-selected in Quick-Add) + disconnect <code>×</code> button.</li>
+              </ol>
+            </li>
+            <li>Action row at bottom of card: <strong><code>+ Outlook.com</code></strong> and <strong><code>+ Google Cal</code></strong> buttons launching the system browser OAuth 2.0 PKCE loopback sign-in flow, plus a collapsible <strong><code>▸ OAuth Client IDs (Outlook / Google)</code></strong> setup drawer for configuring desktop Client IDs.</li>
+          </ul>
+        </li>
+        <li><strong>General Toggles (Fluent Pill Toggle Switches, <code>38×20</code>, AudioRoute/CamTune off-track contrast):</strong>
+          <ul>
+            <li><em>Upcoming Meeting Alert</em> — shows countdown pill in header + amber tray badge, with inline segmented lead-time selector (<code>5 min</code> | <code>10 min</code> | <code>15 min</code>).</li>
+            <li><em>Start Week on Monday</em> — toggles <code>Mo–Su</code> vs <code>Su–Sa</code> column order.</li>
+            <li><em>Start with Windows</em> — manages <code>HKCU\Software\Microsoft\Windows\CurrentVersion\Run\CalQuick</code>.</li>
+            <li><em>Global Hotkey</em> — enables single show/hide shortcut <code>Ctrl+Alt+K</code>, reporting registration conflicts via toast.</li>
+          </ul>
+        </li>
+        <li><strong>UI Size (This Monitor):</strong> Active monitor label (e.g., <code>Display 1</code>), <code>[ − ]  100%  [ + ]</code> stepper (tap percentage to reset to <code>100%</code>), and 3 quick presets (<code>100% Normal</code>, <code>125% Touch</code>, <code>145% Large</code>) spanning <code>85%–160%</code>.</li>
+        <li><strong>Appearance (Theme Sync):</strong> Header displays <code>APPEARANCE</code> paired with a right-aligned live status tag (<code>Windows Dark</code> / <code>Windows Light</code> when <code>Auto</code> is selected, or <code>Dark</code> / <code>Light</code> when pinned), above a 3-button segmented selector: <code>Auto</code>, <code>Dark</code>, and <code>Light</code>.</li>
+        <li><strong>Utility Row:</strong> <em>Reset Position &amp; Size</em> (docks to current monitor and restores <code>380 px × Auto-fit</code>) and <em>Quit App</em> (accented in <code>BrushError</code>).</li>
+      </ul>
+    </section>
+
+    <!-- SECTION 5 -->
+    <section id="sec-5">
+      <h2>5. App &amp; System Tray Icons, Global Hotkeys &amp; Lifecycle</h2>
+
+      <h3 id="sec-5-1">§5.1 App Icon, System Tray Icon, Upcoming Alert Badge &amp; Context Menu</h3>
+      <ul>
+        <li><strong>Fluent Layered Glass App Icon (<code>assets/calquick.ico</code>):</strong> Multi-resolution Windows 11 PNG-in-ICO (<code>16, 24, 32, 48, 64, 128, 256 px</code>) styled as a translucent frosted lavender-glass calendar page (with dark header bar, binding pins, and cyan Outlook + mint Google date dots) layered over a violet-indigo-sky backplate—matching sibling apps <strong>AudioRoute</strong> and <strong>CamTune</strong> (master vector in <code>assets/calquick.svg</code>, <code>256 px</code> raster in <code>assets/calquick.png</code>). Embedded as <code>&lt;ApplicationIcon&gt;assets\calquick.ico&lt;/ApplicationIcon&gt;</code> in <code>CalQuick.csproj</code>.</li>
+        <li><strong>Cached Dual-State Tray Icons (Zero GDI Leaks):</strong> Load and cache two embedded multi-size icons at startup—<code>_iconNormal</code> (<code>assets/calquick.ico</code>) and <code>_iconUpcomingAlert</code> (<code>assets/calquick-alert.ico</code>, adding a crisp top-right <code>#FBBF24</code> amber alert dot with dark outline)—disposing both cleanly in <code>Dispose()</code>.</li>
+        <li><strong>Live Sync:</strong> <code>TrayIconManager.SetUpcomingAlert(string? summary)</code> swaps <code>_notifyIcon.Icon</code> and updates tooltip text to <code>"CalQuick — In 8m: Design Sync"</code> or <code>"CalQuick"</code>.</li>
+        <li><strong>Click &amp; Context Menu:</strong> Left-click toggles show/hide. Right-click rebuilds cleanly (reusing cached bold <code>Font</code>):
+          <ol>
+            <li><strong>Show / Hide CalQuick</strong> (bold)</li>
+            <li><strong>Quick Add Event…</strong> (brings widget to front &amp; focuses Quick-Add input)</li>
+            <li><em>Separator</em></li>
+            <li><strong>Next: {Time} {Title}</strong> (disabled status summary or <em>"No more events today"</em>)</li>
+            <li><strong>Sync Calendars Now</strong></li>
+            <li><em>Separator</em></li>
+            <li><strong>Always on Top</strong>, <strong>Start with Windows</strong>, <strong>Reset Position &amp; Size</strong></li>
+            <li><em>Separator</em></li>
+            <li><strong>Exit</strong></li>
+          </ol>
+        </li>
+      </ul>
+
+      <h3 id="sec-5-2">§5.2 Global Hotkey, Single Instance &amp; Clean Shutdown</h3>
+      <ul>
+        <li><strong>Single Global Hotkey (<code>RegisterHotKey</code>):</strong> <code>Ctrl+Alt+K</code> toggles widget visibility (Show / Hide). Matches the single-hotkey suite convention alongside AudioRoute (<code>Ctrl+Alt+M</code>) and CamTune (<code>Ctrl+Alt+N</code>) with zero conflicts.</li>
+        <li><strong>Single-Instance Guard:</strong> Named mutex <code>Local\CalQuick_Net8_SingleInstance_Mutex</code> + <code>EventWaitHandle</code> <code>Local\CalQuick_Net8_ShowWindow_Event</code> focuses the existing instance if launched twice.</li>
+        <li><strong>Clean Lifecycle Disposal:</strong> Both <em>Quit App</em> and <code>Application.Current.SessionEnding</code> cancel background HTTP sync tokens, flush local event cache &amp; position/size, unsubscribe <code>SystemEvents</code>, and dispose hotkeys, tray icon, and <code>HttpClient</code> cleanly.</li>
+      </ul>
+    </section>
+
+    <!-- SECTION 6 -->
+    <section id="sec-6">
+      <h2>6. Visual Design System &amp; Theme Engine (Unified Widget Suite)</h2>
+      <p>
+        CalQuick shares 100% of its typography (<code>Segoe UI Variable Text</code>, tabular numerals), spacing rhythm,
+        semantic hover overlays, and Dark/Light palette tokens with <strong>AudioRoute</strong> and <strong>CamTune</strong>,
+        plus <code>BrushWarning</code> / <code>BrushWarningBg</code> for the Upcoming Meeting Alert Pill:
+      </p>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Resource Key</th>
+            <th>Dark Theme (ARGB)</th>
+            <th>Light Theme (ARGB)</th>
+            <th>Role in CalQuick</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>BrushCardBg</code></td>
+            <td><span class="swatch" style="background:#191C24"></span><code>#F5191C24</code></td>
+            <td><span class="swatch" style="background:#F9FAFD"></span><code>#F7F9FAFD</code></td>
+            <td>Outer floating Month card &amp; Side Agenda Drawer frame</td>
+          </tr>
+          <tr>
+            <td><code>BrushCardBorder</code></td>
+            <td><span class="swatch" style="background:#383D4A"></span><code>#38FFFFFF</code></td>
+            <td><span class="swatch" style="background:#D0D6E2"></span><code>#24161B26</code></td>
+            <td>Outer card 1 px border</td>
+          </tr>
+          <tr>
+            <td><code>BrushSectionBg</code></td>
+            <td><span class="swatch" style="background:#232732"></span><code>#14FFFFFF</code></td>
+            <td><span class="swatch" style="background:#EFF2F7"></span><code>#0A161B26</code></td>
+            <td>Settings sections &amp; agenda container surfaces</td>
+          </tr>
+          <tr>
+            <td><code>BrushSystemSectionBg</code></td>
+            <td><span class="swatch" style="background:#1E2733"></span><code>#0C60CDFF</code></td>
+            <td><span class="swatch" style="background:#EBF2FA"></span><code>#0D0067C0</code></td>
+            <td>Compact Month Grid subtle accent wash</td>
+          </tr>
+          <tr>
+            <td><code>BrushSectionBorder</code></td>
+            <td><span class="swatch" style="background:#343A48"></span><code>#1EFFFFFF</code></td>
+            <td><span class="swatch" style="background:#DCE2EC"></span><code>#1A161B26</code></td>
+            <td>Inner card borders &amp; hairline dividers</td>
+          </tr>
+          <tr>
+            <td><code>BrushControlBg</code> / <code>BrushControlBorder</code></td>
+            <td><span class="swatch" style="background:#20242E"></span><code>#FF20242E</code> / <code>#FF2C3242</code></td>
+            <td><span class="swatch" style="background:#FFFFFF"></span><code>#FFFFFFFF</code> / <code>#FFD0D7E4</code></td>
+            <td>Quick-Add box, agenda rows, duration pills, alias inputs</td>
+          </tr>
+          <tr>
+            <td><code>BrushTextPrimary</code> / <code>BrushTextSecondary</code></td>
+            <td><span class="swatch" style="background:#EEF1F7"></span><code>#FFEEF1F7</code> / <code>#FF9AA3B5</code></td>
+            <td><span class="swatch" style="background:#161B26"></span><code>#FF161B26</code> / <code>#FF5A657B</code></td>
+            <td>Titles, date numbers, event names / weekday headers, times</td>
+          </tr>
+          <tr>
+            <td><code>BrushWeekendText</code></td>
+            <td><span class="swatch" style="background:#A5B4FC"></span><code>#FFA5B4FC</code></td>
+            <td><span class="swatch" style="background:#6366F1"></span><code>#FF6366F1</code></td>
+            <td>Saturday &amp; Sunday column headers and weekend date numbers</td>
+          </tr>
+          <tr>
+            <td><code>BrushSwitchTrackOff</code> / <code>BorderOff</code> / <code>KnobOff</code></td>
+            <td><span class="swatch" style="background:#20242E"></span><code>#FF20242E</code> / <code>#48FFFFFF</code> / <code>#FFB5BECE</code></td>
+            <td><span class="swatch" style="background:#E2E7F0"></span><code>#FFE2E7F0</code> / <code>#665A657B</code> / <code>#FF5A657B</code></td>
+            <td>Fluent off-state pill toggle switches (AudioRoute &amp; CamTune Light-mode contrast parity)</td>
+          </tr>
+          <tr>
+            <td><code>BrushAccent</code> / <code>BrushAccentFg</code> / <code>BrushAccentBg</code></td>
+            <td><span class="swatch" style="background:#60CDFF"></span><code>#FF60CDFF</code> / <code>#FF09131C</code> / <code>#2A60CDFF</code></td>
+            <td><span class="swatch" style="background:#0067C0"></span><code>#FF0067C0</code> / <code>#FFFFFFFF</code> / <code>#1C0067C0</code></td>
+            <td>Outlook.com default dot, selected date fill, primary <code>+ Add</code> CTA</td>
+          </tr>
+          <tr>
+            <td><code>BrushSuccess</code> / <code>BrushSuccessBg</code></td>
+            <td><span class="swatch" style="background:#6EE7B7"></span><code>#FF6EE7B7</code> / <code>#246EE7B7</code></td>
+            <td><span class="swatch" style="background:#0F7B4C"></span><code>#FF0F7B4C</code> / <code>#1C0F7B4C</code></td>
+            <td>Google Calendar default dot, synced status dot</td>
+          </tr>
+          <tr>
+            <td><code>BrushWarning</code> / <code>BrushWarningBg</code></td>
+            <td><span class="swatch" style="background:#FBBF24"></span><code>#FFFBBF24</code> / <code>#29FBBF24</code></td>
+            <td><span class="swatch" style="background:#B45309"></span><code>#FFB45309</code> / <code>#1CB45309</code></td>
+            <td>Upcoming Meeting Alert Pill &amp; header alert dot</td>
+          </tr>
+          <tr>
+            <td><code>BrushError</code> / <code>BrushErrorBg</code></td>
+            <td><span class="swatch" style="background:#F87171"></span><code>#FFF87171</code> / <code>#2DEF4444</code></td>
+            <td><span class="swatch" style="background:#C42B1C"></span><code>#FFC42B1C</code> / <code>#1CC42B1C</code></td>
+            <td>Auth/sync error indicator &amp; Quit App text</td>
+          </tr>
+          <tr>
+            <td><code>BrushPopoverBg</code> / <code>BrushToastBg</code></td>
+            <td><span class="swatch" style="background:#1A1F2C"></span><code>#FA1A1F2C</code> / <code>#F5162A38</code></td>
+            <td><span class="swatch" style="background:#FFFFFF"></span><code>#FAFFFFFF</code> / <code>#F5182230</code></td>
+            <td>Floating Style 1 Event Card Preview &amp; Undo toast overlay</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- SECTION 7 -->
+    <section id="sec-7">
+      <h2>7. Technical Architecture, OAuth 2.0 PKCE &amp; Persistence Schema</h2>
+
+      <h3>§7.1 Sync, OAuth 2.0 PKCE &amp; Local Offline Cache Architecture</h3>
+      <div class="diagram-wrap">
+        <svg viewBox="0 0 780 236" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="CalQuick Architecture Flow Diagram">
+          <defs>
+            <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#60cdff" />
+            </marker>
+          </defs>
+          <rect x="12" y="20" width="192" height="70" rx="10" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.5" />
+          <text x="108" y="48" text-anchor="middle" fill="var(--text)" font-size="13" font-weight="600">Floating Widget UI (STA)</text>
+          <text x="108" y="67" text-anchor="middle" fill="var(--muted)" font-size="11.5">Month + Side Drawer + Style 1</text>
+
+          <rect x="12" y="140" width="192" height="72" rx="10" fill="var(--surface)" stroke="var(--border)" stroke-width="1.5" />
+          <text x="108" y="166" text-anchor="middle" fill="var(--text)" font-size="12.5" font-weight="600">NaturalTimeParser &amp;</text>
+          <text x="108" y="185" text-anchor="middle" fill="var(--muted)" font-size="11.5">Local Cache + DPAPI Vault</text>
+
+          <rect x="258" y="20" width="198" height="70" rx="10" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.5" />
+          <text x="357" y="48" text-anchor="middle" fill="var(--text)" font-size="12.5" font-weight="600">CalendarSyncService</text>
+          <text x="357" y="67" text-anchor="middle" fill="var(--muted)" font-size="11.5">Async Poll · Multi-Post · Dedup</text>
+
+          <rect x="258" y="140" width="198" height="72" rx="10" fill="var(--surface)" stroke="var(--warning)" stroke-width="1.5" />
+          <text x="357" y="166" text-anchor="middle" fill="var(--text)" font-size="12.5" font-weight="600">OAuthLoopbackService</text>
+          <text x="357" y="185" text-anchor="middle" fill="var(--muted)" font-size="11.5">Browser PKCE + 127.0.0.1</text>
+
+          <rect x="510" y="16" width="256" height="58" rx="10" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.5" />
+          <text x="638" y="40" text-anchor="middle" fill="var(--text)" font-size="12.5" font-weight="600">Microsoft Graph API v1.0</text>
+          <text x="638" y="58" text-anchor="middle" fill="var(--muted)" font-size="11.5">Outlook.com &amp; M365 Calendars</text>
+
+          <rect x="510" y="92" width="256" height="58" rx="10" fill="var(--surface)" stroke="var(--success)" stroke-width="1.5" />
+          <text x="638" y="116" text-anchor="middle" fill="var(--text)" font-size="12.5" font-weight="600">Google Calendar API v3</text>
+          <text x="638" y="134" text-anchor="middle" fill="var(--muted)" font-size="11.5">Primary &amp; Sub-Calendars</text>
+
+          <rect x="510" y="168" width="256" height="50" rx="10" fill="var(--surface)" stroke="var(--border)" stroke-width="1.5" />
+          <text x="638" y="190" text-anchor="middle" fill="var(--text)" font-size="12" font-weight="600">Portable Disk Storage</text>
+          <text x="638" y="207" text-anchor="middle" fill="var(--muted)" font-size="11">settings.json · cache.json · tokens.bin</text>
+
+          <path d="M 204 55 L 256 55" fill="none" stroke="#60cdff" stroke-width="1.6" marker-end="url(#arrow)" />
+          <path d="M 108 140 L 108 92" fill="none" stroke="#60cdff" stroke-width="1.5" marker-end="url(#arrow)" />
+          <path d="M 357 140 L 357 92" fill="none" stroke="#fbbf24" stroke-width="1.5" marker-end="url(#arrow)" />
+          <path d="M 456 46 L 508 46" fill="none" stroke="#60cdff" stroke-width="1.6" marker-end="url(#arrow)" />
+          <path d="M 456 68 L 508 116" fill="none" stroke="#6ee7b7" stroke-width="1.6" marker-end="url(#arrow)" />
+          <path d="M 456 184 L 508 191" fill="none" stroke="#9aa3b5" stroke-width="1.5" marker-end="url(#arrow)" />
+        </svg>
+      </div>
+
+      <h3>§7.2 OAuth 2.0 PKCE, Sync Cadence &amp; Offline Resilience</h3>
+      <ul>
+        <li><strong>Microsoft Outlook.com Personal Accounts (Microsoft Graph):</strong> Targets free personal Microsoft accounts (<code>@outlook.com</code>, <code>@hotmail.com</code>, <code>@live.com</code>) via authority <code>https://login.microsoftonline.com/consumers/oauth2/v2.0</code> (or <code>/common/oauth2/v2.0</code> if also supporting work/school accounts) using pure public-client PKCE (no client secret required, redirect URI <code>http://localhost</code>). Scopes: <code>offline_access Calendars.ReadWrite User.Read</code>. Endpoints: <code>GET /me/calendarView</code> (range window: prev month → +2 months), <code>POST /me/calendars/{id}/events</code>, <code>DELETE /me/events/{id}</code>.</li>
+        <li><strong>Google Calendar API v3:</strong> Authority <code>https://accounts.google.com/o/oauth2/v2/auth</code> + token endpoint <code>https://oauth2.googleapis.com/token</code>, scopes <code>https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.calendarlist.readonly</code>, endpoints <code>GET /calendars/{id}/events</code> (<code>singleEvents=true</code>), <code>POST /calendars/{id}/events</code>, <code>DELETE /calendars/{id}/events/{eventId}</code>.</li>
+        <li><strong>Token Vault Security:</strong> Never store plaintext OAuth access or refresh tokens in <code>settings.json</code>. Serialize token records into <code>tokens.bin</code> encrypted with <code>ProtectedData.Protect(bytes, entropy, DataProtectionScope.CurrentUser)</code>. Refresh access tokens automatically 5 minutes before expiry; if a refresh token is revoked, mark that account with an inline <em>"Reconnect"</em> badge and red header status dot without crashing.</li>
+        <li><strong>Instant Startup &amp; Background Sync:</strong> Render the Month grid and Side Drawer immediately from local <code>cache.json</code> (&lt; 80 ms cold start), then sync incrementally in the background every <code>5 minutes</code> (and immediately on manual <code>↻</code> click or after adding/deleting an event).</li>
+        <li><strong>Offline Mode &amp; Local-Only Support:</strong> If no cloud account is connected yet (or network is offline), users can still test/use a local-only calendar or view cached cloud events cleanly with an unobtrusive <em>"Offline"</em> sync caption.</li>
+      </ul>
+
+      <h3>§7.3 Source Module Map</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Source File</th>
+            <th>Responsibility</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td><code>src/App.cs</code></td><td>STA entry point, single-instance mutex &amp; wakeup event watcher, explicit-shutdown WPF lifecycle.</td></tr>
+          <tr><td><code>src/Models.cs</code></td><td>DTOs: <code>CalendarProvider</code> (<code>Outlook</code>, <code>Google</code>, <code>Local</code>), <code>ConnectedCalendar</code>, <code>CalendarEvent</code>, <code>LinkedEventGroup</code>, <code>ParsedScheduleDraft</code>, <code>WidgetSettings</code>.</td></tr>
+          <tr><td><code>src/NaturalTimeParser.cs</code></td><td>Pure deterministic offline parser for 24h/12h times, ranges, durations, relative dates, quoted titles, and <code>@alias</code> / <code>@both</code> / <code>@all</code> calendar tags.</td></tr>
+          <tr><td><code>src/OAuthLoopbackService.cs</code></td><td>PKCE <code>S256</code> code verifier/challenge generator, ephemeral <code>HttpListener</code> on <code>http://localhost:&lt;port&gt;/</code>, browser launch, and HTML completion page.</td></tr>
+          <tr><td><code>src/TokenVault.cs</code></td><td>Zero-dependency Win32 DPAPI (<code>crypt32.dll</code> <code>CryptProtectData</code>/<code>CryptUnprotectData</code>) encrypted storage &amp; token lookup per connected account.</td></tr>
+          <tr><td><code>src/OutlookCalendarClient.cs</code></td><td>Microsoft Graph REST client for listing calendars, fetching <code>calendarView</code>, creating, and deleting events.</td></tr>
+          <tr><td><code>src/GoogleCalendarClient.cs</code></td><td>Google Calendar API v3 REST client for listing calendars, fetching expanded events, creating, and deleting events.</td></tr>
+          <tr><td><code>src/CalendarSyncService.cs</code></td><td>Background 5-min sync loop, parallel multi-calendar event creation, linked-event deduplication map, upcoming-event alert evaluator, and local <code>cache.json</code> persistence.</td></tr>
+          <tr><td><code>src/SettingsManager.cs</code></td><td>Portable <code>settings.json</code> next to <code>CalQuick.exe</code> (with <code>%APPDATA%\CalQuick</code> read-only fallback) + Windows <code>Run</code> registry toggle.</td></tr>
+          <tr><td><code>src/ThemePalette.cs</code></td><td>AudioRoute/CamTune-unified Dark/Light frozen brush palettes + <code>BrushWarning</code> + <code>BrushWeekendText</code> + 8-color Fluent calendar dot swatches + Windows 11 <code>AppsUseLightTheme</code> live sync.</td></tr>
+          <tr><td><code>src/HotkeyManager.cs</code></td><td>Win32 <code>RegisterHotKey</code> lifecycle with conflict reporting for single global shortcut <code>Ctrl+Alt+K</code> (Show / Hide).</td></tr>
+          <tr><td><code>src/TrayIconManager.cs</code></td><td>Embedded dual-icon cached <code>NotifyIcon</code> (<code>calquick.ico</code> + amber-badge <code>calquick-alert.ico</code>) and context menu.</td></tr>
+          <tr><td><code>src/MainWindow.cs</code></td><td>Compact Month card, zero-shift side-docked Day Agenda Drawer, Style 1 floating Quick-Add preview + 1-row duration/time picker, 2-axis WPF <code>Thumb</code> resizing, multi-monitor pixel clamping &amp; per-monitor scaling, locked-height Settings, and Undo toast state machine.</td></tr>
+        </tbody>
+      </table>
+
+      <h3>§7.4 Settings JSON Schema (<code>settings.json</code> next to <code>CalQuick.exe</code>)</h3>
+<pre>{
+  "Left": 1500.0,
+  "Top": 440.0,
+  "LeftPx": 2250,
+  "TopPx": 660,
+  "HasPixelPosition": true,
+  "HasPosition": true,
+  "WidthDip": 380.0,
+  "CustomHeightDip": null,
+  "DrawerWidthDip": 276.0,
+  "DrawerOpen": false,
+  "AlwaysOnTop": true,
+  "StartWeekOnMonday": true,
+  "UpcomingAlertEnabled": true,
+  "UpcomingAlertMinutes": 15,
+  "DefaultNoTimeMode": "NextHalfHour",
+  "HotkeysEnabled": true,
+  "ThemePreference": "Auto",
+  "OutlookClientId": "",
+  "GoogleClientId": "",
+  "GoogleClientSecret": "",
+  "MonitorScalePercent": {
+    "\\\\.\\DISPLAY1": 100,
+    "\\\\.\\DISPLAY2": 125
+  },
+  "Calendars": [
+    {
+      "Id": "outlook-primary",
+      "Provider": "Outlook",
+      "AccountEmail": "user@outlook.com",
+      "RemoteCalendarId": "primary",
+      "Alias": "Outlook",
+      "ColorHex": "#60CDFF",
+      "Visible": true,
+      "DefaultTarget": true
+    },
+    {
+      "Id": "google-primary",
+      "Provider": "Google",
+      "AccountEmail": "user@gmail.com",
+      "RemoteCalendarId": "primary",
+      "Alias": "Google",
+      "ColorHex": "#6EE7B7",
+      "Visible": true,
+      "DefaultTarget": false
+    }
+  ]
+}</pre>
+    </section>
+
+    <!-- SECTION 8 -->
+    <section id="sec-8">
+      <h2>8. QA Verification Checklist</h2>
+      <ul class="qa-list">
+        <li><span class="qa-id">QA-01</span><strong>Native ARM64 &amp; x64 Single-File Builds:</strong> Published <code>CalQuick.exe</code> runs natively with zero Electron/WebView dependencies; embeds <code>assets/calquick.ico</code> as application icon; second launch focuses the existing instance.</li>
+        <li><span class="qa-id">QA-02</span><strong>Zero-Shift Side-Docked Day Agenda Drawer:</strong> Clicking any date or the header Drawer icon opens/closes the Side Drawer outward (Left when right-docked, Right when left-docked) while keeping <code>_monthCard</code> screen coordinates unchanged (<code>DeltaX_month = 0 px</code>, <code>DeltaY = 0 px</code>).</li>
+        <li><span class="qa-id">QA-03</span><strong>Natural-Text Parser Accuracy:</strong> Correctly parses 24h/12h times, ranges (<code>10-11:30</code>, <code>2-3pm</code>), durations (<code>20mins</code>, <code>45m</code>, <code>1.5h</code>, <code>all day</code>), relative days (<code>tmr</code>, <code>mon</code>), quoted titles, and <code>@alias</code> / <code>@both</code> / <code>@all</code> without dropping text.</li>
+        <li><span class="qa-id">QA-04</span><strong>Style 1 Floating Event Card Preview &amp; Single-Line Guarantee:</strong> Typing reveals Style 1 above the bottom bar with <code>DeltaH = 0 px</code>; Row 1 shows one compact Calendar Pill cycling <code>Outlook → Google → All</code> (or expanding an inline multi-check row for 3+ accounts); Row 2 time range never wraps onto 2 lines even with custom durations (custom badge replaces <code>⋯</code> in place); clicking time/<code>⋯</code> opens a single 5-pill duration row (<code>15m · 30m · 1h · 2h · Day</code>) + <code>4 × 2</code> time grid + <code>−15m/+15m</code> nudge.</li>
+        <li><span class="qa-id">QA-05</span><strong>Multi-Account Outlook.com + Google Calendar Sync &amp; Multi-Post:</strong> Connects multiple Outlook/Google accounts via OAuth 2.0 PKCE loopback with DPAPI-encrypted tokens; selecting both calendars in Style 1 creates the event on both providers in parallel and renders one deduplicated dual-dot row in the Day Agenda; deleting/undoing acts cleanly across linked events.</li>
+        <li><span class="qa-id">QA-06</span><strong>Upcoming Meeting Alert Pill &amp; Tray Badge:</strong> Within the configured lead time (<code>5m/10m/15m</code>), header displays the clickable amber countdown pill and System Tray switches to cached <code>calquick-alert.ico</code> (zero GDI leaks); clicking jumps to today's event.</li>
+        <li><span class="qa-id">QA-07</span><strong>Free 2-Axis Resizing &amp; Multi-Monitor Persistence:</strong> Dragging edges/corners resizes width (<code>340–760 px</code>, default <code>380 px</code>), height (<code>260+ px</code>), and drawer width (<code>240–420 px</code>) cleanly via mouse or touch; double-clicking bottom/corner restores Auto-Fit height; physical pixel position &amp; per-monitor scale (<code>85%–160%</code>) clamp inside <code>rcWork</code> across displays.</li>
+        <li><span class="qa-id">QA-08</span><strong>Suite Visual Parity, Today Mini-Tile, Weekend Tint &amp; Dot Colors:</strong> Matches AudioRoute &amp; CamTune header logo (<code>20×20</code> PNG + top-right <code>8×8</code> status dot + <code>13 px</code> title + <code>Window.Icon</code>), <code>380 px</code> width, live <code>Windows Dark/Light</code> tag in Appearance, Light-mode off-switch contrast (<code>#E2E7F0</code>), <code>20/5</code> card shadow, 2-tone Fluent Today mini-tile button, Sat/Sun column tint (<code>BrushWeekendText</code>), clickable connected-calendars strip, and inline 8-color calendar dot swatch picker in Settings.</li>
+        <li><span class="qa-id">QA-09</span><strong>Single Global Hotkey, Offline Startup &amp; Clean Shutdown:</strong> Cold start renders immediately from local <code>cache.json</code>; single global hotkey <code>Ctrl+Alt+K</code> (Show / Hide) registers cleanly with conflict toasts; Quit and Windows shutdown cancel pending syncs and dispose hotkeys &amp; tray resources cleanly.</li>
+      </ul>
+    </section>
+
+    <!-- SECTION 9: DOCUMENT CHANGE LOG -->
+    <section id="sec-changelog">
+      <h2>9. Document Change Log</h2>
+      <table>
+        <thead>
+          <tr>
+            <th style="width:110px;">Revision</th>
+            <th style="width:120px;">Date</th>
+            <th>Summary of Changes</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>v1.3</code></td>
+            <td>2026-12-26</td>
+            <td>
+              Added <strong>7-day traditional weekday colors</strong> to the 2-tone Today mini-tile (Sun Red, Mon Yellow, Tue Pink, Wed Green, Thu Orange, Fri Blue, Sat Purple — tuned per Dark/Light Fluent theme with automatic midnight rollover in <code>ThemePalette.GetWeekdayTileBrushes</code>) and upgraded the Month &amp; Year navigation header to <strong>Style A Stacked Editorial</strong> (bold <code>13.5 px</code> Month over tracked <code>9.5 px</code> micro-year matching the <code>30 px</code> tile height, §3.1).
+            </td>
+          </tr>
+          <tr>
+            <td><code>v1.2</code></td>
+            <td>2026-12-26</td>
+            <td>
+              Aligned pixel-level suite parity with <strong>AudioRoute</strong> &amp; <strong>CamTune</strong> and refined Month Card ergonomics:
+              (1) Header updated to embedded <code>20×20</code> <code>calquick.png</code> icon with <code>8×8</code> top-right status dot + <code>13 px</code> SemiBold title + <code>Window.Icon</code> (§2.3);
+              (2) Default card width aligned to <code>380 px</code> (<code>340–760 px</code> range) and drop shadow to <code>BlurRadius 20 / Depth 5</code> (§2.1);
+              (3) Replaced the text <code>Today</code> button with a theme-matched <strong>2-tone Fluent Today mini-tile</strong> at the front of the single-row Month header, paired with <code>‹ Month Year ›</code> and a right-aligned clickable <strong>connected calendars strip</strong> (§3.1);
+              (4) Added <code>BrushWeekendText</code> tint (<code>#A5B4FC</code> Dark / <code>#6366F1</code> Light) on Saturday &amp; Sunday columns (§3.1, §6);
+              (5) Added an inline <strong>8-color Fluent dot swatch picker</strong> per calendar in Settings, live <code>Windows Dark/Light</code> status tag on Appearance, and Light-mode off-switch contrast tokens (§4, §6);
+              (6) Simplified global hotkeys to a single <strong><code>Ctrl+Alt+K</code> (Show / Hide)</strong> shortcut (§4, §5.2).
+            </td>
+          </tr>
+          <tr>
+            <td><code>v1.1</code></td>
+            <td>2026-12-26</td>
+            <td>
+              Streamlined Style 1 Quick-Add Row 1 (§3.3, QA-04) from multiple side-by-side calendar pills into a
+              <strong>single compact Calendar Pill</strong> so event titles have full breathing room: 1-tap cycles
+              <code>Outlook → Google → All</code> with 2 accounts, and expands an inline multi-check row inside the
+              floating card when 3+ accounts are connected.
+            </td>
+          </tr>
+          <tr>
+            <td><code>v1.0</code></td>
+            <td>2026-12-26</td>
+            <td>
+              Published complete standalone v1.0 specification for <strong>CalQuick</strong> matching the
+              <strong>AudioRoute</strong> &amp; <strong>CamTune</strong> Windows 11 Fluent suite: ultra-compact Option B
+              Month card (<code>368 × ~294 px</code>, §3.1), zero-shift side-docked Day Agenda Drawer with multi-calendar
+              dual-dot deduplication (§3.2), Style 1 floating Live-Parsed Chip Quick-Add with deterministic offline
+              natural-text parsing, multi-select calendar chips (<code>Outlook</code> / <code>Google</code> / <code>Both</code>
+              and 3+ accounts), single-line custom duration badge reflection, and 1-row 5-duration + <code>4 × 2</code>
+              time popover (§3.3), Upcoming Meeting Alert Pill + amber tray badge (§2.3, §5.1), multi-account OAuth 2.0
+              PKCE + Windows DPAPI token vault (§7.2), free 2-axis WPF <code>Thumb</code> resizing &amp; per-monitor
+              scaling (§2.1, §2.2), and finalized <strong>Fluent Layered Glass</strong> app/tray icons (<code>assets/calquick.ico</code>
+              &amp; <code>assets/calquick-alert.ico</code>).
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+  </div>
+</body>
+</html>
