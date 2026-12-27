@@ -256,6 +256,27 @@ namespace CalQuick
                 readOnlyCalendarIds: new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "holidays-de" });
             Check(mergedRo.Count == 1 && mergedRo[0].Title == "Fresh Holiday", "Read-only remote ICS refresh replaces stale events cleanly");
 
+            // Test explicit UTF-8 decoding with BOM + German umlauts + Thai script + localized preset URLs
+            string utf8IcsRaw =
+                "BEGIN:VCALENDAR\r\nVERSION:2.0\r\n" +
+                "BEGIN:VEVENT\r\nUID:de-1\r\nDTSTART;VALUE=DATE:20261225\r\nDTEND;VALUE=DATE:20261226\r\nSUMMARY:Heiligabend / Tag der Deutschen Einheit (Größe & Straße)\r\nEND:VEVENT\r\n" +
+                "BEGIN:VEVENT\r\nUID:th-1\r\nDTSTART;VALUE=DATE:20261205\r\nDTEND;VALUE=DATE:20261206\r\nSUMMARY:วันพ่อแห่งชาติ · วันสงกรานต์\r\nEND:VEVENT\r\n" +
+                "END:VCALENDAR\r\n";
+            byte[] utf8WithBom = new byte[] { 0xEF, 0xBB, 0xBF };
+            byte[] payloadBytes = Encoding.UTF8.GetBytes(utf8IcsRaw);
+            byte[] combined = new byte[utf8WithBom.Length + payloadBytes.Length];
+            Buffer.BlockCopy(utf8WithBom, 0, combined, 0, utf8WithBom.Length);
+            Buffer.BlockCopy(payloadBytes, 0, combined, utf8WithBom.Length, payloadBytes.Length);
+            string decodedUtf8 = IcsCalendarClient.DecodeUtf8(combined);
+            var utf8Events = IcsCalendarClient.ParseIcs(decodedUtf8, "holidays-th", new DateTime(2026, 1, 1), new DateTime(2026, 12, 31));
+            var dePreset = IcsCalendarClient.HolidayPresets[0];
+            var thPreset = IcsCalendarClient.HolidayPresets[1];
+            bool utf8Ok = utf8Events.Exists(e => e.Title.Contains("Größe & Straße"))
+                          && utf8Events.Exists(e => e.Title == "วันพ่อแห่งชาติ · วันสงกรานต์")
+                          && dePreset.FeedUrl.Contains("de.german%23holiday")
+                          && thPreset.FeedUrl.Contains("th.th%23holiday");
+            Check(utf8Ok, "ICS explicit UTF-8 (BOM + German/Thai script) & localized DE/TH holiday presets");
+
             string reportPath = Path.Combine(Path.GetTempPath(), "calquick-selftest.txt");
             File.WriteAllText(reportPath, sb.ToString());
             return failures == 0 ? 0 : 1;

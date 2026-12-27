@@ -329,7 +329,7 @@ namespace CalQuick
             if (string.IsNullOrWhiteSpace(sourceFilePath) || !File.Exists(sourceFilePath))
                 throw new FileNotFoundException("Selected .ics file was not found.");
 
-            string icsText = File.ReadAllText(sourceFilePath);
+            string icsText = IcsCalendarClient.DecodeUtf8(File.ReadAllBytes(sourceFilePath));
             IcsCalendarClient.ValidateIcsText(icsText);
 
             string id = "ics-file-" + Guid.NewGuid().ToString("N").Substring(0, 8);

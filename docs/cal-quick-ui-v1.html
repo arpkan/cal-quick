@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CalQuick — UI Design v1.5</title>
+  <title>CalQuick — UI Design v1.6</title>
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   <style>
     :root {
@@ -210,14 +210,14 @@
     <header class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-[var(--border)]">
       <div class="space-y-1.5">
         <div class="flex flex-wrap items-center gap-2">
-          <h1 class="text-lg font-semibold text-[var(--foreground)]">CalQuick — Interactive UI Design (v1.5)</h1>
+          <h1 class="text-lg font-semibold text-[var(--foreground)]">CalQuick — Interactive UI Design (v1.6)</h1>
           <span class="px-2 py-0.5 rounded-full text-xs font-medium bg-[var(--card)] border border-[var(--border)] text-[var(--primary)]">Zero-Shift · Outlook + Google + Holidays/ICS · AudioRoute Suite</span>
         </div>
         <p class="text-xs text-[var(--muted-foreground)]">
-          Ultra-compact Month calendar widget with a <strong class="text-[var(--foreground)]">7-day weekday-colored Today mini-tile</strong>, <strong class="text-[var(--foreground)]">Stacked Editorial Month/Year header</strong>, <strong class="text-[var(--foreground)]">Sat/Sun column tint</strong>, clickable connected calendars strip, <strong class="text-[var(--foreground)]">zero-shift side-docked Day Agenda</strong>, <strong class="text-[var(--foreground)]">Style 1 Live-Parsed Chip Quick-Add</strong>, and <strong class="text-[var(--foreground)]">zero-shift floating Settings popovers</strong> for Outlook, Google, Holidays/ICS, and dot colors.
+          Ultra-compact Month calendar widget with a <strong class="text-[var(--foreground)]">7-day weekday-colored Today mini-tile</strong>, <strong class="text-[var(--foreground)]">Stacked Editorial Month/Year header</strong>, <strong class="text-[var(--foreground)]">Sat/Sun column tint</strong>, clickable connected calendars strip, <strong class="text-[var(--foreground)]">zero-shift side-docked Day Agenda</strong>, <strong class="text-[var(--foreground)]">Style 1 Live-Parsed Chip Quick-Add</strong>, and <strong class="text-[var(--foreground)]">zero-shift floating Settings popovers</strong> for Outlook, Google, localized Holidays (DE/TH)/ICS, and dot colors.
         </p>
         <div class="flex flex-wrap items-center gap-2 pt-0.5">
-          <a href="./cal-quick-spec-v1.html" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition">Specification v1.5 →</a>
+          <a href="./cal-quick-spec-v1.html" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition">Specification v1.6 →</a>
           <span class="text-xs text-[var(--muted-foreground)]">·</span>
           <span class="text-xs text-[var(--muted-foreground)]">Try typing <code>Dentist 14:30 45m @both</code>, clicking the <code>SAT 26</code> tile, or picking dot colors in Settings!</span>
         </div>
@@ -427,11 +427,15 @@
     <footer class="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-2.5">
       <div class="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border)]">
         <h2 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Document Change Log</h2>
-        <span class="text-xs text-[var(--muted-foreground)]">Current: v1.5</span>
+        <span class="text-xs text-[var(--muted-foreground)]">Current: v1.6</span>
       </div>
       <div class="space-y-2 text-xs">
         <div class="flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-3">
-          <span class="font-mono font-semibold text-[var(--primary)] shrink-0">v1.5 · 2026-12-27</span>
+          <span class="font-mono font-semibold text-[var(--primary)] shrink-0">v1.6 · 2026-12-27</span>
+          <span class="text-[var(--muted-foreground)]">Localized public holiday presets (<strong class="text-[var(--foreground)]">Germany</strong> in German <code>de.german</code> &amp; <strong class="text-[var(--foreground)]">Thailand</strong> in Thai <code>th.th</code>), and standardized the 4 header action buttons to <strong class="text-[var(--foreground)]">32×32 px</strong> (matching AudioRoute) with the smooth 8-tooth rounded Fluent gear icon.</span>
+        </div>
+        <div class="flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-3">
+          <span class="font-mono font-semibold text-[var(--muted-foreground)] shrink-0">v1.5 · 2026-12-27</span>
           <span class="text-[var(--muted-foreground)]">Converted <strong class="text-[var(--foreground)]">+ Holidays / ICS</strong>, <strong class="text-[var(--foreground)]">+ Outlook / + Google</strong> OAuth setup, and the <strong class="text-[var(--foreground)]">8-color calendar dot picker</strong> into <strong class="text-[var(--foreground)]">zero-shift floating overlay popovers</strong> with a click-away scrim (matching CamTune's Save Preset overlay) so opening any panel in Settings never pushes lower cards downward (<code>DeltaY = 0 px</code>).</span>
         </div>
         <div class="flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-3">
@@ -484,14 +488,14 @@
       { dark: '#a78bfa', darkFg: '#09131c', light: '#7c3aed', lightFg: '#ffffff' }  // Sat
     ];
     const HOLIDAY_PRESETS = [
-      { code: 'de', alias: 'DE', label: 'Germany', name: 'Germany Public Holidays', color: '#fb7185', samples: [
-        { key: '2026-12-25', title: '1st Day of Christmas' },
-        { key: '2026-12-26', title: '2nd Day of Christmas' }
+      { code: 'de', alias: 'DE', label: 'Germany (DE)', name: 'Feiertage in Deutschland', color: '#fb7185', samples: [
+        { key: '2026-12-25', title: 'Erster Weihnachtstag' },
+        { key: '2026-12-26', title: 'Zweiter Weihnachtstag' }
       ]},
-      { code: 'th', alias: 'TH', label: 'Thailand', name: 'Thailand Public Holidays', color: '#fbbf24', samples: [
-        { key: '2026-12-05', title: 'Father’s Day (TH)' },
-        { key: '2026-12-10', title: 'Constitution Day (TH)' },
-        { key: '2026-12-31', title: 'New Year’s Eve (TH)' }
+      { code: 'th', alias: 'TH', label: 'Thailand (TH)', name: 'วันหยุดในประเทศไทย', color: '#fbbf24', samples: [
+        { key: '2026-12-05', title: 'วันพ่อแห่งชาติ' },
+        { key: '2026-12-10', title: 'วันรัฐธรรมนูญ' },
+        { key: '2026-12-31', title: 'วันสิ้นปี' }
       ]},
       { code: 'us', alias: 'US', label: 'United States', name: 'US Public Holidays', color: '#a78bfa', samples: [
         { key: '2026-12-25', title: 'Christmas Day (US)' }
@@ -611,14 +615,14 @@
         calendars: [
           { id: 'outlook', provider: 'Outlook', email: 'you@outlook.com', alias: 'Outlook', color: '#60cdff', visible: true, defaultTarget: true, readOnly: false },
           { id: 'google', provider: 'Google', email: 'you@gmail.com', alias: 'Google', color: '#34d399', visible: true, defaultTarget: false, readOnly: false },
-          { id: 'hol-de', provider: 'Holidays', email: 'Germany Public Holidays', alias: 'DE', color: '#fb7185', visible: true, defaultTarget: false, readOnly: true }
+          { id: 'hol-de', provider: 'Holidays', email: 'Feiertage in Deutschland', alias: 'DE', color: '#fb7185', visible: true, defaultTarget: false, readOnly: true }
         ],
         events: {
           '2026-12-22': [{ id: 1, startMin: 600, durMin: 60, title: 'Product Review', calIds: ['outlook'] }],
           '2026-12-24': [{ id: 2, startMin: null, durMin: 0, title: 'Christmas Eve', calIds: ['google'] }],
-          '2026-12-25': [{ id: 10, startMin: null, durMin: 0, title: '1st Day of Christmas', calIds: ['hol-de'] }],
+          '2026-12-25': [{ id: 10, startMin: null, durMin: 0, title: 'Erster Weihnachtstag', calIds: ['hol-de'] }],
           '2026-12-26': [
-            { id: 11, startMin: null, durMin: 0, title: '2nd Day of Christmas', calIds: ['hol-de'] },
+            { id: 11, startMin: null, durMin: 0, title: 'Zweiter Weihnachtstag', calIds: ['hol-de'] },
             { id: 3, startMin: 840, durMin: 30, title: 'Design Sync', calIds: ['outlook'] },
             { id: 4, startMin: 990, durMin: 60, title: 'Dentist Checkup', calIds: ['outlook', 'google'] },
             { id: 5, startMin: 1140, durMin: 60, title: 'Dinner w/ Family', calIds: ['google'] }
@@ -1819,16 +1823,16 @@
         : `background:transparent;border:1px solid transparent;color:var(--w-muted);`;
       return `
         <button onclick="toggleDrawer()" title="Toggle Side-Docked Day Agenda Drawer"
-          class="btn-semantic w-7 h-7 rounded-lg flex items-center justify-center cursor-pointer"
+          class="btn-semantic w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer"
           style="${activeStyle(state.drawerOpen)}">${SVG.panel}</button>
         <button onclick="state.pinnedTop=!state.pinnedTop;showToast(state.pinnedTop?'Pinned Always on Top':'Unpinned');render();"
-          title="Always on Top" class="btn-semantic w-7 h-7 rounded-lg flex items-center justify-center cursor-pointer"
+          title="Always on Top" class="btn-semantic w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer"
           style="${activeStyle(state.pinnedTop)}">${SVG.pin}</button>
         <button onclick="toggleSettingsView()" title="Settings &amp; Connected Calendars"
-          class="btn-semantic w-7 h-7 rounded-lg flex items-center justify-center cursor-pointer"
+          class="btn-semantic w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer"
           style="${activeStyle(state.view === 'settings')}">${SVG.gear}</button>
         <button onclick="state.trayMenuOpen=true;showToast('Hidden to System Tray (Ctrl+Alt+K)');render();"
-          title="Hide to System Tray (Ctrl+Alt+K)" class="btn-semantic w-7 h-7 rounded-lg flex items-center justify-center cursor-pointer"
+          title="Hide to System Tray (Ctrl+Alt+K)" class="btn-semantic w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer"
           style="${activeStyle(false)}">${SVG.min}</button>
       `;
     }

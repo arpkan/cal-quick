@@ -117,6 +117,26 @@ namespace CalQuick
                     c.IsReadOnly = true;
                     c.DefaultTarget = false;
                 }
+                // v1.6: upgrade legacy en.german / en.th holiday presets to localized de.german / th.th feeds
+                if (c.Provider == CalendarProvider.Holidays)
+                {
+                    if (string.Equals(c.Id, "holidays-de", StringComparison.OrdinalIgnoreCase) &&
+                        c.SourceUrl.Contains("en.german%23holiday", StringComparison.OrdinalIgnoreCase))
+                    {
+                        c.SourceUrl = "https://calendar.google.com/calendar/ical/de.german%23holiday%40group.v.calendar.google.com/public/basic.ics";
+                        if (string.Equals(c.AccountEmail, "Germany Public Holidays", StringComparison.OrdinalIgnoreCase))
+                            c.AccountEmail = "Feiertage in Deutschland";
+                        c.LastSyncedUtc = null;
+                    }
+                    else if (string.Equals(c.Id, "holidays-th", StringComparison.OrdinalIgnoreCase) &&
+                             c.SourceUrl.Contains("en.th%23holiday", StringComparison.OrdinalIgnoreCase))
+                    {
+                        c.SourceUrl = "https://calendar.google.com/calendar/ical/th.th%23holiday%40group.v.calendar.google.com/public/basic.ics";
+                        if (string.Equals(c.AccountEmail, "Thailand Public Holidays", StringComparison.OrdinalIgnoreCase))
+                            c.AccountEmail = "วันหยุดในประเทศไทย";
+                        c.LastSyncedUtc = null;
+                    }
+                }
             }
 
             if (!s.Calendars.Any(c => !c.IsReadOnly))

@@ -29,10 +29,10 @@ namespace CalQuick
     {
         public static readonly IReadOnlyList<HolidayPreset> HolidayPresets = new[]
         {
-            new HolidayPreset("de", "DE", "Germany", "Germany Public Holidays", "#FB7185",
-                "https://calendar.google.com/calendar/ical/en.german%23holiday%40group.v.calendar.google.com/public/basic.ics"),
-            new HolidayPreset("th", "TH", "Thailand", "Thailand Public Holidays", "#FBBF24",
-                "https://calendar.google.com/calendar/ical/en.th%23holiday%40group.v.calendar.google.com/public/basic.ics"),
+            new HolidayPreset("de", "DE", "Germany (DE)", "Feiertage in Deutschland", "#FB7185",
+                "https://calendar.google.com/calendar/ical/de.german%23holiday%40group.v.calendar.google.com/public/basic.ics"),
+            new HolidayPreset("th", "TH", "Thailand (TH)", "วันหยุดในประเทศไทย", "#FBBF24",
+                "https://calendar.google.com/calendar/ical/th.th%23holiday%40group.v.calendar.google.com/public/basic.ics"),
             new HolidayPreset("us", "US", "United States", "US Public Holidays", "#A78BFA",
                 "https://calendar.google.com/calendar/ical/en.usa%23holiday%40group.v.calendar.google.com/public/basic.ics"),
             new HolidayPreset("gb", "UK", "United Kingdom", "UK Bank Holidays", "#3B82F6",
@@ -75,12 +75,21 @@ namespace CalQuick
         {
             string url = NormalizeIcsUrl(rawUrl);
             using var req = new HttpRequestMessage(HttpMethod.Get, url);
-            req.Headers.TryAddWithoutValidation("User-Agent", "CalQuick/1.5");
+            req.Headers.TryAddWithoutValidation("User-Agent", "CalQuick/1.6");
             using var resp = await _http.SendAsync(req, ct);
             resp.EnsureSuccessStatusCode();
-            string text = await resp.Content.ReadAsStringAsync(ct);
+            // Always decode explicitly as UTF-8 so German umlauts and Thai script render cleanly
+            byte[] bytes = await resp.Content.ReadAsByteArrayAsync(ct);
+            string text = DecodeUtf8(bytes);
             ValidateIcsText(text);
             return text;
+        }
+
+        public static string DecodeUtf8(byte[] bytes)
+        {
+            if (bytes == null || bytes.Length == 0) return string.Empty;
+            int offset = bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF ? 3 : 0;
+            return Encoding.UTF8.GetString(bytes, offset, bytes.Length - offset);
         }
 
         public static void ValidateIcsText(string text)

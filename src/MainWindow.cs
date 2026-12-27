@@ -180,10 +180,10 @@ namespace CalQuick
         private static readonly Style KeyboardFocusStyle = CreateKeyboardFocusStyle();
         private static readonly int[] QuickStartSlots = { 9 * 60, 10 * 60, 11 * 60, 13 * 60, 14 * 60, 15 * 60, 16 * 60, 18 * 60 };
 
-        // Crisp 24x24 vector icon paths (AudioRoute & CamTune sibling geometry)
+        // Crisp 24x24 vector icon paths (AudioRoute & CamTune sibling geometry; v1.6 smooth 8-tooth Fluent gear)
         private const string GeoPanel = "M3,4 H21 V20 H3 Z M9,4 V20";
         private const string GeoPin = "M12,17 L12,22 M9,10.8 C9,11.6 8.5,12.2 7.9,12.5 L6.1,13.4 C5.4,13.8 5,14.5 5,15.2 L5,16 L19,16 L19,15.2 C19,14.5 18.6,13.8 17.9,13.4 L16.1,12.5 C15.5,12.2 15,11.6 15,10.8 L15,6 L16,5 L16,4 L8,4 L8,5 L9,6 Z";
-        private const string GeoGear = "M12,8.5 A3.5,3.5 0 1,0 12,15.5 A3.5,3.5 0 1,0 12,8.5 Z M12,3 L13.4,5.2 L16,4.8 L16.3,7.4 L18.8,8.5 L17.6,10.9 L19.2,13 L17,14.5 L17.3,17.1 L14.7,17.2 L13.4,19.5 L11.2,18.2 L9,19.5 L7.7,17.2 L5.1,17.1 L5.4,14.5 L3.2,13 L4.8,10.9 L3.6,8.5 L6.1,7.4 L6.4,4.8 L9,5.2 Z";
+        private const string GeoGear = "M12,8.8 A3.2,3.2 0 1,0 12,15.2 A3.2,3.2 0 1,0 12,8.8 Z M19.4,15 a1.65,1.65 0 0,0 .33,1.82 l.06,.06 a2,2 0 1,1 -2.83,2.83 l-.06,-.06 a1.65,1.65 0 0,0 -1.82,-.33 a1.65,1.65 0 0,0 -1,1.51 V21 a2,2 0 1,1 -4,0 v-.09 A1.65,1.65 0 0,0 9,19.4 a1.65,1.65 0 0,0 -1.82,.33 l-.06,.06 a2,2 0 1,1 -2.83,-2.83 l.06,-.06 a1.65,1.65 0 0,0 .33,-1.82 a1.65,1.65 0 0,0 -1.51,-1 H3 a2,2 0 1,1 0,-4 h.09 A1.65,1.65 0 0,0 4.6,9 a1.65,1.65 0 0,0 -.33,-1.82 l-.06,-.06 a2,2 0 1,1 2.83,-2.83 l.06,.06 a1.65,1.65 0 0,0 1.82,.33 h.01 a1.65,1.65 0 0,0 1,-1.51 V3 a2,2 0 1,1 4,0 v.09 a1.65,1.65 0 0,0 1,1.51 h.01 a1.65,1.65 0 0,0 1.82,-.33 l.06,-.06 a2,2 0 1,1 2.83,2.83 l-.06,.06 a1.65,1.65 0 0,0 -.33,1.82 v.01 a1.65,1.65 0 0,0 1.51,1 H21 a2,2 0 1,1 0,4 h-.09 a1.65,1.65 0 0,0 -1.51,1 Z";
         private const string GeoMinimize = "M6,12 L18,12";
         private const string GeoChevLeft = "M15,6 L9,12 L15,18";
         private const string GeoChevRight = "M9,6 L15,12 L9,18";
@@ -3893,10 +3893,32 @@ namespace CalQuick
             return p;
         }
 
-        private static (Button Btn, Path Icon) CreateHeaderIconButton(string geo, string tooltip, double size = 28)
+        private static (Button Btn, Path Icon) CreateHeaderIconButton(string geo, string tooltip, double size = 32)
         {
-            var icon = CreateVectorIcon(geo, size * 0.5, "BrushTextSecondary");
-            var btn = CreateRoundedButton(icon, cornerRadius: 8, padding: new Thickness(0));
+            double iconBox = size >= 30 ? 14.5 : size * 0.55;
+            var icon = new Path
+            {
+                Data = Geometry.Parse(geo),
+                StrokeThickness = 2.0,
+                StrokeStartLineCap = PenLineCap.Round,
+                StrokeEndLineCap = PenLineCap.Round,
+                StrokeLineJoin = PenLineJoin.Round
+            };
+            BindRes(icon, Shape.StrokeProperty, "BrushTextSecondary");
+
+            var canvas = new Canvas { Width = 24, Height = 24 };
+            canvas.Children.Add(icon);
+            var viewbox = new Viewbox
+            {
+                Width = iconBox,
+                Height = iconBox,
+                Stretch = Stretch.Uniform,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                Child = canvas
+            };
+
+            var btn = CreateRoundedButton(viewbox, cornerRadius: 8, padding: new Thickness(0));
             btn.Width = size;
             btn.Height = size;
             btn.ToolTip = tooltip;

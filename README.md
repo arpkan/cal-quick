@@ -83,7 +83,7 @@ Built as a design-matched sibling app to [**AudioRoute**](https://github.com/arp
 | Area | Implementation |
 | --- | --- |
 | **Zero-Dependency OAuth 2.0 PKCE + REST** | Custom `HttpListener` loopback OAuth 2.0 PKCE (`S256`, `prompt=select_account` for multi-account sign-in) supporting both **Microsoft Graph** (`/consumers/oauth2/v2.0` for personal Outlook.com) and **Google Calendar API v3** with full `nextPageToken` / `@odata.nextLink` pagination and multi-day all-day support — **zero NuGet packages**. |
-| **RFC 5545 `.ics` Holidays & Feeds Engine** | Zero-dependency `IcsCalendarClient.cs` powering 1-click Country Public Holidays (Germany, Thailand, US, UK, Japan, Singapore), `https://` & `webcal://` URL subscriptions (6-hour refresh + offline cache), and local `.ics` file imports (`imports\`) with line unfolding, text unescaping, exclusive `DTEND`, UTC/`TZID` conversion, `VALARM` filtering, and `RRULE:FREQ=YEARLY` expansion. |
+| **RFC 5545 `.ics` Holidays & Feeds Engine** | Zero-dependency `IcsCalendarClient.cs` powering 1-click localized Country Public Holidays (Germany in German `de.german`, Thailand in Thai `th.th`, plus US, UK, Japan, Singapore), `https://` & `webcal://` URL subscriptions (6-hour refresh + offline cache), and local `.ics` file imports (`imports\`) with explicit UTF-8 decoding, line unfolding, text unescaping, exclusive `DTEND`, UTC/`TZID` conversion, `VALARM` filtering, and `RRULE:FREQ=YEARLY` expansion. |
 | **Zero-Shift Settings Overlay Popovers** | Strict Z-ordered overlay layering inside `_monthCard` (Main → Quick-Add Preview → Click-Away Scrim & Floating Settings Popovers → Toast → Resize Grips) so connecting accounts, adding holidays/ICS, or picking dot colors never shifts Settings cards (`ΔY = 0 px`). |
 | **Windows DPAPI Encrypted Vault** | Direct `crypt32.dll` (`CryptProtectData` / `CryptUnprotectData`, CurrentUser scope) vault (`tokens.bin`) storing OAuth refresh/access tokens and optional Google Client Secret with atomic temp-file replacement — no plaintext secrets in `settings.json`. |
 | **Resilient Offline-First Sync Engine** | Per-calendar `SemaphoreSlim` token-refresh locking, `Interlocked` sync guards, auth-vs-transient error classification (offline blips never falsely flag `NeedsReconnect`), and merge logic that preserves local, pending-upload, and transiently offline cached events. |
@@ -133,7 +133,7 @@ Requires [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) on Windo
 .\build.ps1 -Arch arm64
 .\build.ps1 -Arch x64
 
-# Run the built-in 24-case self-test suite (parser, RFC 5545 .ics, DPAPI vault, sync merge)
+# Run the built-in 25-case self-test suite (parser, RFC 5545 .ics + UTF-8 DE/TH, DPAPI vault, sync merge)
 Start-Process .\CalQuick.exe -ArgumentList '--selftest' -Wait -PassThru
 Get-Content "$env:TEMP\calquick-selftest.txt"
 ```
@@ -157,7 +157,7 @@ cal-quick/
 ├── .github/workflows/build-and-release.yml # Automated CI build, --selftest & GitHub Release + SHA-256
 ├── assets/                                 # Fluent Layered Glass app/tray icons & preview screenshots
 ├── src/
-│   ├── App.cs                              # Single-instance mutex, wakeup event & 24-case --selftest
+│   ├── App.cs                              # Single-instance mutex, wakeup event & 25-case --selftest
 │   ├── CalendarSyncService.cs              # 2-way sync, deduplication, pending merge & upcoming alerts
 │   ├── GoogleCalendarClient.cs             # Google Calendar API v3 paginated REST client
 │   ├── OutlookCalendarClient.cs            # Microsoft Graph paginated REST client (Outlook.com)
@@ -172,8 +172,8 @@ cal-quick/
 │   ├── ThemePalette.cs                     # AudioRoute-unified Dark/Light palettes, scrim & color swatches
 │   └── TrayIconManager.cs                  # Dual-state upcoming-alert tray icon & quick context menu
 └── docs/
-    ├── cal-quick-spec-v1.html              # Full architecture & UX specification (v1.5)
-    └── cal-quick-ui-v1.html                # Interactive browser-based UI prototype (v1.5)
+    ├── cal-quick-spec-v1.html              # Full architecture & UX specification (v1.6)
+    └── cal-quick-ui-v1.html                # Interactive browser-based UI prototype (v1.6)
 ```
 
 ### Companion Apps

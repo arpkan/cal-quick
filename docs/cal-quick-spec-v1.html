@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CalQuick — Specification v1.5</title>
+  <title>CalQuick — Specification v1.6</title>
   <style>
     :root {
       color-scheme: dark light;
@@ -220,14 +220,14 @@
 <body>
   <div class="container">
     <header>
-      <h1>CalQuick — Specification v1.5</h1>
+      <h1>CalQuick — Specification v1.6</h1>
       <div class="badges">
-        <span class="badge success"><strong>Status:</strong> Complete Standalone Specification (v1.5)</span>
+        <span class="badge success"><strong>Status:</strong> Complete Standalone Specification (v1.6)</span>
         <span class="badge accent"><strong>Target:</strong> Windows 11 Native ARM64 &amp; x64</span>
         <span class="badge"><strong>Stack:</strong> C# + WPF (.NET 8)</span>
         <span class="badge"><strong>Design Family:</strong> AudioRoute &amp; CamTune Suite</span>
         <span class="badge"><strong>Updated:</strong> 2026-12-27</span>
-        <a class="nav-link primary" href="./cal-quick-ui-v1.html">Interactive UI Design v1.5 →</a>
+        <a class="nav-link primary" href="./cal-quick-ui-v1.html">Interactive UI Design v1.6 →</a>
       </div>
     </header>
 
@@ -322,11 +322,13 @@
       <h3>§2.3 Header Bar, Upcoming Meeting Alert Pill &amp; Floating Toast</h3>
       <ul>
         <li><strong>Header Layout (AudioRoute &amp; CamTune Suite Parity):</strong> Left drag region holds a <code>22×20</code> icon host rendering the embedded <code>20×20</code> <code>assets/calquick.png</code> logo with an <code>8×8</code> live status dot tucked onto its top-right corner (<code>1.5 px</code> <code>BrushCardBg</code> cutout ring, hover tooltip: <code>BrushSuccess</code> calendars OK, <code>BrushWarning</code> upcoming meeting, <code>BrushError</code> reconnect needed), followed by the <code>13 px</code> SemiBold title <code>"CalQuick"</code> (<code>CharacterEllipsis</code>), and—only when an event starts within the configured alert lead window (default <code>15 min</code>, configurable <code>5m / 10m / 15m</code> or Off)—a compact clickable amber pill (<code>"8m · Design"</code>, counting down live to <code>"Now · Design"</code>). Clicking the pill jumps straight to today in the Side Drawer to inspect that event.</li>
-        <li><strong>4 Crisp Right-Aligned Header Icon Buttons (<code>30×30 DIP</code>):</strong>
+        <li><strong>4 Crisp Right-Aligned Header Icon Buttons (<code>32×32 DIP</code>, AudioRoute Parity):</strong> Matching AudioRoute's <code>32×32</code> touch/mouse targets (<code>CornerRadius = 8</code>, <code>14 px</code> centered icon inside a <code>24×24</code> <code>Viewbox</code> or <code>StrokeThickness = 1.45</code> so strokes stay crisp and uniform):
           <ol>
             <li><strong>Day Agenda Drawer Toggle:</strong> Split-panel icon (opens/closes zero-shift side-docked Day Agenda Drawer; highlights in <code>BrushAccentBg</code> / <code>BrushAccent</code> when open).</li>
             <li><strong>Always on Top Toggle:</strong> Pin icon (controls <code>Window.Topmost</code>).</li>
-            <li><strong>Settings Toggle:</strong> Gear icon (opens/closes locked-height Settings &amp; Accounts subview).</li>
+            <li><strong>Settings Toggle:</strong> Smooth <strong>8-tooth rounded Fluent/Lucide gear</strong> icon (replaces the older jagged polygonal cog; opens/closes locked-height Settings &amp; Accounts subview). Exact WPF <code>Geometry.Parse</code> path (<code>24×24</code>):
+              <code>M12,8.8 A3.2,3.2 0 1,0 12,15.2 A3.2,3.2 0 1,0 12,8.8 Z M19.4,15 a1.65,1.65 0 0,0 .33,1.82 l.06,.06 a2,2 0 1,1 -2.83,2.83 l-.06,-.06 a1.65,1.65 0 0,0 -1.82,-.33 a1.65,1.65 0 0,0 -1,1.51 V21 a2,2 0 1,1 -4,0 v-.09 A1.65,1.65 0 0,0 9,19.4 a1.65,1.65 0 0,0 -1.82,.33 l-.06,.06 a2,2 0 1,1 -2.83,-2.83 l.06,-.06 a1.65,1.65 0 0,0 .33,-1.82 a1.65,1.65 0 0,0 -1.51,-1 H3 a2,2 0 1,1 0,-4 h.09 A1.65,1.65 0 0,0 4.6,9 a1.65,1.65 0 0,0 -.33,-1.82 l-.06,-.06 a2,2 0 1,1 2.83,-2.83 l.06,.06 a1.65,1.65 0 0,0 1.82,.33 h.01 a1.65,1.65 0 0,0 1,-1.51 V3 a2,2 0 1,1 4,0 v.09 a1.65,1.65 0 0,0 1,1.51 h.01 a1.65,1.65 0 0,0 1.82,-.33 l.06,-.06 a2,2 0 1,1 2.83,2.83 l-.06,.06 a1.65,1.65 0 0,0 -.33,1.82 v.01 a1.65,1.65 0 0,0 1.51,1 H21 a2,2 0 1,1 0,4 h-.09 a1.65,1.65 0 0,0 -1.51,1 Z</code>
+            </li>
             <li><strong>Hide to Tray:</strong> Minimize bar icon (hides to system tray; <code>Ctrl+Alt+K</code> restores).</li>
           </ol>
         </li>
@@ -704,10 +706,10 @@
         <li><strong>Token Vault Security:</strong> Never store plaintext OAuth access or refresh tokens in <code>settings.json</code>. Serialize token records into <code>tokens.bin</code> encrypted with Win32 DPAPI P/Invoke (<code>crypt32.dll</code> <code>CryptProtectData</code> / <code>CryptUnprotectData</code>, CurrentUser scope, zero third-party NuGet dependencies). Refresh access tokens automatically 5 minutes before expiry; if a refresh token is revoked, mark that account with an inline <em>"Reconnect"</em> badge and red header status dot without crashing.</li>
         <li><strong>Unified <code>.ics</code> (iCalendar) Engine — Holidays, External URLs &amp; Local Files (Zero OAuth):</strong> A single lightweight RFC 5545 parser (<code>IcsCalendarClient.cs</code>, zero third-party dependencies) handles all three read-only sources:
           <ul>
-            <li><strong>Pinned 1-Click Country Public Holiday Presets (Google Public Holiday <code>.ics</code> Feeds):</strong>
+            <li><strong>Pinned 1-Click Country Public Holiday Presets (Localized Google Public Holiday <code>.ics</code> Feeds):</strong>
               <ul>
-                <li>Germany (<code>DE</code>, <code>#FB7185</code>): <code>https://calendar.google.com/calendar/ical/en.german%23holiday%40group.v.calendar.google.com/public/basic.ics</code></li>
-                <li>Thailand (<code>TH</code>, <code>#FBBF24</code>): <code>https://calendar.google.com/calendar/ical/en.th%23holiday%40group.v.calendar.google.com/public/basic.ics</code></li>
+                <li>Germany — <strong>Deutsch</strong> (<code>DE</code>, <code>#FB7185</code>): <code>https://calendar.google.com/calendar/ical/de.german%23holiday%40group.v.calendar.google.com/public/basic.ics</code></li>
+                <li>Thailand — <strong>ภาษาไทย</strong> (<code>TH</code>, <code>#FBBF24</code>): <code>https://calendar.google.com/calendar/ical/th.th%23holiday%40group.v.calendar.google.com/public/basic.ics</code></li>
                 <li>United States (<code>US</code>, <code>#A78BFA</code>): <code>https://calendar.google.com/calendar/ical/en.usa%23holiday%40group.v.calendar.google.com/public/basic.ics</code></li>
                 <li>United Kingdom (<code>UK</code>, <code>#3B82F6</code>): <code>https://calendar.google.com/calendar/ical/en.uk%23holiday%40group.v.calendar.google.com/public/basic.ics</code></li>
                 <li>Japan (<code>JP</code>, <code>#F472B6</code>): <code>https://calendar.google.com/calendar/ical/en.japanese%23holiday%40group.v.calendar.google.com/public/basic.ics</code></li>
@@ -716,6 +718,7 @@
             </li>
             <li><strong>RFC 5545 Parser Requirements &amp; Edge Cases:</strong>
               <ul>
+                <li>Always decode downloaded and local <code>.ics</code> streams explicitly as <strong>UTF-8</strong> (<code>Encoding.UTF8</code>) so German umlauts (<code>ä ö ü ß</code>) and Thai script (<code>วันพ่อแห่งชาติ</code>, <code>วันสงกรานต์</code>) render cleanly with zero mojibake.</li>
                 <li>Normalize <code>webcal://</code> → <code>https://</code> and validate that downloaded/loaded text contains <code>BEGIN:VCALENDAR</code> (showing a friendly non-blocking toast on HTTP/parse error without deleting previously cached events).</li>
                 <li>Unfold RFC 5545 continuation lines (<code>\r\n </code> or <code>\r\n\t</code> → empty string) before scanning <code>BEGIN:VEVENT</code> … <code>END:VEVENT</code> blocks.</li>
                 <li>Unescape <code>SUMMARY</code> text sequences (<code>\,</code> → <code>,</code>, <code>\;</code> → <code>;</code>, <code>\\</code> → <code>\</code>, <code>\n</code> / <code>\N</code> → space).</li>
@@ -809,11 +812,23 @@
     {
       "Id": "holidays-de",
       "Provider": "Holidays",
-      "AccountEmail": "Germany Public Holidays",
+      "AccountEmail": "Feiertage in Deutschland",
       "RemoteCalendarId": "de",
-      "SourceUrl": "https://calendar.google.com/calendar/ical/en.german%23holiday%40group.v.calendar.google.com/public/basic.ics",
+      "SourceUrl": "https://calendar.google.com/calendar/ical/de.german%23holiday%40group.v.calendar.google.com/public/basic.ics",
       "Alias": "DE",
       "ColorHex": "#FB7185",
+      "Visible": true,
+      "DefaultTarget": false,
+      "IsReadOnly": true
+    },
+    {
+      "Id": "holidays-th",
+      "Provider": "Holidays",
+      "AccountEmail": "วันหยุดในประเทศไทย",
+      "RemoteCalendarId": "th",
+      "SourceUrl": "https://calendar.google.com/calendar/ical/th.th%23holiday%40group.v.calendar.google.com/public/basic.ics",
+      "Alias": "TH",
+      "ColorHex": "#FBBF24",
       "Visible": true,
       "DefaultTarget": false,
       "IsReadOnly": true
@@ -860,7 +875,7 @@
         <li><span class="qa-id">QA-05</span><strong>Multi-Account Outlook.com + Google Calendar Sync &amp; Multi-Post:</strong> Connects multiple Outlook/Google accounts via OAuth 2.0 PKCE loopback with DPAPI-encrypted tokens; selecting both calendars in Style 1 creates the event on both providers in parallel and renders one deduplicated dual-dot row in the Day Agenda; deleting/undoing acts cleanly across linked events.</li>
         <li><span class="qa-id">QA-06</span><strong>Upcoming Meeting Alert Pill &amp; Tray Badge:</strong> Within the configured lead time (<code>5m/10m/15m</code>), header displays the clickable amber countdown pill and System Tray switches to cached <code>calquick-alert.ico</code> (zero GDI leaks); clicking jumps to today's event.</li>
         <li><span class="qa-id">QA-07</span><strong>Free 2-Axis Resizing &amp; Multi-Monitor Persistence:</strong> Dragging edges/corners resizes width (<code>340–760 px</code>, default <code>380 px</code>), height (<code>260+ px</code>), and drawer width (<code>240–420 px</code>) cleanly via mouse or touch; double-clicking bottom/corner restores Auto-Fit height; physical pixel position &amp; per-monitor scale (<code>85%–160%</code>) clamp inside <code>rcWork</code> across displays.</li>
-        <li><span class="qa-id">QA-08</span><strong>Suite Visual Parity, Today Mini-Tile, Weekend Tint &amp; Dot Colors:</strong> Matches AudioRoute &amp; CamTune header logo (<code>20×20</code> PNG + top-right <code>8×8</code> status dot + <code>13 px</code> title + <code>Window.Icon</code>), <code>380 px</code> width, live <code>Windows Dark/Light</code> tag in Appearance, Light-mode off-switch contrast (<code>#E2E7F0</code>), <code>20/5</code> card shadow, 7-day weekday-colored 2-tone Fluent Today mini-tile button, Style A Stacked Editorial Month/Year, Sat/Sun column tint (<code>BrushWeekendText</code>), clickable connected-calendars strip, and floating 8-color calendar dot swatch popover in Settings.</li>
+        <li><span class="qa-id">QA-08</span><strong>Suite Visual Parity, Today Mini-Tile, Weekend Tint &amp; Dot Colors:</strong> Matches AudioRoute &amp; CamTune header logo (<code>20×20</code> PNG + top-right <code>8×8</code> status dot + <code>13 px</code> title + <code>Window.Icon</code>), <code>32×32 DIP</code> AudioRoute-matched header buttons with the smooth 8-tooth rounded Fluent gear &amp; crisp <code>24×24 Viewbox</code> icon strokes, <code>380 px</code> width, live <code>Windows Dark/Light</code> tag in Appearance, Light-mode off-switch contrast (<code>#E2E7F0</code>), <code>20/5</code> card shadow, 7-day weekday-colored 2-tone Fluent Today mini-tile button, Style A Stacked Editorial Month/Year, Sat/Sun column tint (<code>BrushWeekendText</code>), clickable connected-calendars strip, and floating 8-color calendar dot swatch popover in Settings.</li>
         <li><span class="qa-id">QA-09</span><strong>Single Global Hotkey, Offline Startup &amp; Clean Shutdown:</strong> Cold start renders immediately from local <code>cache.json</code>; single global hotkey <code>Ctrl+Alt+K</code> (Show / Hide) registers cleanly with conflict toasts; Quit and Windows shutdown cancel pending syncs and dispose hotkeys &amp; tray resources cleanly.</li>
         <li><span class="qa-id">QA-10</span><strong>Zero-Shift Settings Popovers (Holidays, External <code>.ics</code>, OAuth &amp; Dot Color Picker):</strong> Clicking <code>+ Holidays / ICS</code>, <code>+ Outlook</code>, <code>+ Google</code>, or a calendar's color dot opens a floating popover with a click-away scrim (<code>DeltaY = 0 px</code> — never shifting lower Settings cards); 1-click country holidays, <code>.ics</code>/<code>webcal://</code> URL feeds, and local <code>.ics</code> file imports work with zero OAuth, cache offline, show custom alias &amp; 8-color dots (without delete <code>×</code>), and stay excluded from Quick-Add write targets.</li>
       </ul>
@@ -878,6 +893,14 @@
           </tr>
         </thead>
         <tbody>
+          <tr>
+            <td><code>v1.6</code></td>
+            <td>2026-12-27</td>
+            <td>
+              (1) Switched the Germany and Thailand holiday presets (§7.2, §7.4) to native localized Google public holiday <code>.ics</code> feeds — <strong>German</strong> (<code>de.german</code>) for Germany and <strong>Thai</strong> (<code>th.th</code>) for Thailand — with explicit UTF-8 decoding in <code>IcsCalendarClient.cs</code>;
+              (2) Standardized the 4 header action buttons to <strong><code>32×32 DIP</code></strong> (matching AudioRoute) with the <strong>smooth 8-tooth rounded Fluent gear</strong> SVG path and crisp <code>24×24 Viewbox</code> stroke proportions (§2.3, QA-08).
+            </td>
+          </tr>
           <tr>
             <td><code>v1.5</code></td>
             <td>2026-12-27</td>
