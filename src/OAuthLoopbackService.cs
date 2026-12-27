@@ -55,7 +55,9 @@ namespace CalQuick
                 $"&code_challenge={Uri.EscapeDataString(codeChallenge)}" +
                 $"&code_challenge_method=S256" +
                 $"&state={Uri.EscapeDataString(stateToken)}" +
-                (includeGoogleOfflineParams ? "&access_type=offline&prompt=consent" : string.Empty);
+                (includeGoogleOfflineParams
+                    ? "&access_type=offline&prompt=select_account%20consent"
+                    : "&prompt=select_account");
 
             Process.Start(new ProcessStartInfo(authUrl) { UseShellExecute = true });
 

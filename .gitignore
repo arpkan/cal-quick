@@ -8,6 +8,7 @@ dist/
 settings.json
 cache.json
 tokens.bin
+imports/
 .vs/
 .vscode/
 Thumbs.db

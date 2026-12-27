@@ -61,16 +61,17 @@ namespace CalQuick
                 return $"__Q{quoted.Count - 1}__";
             });
 
-            // 2. Calendar tags (@both, @all, @outlook, @google, or custom @alias)
+            // 2. Calendar tags (@both, @all, @outlook, @google, or custom @alias) — writable calendars only
+            var writableCalendars = calendars.Where(c => !c.IsReadOnly).ToList();
             if (BothAllRx.IsMatch(text))
             {
-                parsedCalIds = calendars.Select(c => c.Id).ToList();
+                parsedCalIds = writableCalendars.Select(c => c.Id).ToList();
                 text = BothAllRx.Replace(text, string.Empty).Trim();
             }
-            else if (calendars.Count > 0)
+            else if (writableCalendars.Count > 0)
             {
                 var matched = new List<string>();
-                foreach (var c in calendars)
+                foreach (var c in writableCalendars)
                 {
                     var rx = GetAliasRegex(c);
                     if (rx.IsMatch(text))
@@ -215,21 +216,27 @@ namespace CalQuick
                 durMin = overrideDurationMinutes.Value == 0 ? 0 : Math.Clamp(overrideDurationMinutes.Value, 5, 720);
             }
 
+            var writableIdSet = new HashSet<string>(writableCalendars.Select(c => c.Id), StringComparer.OrdinalIgnoreCase);
             List<string> finalCalIds;
             if (overrideCalendarIds != null && overrideCalendarIds.Count > 0)
             {
-                finalCalIds = overrideCalendarIds.ToList();
+                finalCalIds = overrideCalendarIds.Where(id => writableIdSet.Contains(id)).ToList();
             }
             else if (parsedCalIds != null && parsedCalIds.Count > 0)
             {
-                finalCalIds = parsedCalIds;
+                finalCalIds = parsedCalIds.Where(id => writableIdSet.Contains(id)).ToList();
             }
             else
             {
-                var defaults = calendars.Where(c => c.DefaultTarget).Select(c => c.Id).ToList();
+                finalCalIds = new List<string>();
+            }
+
+            if (finalCalIds.Count == 0)
+            {
+                var defaults = writableCalendars.Where(c => c.DefaultTarget).Select(c => c.Id).ToList();
                 finalCalIds = defaults.Count > 0
                     ? defaults
-                    : (calendars.Count > 0 ? new List<string> { calendars[0].Id } : new List<string>());
+                    : (writableCalendars.Count > 0 ? new List<string> { writableCalendars[0].Id } : new List<string>());
             }
 
             // 7. Smart fallback when no time was typed

@@ -56,8 +56,9 @@ namespace CalQuick
         private bool _drawerOpen;
         private bool _drawerOnLeft = true;
         private bool _allowClose;
-        private bool _oauthConfigExpanded;
-        private string? _colorPickerCalId;
+        private string? _settingsModal; // null | "holidays" | "outlook" | "google" | "color:<calId>"
+        private string _icsUrlDraft = string.Empty;
+        private bool _isAddingRemoteFeed;
 
         [Flags]
         private enum ResizeEdge
@@ -158,6 +159,9 @@ namespace CalQuick
 
         // Settings dynamic elements
         private StackPanel _settingsCalendarsPanel = null!;
+        private TextBlock _settingsCalCountText = null!;
+        private Border _settingsOverlayScrim = null!;
+        private Grid _settingsOverlayHost = null!;
         private TextBlock _settingsMonitorLabel = null!;
         private TextBlock _settingsScalePctText = null!;
         private TextBlock _themeStatusTag = null!;
@@ -165,10 +169,6 @@ namespace CalQuick
         private readonly List<(string Mode, Button Btn, TextBlock Lbl)> _themeButtons = new();
         private readonly List<(int Mins, Button Btn, TextBlock Lbl)> _alertLeadButtons = new();
         private StackPanel _alertLeadRow = null!;
-        private TextBox _outlookClientIdBox = null!;
-        private TextBox _googleClientIdBox = null!;
-        private PasswordBox _googleClientSecretBox = null!;
-        private StackPanel _oauthFieldsPanel = null!;
         private Button _swAlert = null!, _swMonday = null!, _swStartup = null!, _swHotkeys = null!;
 
         // Toast overlay
@@ -443,7 +443,7 @@ namespace CalQuick
             layoutGrid.Children.Add(_mainScroll);
             overlayRoot.Children.Add(layoutGrid);
 
-            // 3. Zero-Shift Floating Style 1 Live-Parsed Event Card Preview
+            // 3. Layer 10: Zero-Shift Floating Style 1 Live-Parsed Event Card Preview
             _parsedCardBorder = new Border
             {
                 Visibility = Visibility.Collapsed,
@@ -457,9 +457,36 @@ namespace CalQuick
             BindRes(_parsedCardBorder, Border.BorderBrushProperty, "BrushSectionBorder");
             _parsedCardHost = new Grid();
             _parsedCardBorder.Child = _parsedCardHost;
+            Panel.SetZIndex(_parsedCardBorder, 10);
             overlayRoot.Children.Add(_parsedCardBorder);
 
-            // 4. Non-Resizing Floating Toast Overlay (with 4.5s Undo button)
+            // 3b. Layer 20: Zero-Shift Floating Settings Overlay Scrim & Popover Host (CamTune parity)
+            _settingsOverlayScrim = new Border
+            {
+                Visibility = Visibility.Collapsed,
+                CornerRadius = new CornerRadius(14),
+                Padding = new Thickness(12),
+                SnapsToDevicePixels = true
+            };
+            BindRes(_settingsOverlayScrim, Border.BackgroundProperty, "BrushScrimBg");
+            _settingsOverlayScrim.MouseLeftButtonDown += (_, e) =>
+            {
+                if (e.OriginalSource == _settingsOverlayScrim)
+                {
+                    CloseSettingsModal();
+                    e.Handled = true;
+                }
+            };
+            _settingsOverlayHost = new Grid
+            {
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            _settingsOverlayScrim.Child = _settingsOverlayHost;
+            Panel.SetZIndex(_settingsOverlayScrim, 20);
+            overlayRoot.Children.Add(_settingsOverlayScrim);
+
+            // 4. Layer 30: Non-Resizing Floating Toast Overlay (with 4.5s Undo button)
             _toastBorder = new Border
             {
                 Visibility = Visibility.Collapsed,
@@ -501,6 +528,7 @@ namespace CalQuick
             toastGrid.Children.Add(_toastUndoBtn);
 
             _toastBorder.Child = toastGrid;
+            Panel.SetZIndex(_toastBorder, 30);
             overlayRoot.Children.Add(_toastBorder);
 
             // 5. Free 2-Axis Edge & Corner Resize Thumbs + Bottom-Right Visual Cue
@@ -1024,63 +1052,57 @@ namespace CalQuick
             topBar.Children.Add(title);
             stack.Children.Add(topBar);
 
-            // 1. Connected Calendars & Aliases Card
+            // 1. Connected Calendars & Aliases Card (Zero-Shift Floating Popovers for all actions)
             var calCard = CreateSettingsGroupCard();
             var calStack = new StackPanel();
-            var calHdr = new TextBlock { Text = "CONNECTED CALENDARS & ALIASES", FontFamily = UiFont, FontSize = 10.5, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 6) };
+            var calHdrRow = new Grid { Margin = new Thickness(0, 0, 0, 6) };
+            calHdrRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            calHdrRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            var calHdr = new TextBlock { Text = "CONNECTED CALENDARS", FontFamily = UiFont, FontSize = 10.5, FontWeight = FontWeights.SemiBold };
             BindRes(calHdr, TextBlock.ForegroundProperty, "BrushAccent");
-            calStack.Children.Add(calHdr);
+            Grid.SetColumn(calHdr, 0);
+            calHdrRow.Children.Add(calHdr);
+
+            _settingsCalCountText = new TextBlock { FontFamily = UiFont, FontSize = 10.5 };
+            BindRes(_settingsCalCountText, TextBlock.ForegroundProperty, "BrushTextSecondary");
+            Grid.SetColumn(_settingsCalCountText, 1);
+            calHdrRow.Children.Add(_settingsCalCountText);
+            calStack.Children.Add(calHdrRow);
 
             _settingsCalendarsPanel = new StackPanel();
             calStack.Children.Add(_settingsCalendarsPanel);
 
-            var connectRow = new UniformGrid { Columns = 2, Margin = new Thickness(0, 6, 0, 0) };
-            var outLbl = new TextBlock { Text = "+ Outlook.com", FontFamily = UiFont, FontSize = 11, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center };
+            var connectRow = new UniformGrid { Columns = 3, Margin = new Thickness(0, 6, 0, 0) };
+            var outLbl = new TextBlock { Text = "+ Outlook", FontFamily = UiFont, FontSize = 10.5, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center };
             BindRes(outLbl, TextBlock.ForegroundProperty, "BrushAccent");
-            var outBtn = CreateRoundedButton(outLbl, cornerRadius: 6, padding: new Thickness(6, 5, 6, 5));
-            outBtn.Margin = new Thickness(0, 0, 4, 0);
+            var outBtn = CreateRoundedButton(outLbl, cornerRadius: 6, padding: new Thickness(4, 5, 4, 5));
+            outBtn.Margin = new Thickness(0, 0, 3, 0);
             BindRes(outBtn, Control.BackgroundProperty, "BrushAccentBg");
             BindRes(outBtn, Control.BorderBrushProperty, "BrushAccent");
-            outBtn.Click += (_, _) => _ = ConnectProviderAsync(CalendarProvider.Outlook);
+            outBtn.Click += (_, _) => OpenSettingsModal("outlook");
 
-            var gooLbl = new TextBlock { Text = "+ Google Cal", FontFamily = UiFont, FontSize = 11, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center };
+            var gooLbl = new TextBlock { Text = "+ Google", FontFamily = UiFont, FontSize = 10.5, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center };
             BindRes(gooLbl, TextBlock.ForegroundProperty, "BrushSuccess");
-            var gooBtn = CreateRoundedButton(gooLbl, cornerRadius: 6, padding: new Thickness(6, 5, 6, 5));
-            gooBtn.Margin = new Thickness(4, 0, 0, 0);
+            var gooBtn = CreateRoundedButton(gooLbl, cornerRadius: 6, padding: new Thickness(4, 5, 4, 5));
+            gooBtn.Margin = new Thickness(2, 0, 2, 0);
             BindRes(gooBtn, Control.BackgroundProperty, "BrushSuccessBg");
             BindRes(gooBtn, Control.BorderBrushProperty, "BrushSuccess");
-            gooBtn.Click += (_, _) => _ = ConnectProviderAsync(CalendarProvider.Google);
+            gooBtn.Click += (_, _) => OpenSettingsModal("google");
+
+            var holLbl = new TextBlock { Text = "+ Holidays / ICS", FontFamily = UiFont, FontSize = 10.5, FontWeight = FontWeights.Medium, HorizontalAlignment = HorizontalAlignment.Center };
+            BindRes(holLbl, TextBlock.ForegroundProperty, "BrushTextPrimary");
+            var holBtn = CreateRoundedButton(holLbl, cornerRadius: 6, padding: new Thickness(3, 5, 3, 5));
+            holBtn.Margin = new Thickness(3, 0, 0, 0);
+            BindRes(holBtn, Control.BackgroundProperty, "BrushSectionBg");
+            BindRes(holBtn, Control.BorderBrushProperty, "BrushSectionBorder");
+            holBtn.Click += (_, _) => OpenSettingsModal("holidays");
 
             connectRow.Children.Add(outBtn);
             connectRow.Children.Add(gooBtn);
+            connectRow.Children.Add(holBtn);
             calStack.Children.Add(connectRow);
 
-            // Collapsible OAuth Client IDs setup
-            var oauthToggleLbl = new TextBlock { Text = "▸ OAuth Client IDs (Outlook / Google)", FontFamily = UiFont, FontSize = 10.5 };
-            BindRes(oauthToggleLbl, TextBlock.ForegroundProperty, "BrushTextSecondary");
-            var oauthToggleBtn = CreateRoundedButton(oauthToggleLbl, cornerRadius: 5, padding: new Thickness(2, 4, 2, 2));
-            oauthToggleBtn.Background = Brushes.Transparent;
-            oauthToggleBtn.BorderBrush = Brushes.Transparent;
-            oauthToggleBtn.HorizontalAlignment = HorizontalAlignment.Left;
-            oauthToggleBtn.Margin = new Thickness(0, 6, 0, 0);
-
-            _oauthFieldsPanel = new StackPanel { Visibility = Visibility.Collapsed, Margin = new Thickness(0, 4, 0, 0) };
-            _outlookClientIdBox = CreateCompactSettingInput("Outlook.com App Client ID (PKCE)", _settings.OutlookClientId, v => { _settings.OutlookClientId = v; SettingsManager.Save(_settings); });
-            _googleClientIdBox = CreateCompactSettingInput("Google Desktop Client ID", _settings.GoogleClientId, v => { _settings.GoogleClientId = v; SettingsManager.Save(_settings); });
-            _googleClientSecretBox = CreateCompactPasswordInput("Google Client Secret (optional, encrypted with Windows DPAPI)", _sync.GetGoogleClientSecret(), v => _sync.SetGoogleClientSecret(v));
-            _oauthFieldsPanel.Children.Add(WrapLabeledInput("Outlook.com Client ID", _outlookClientIdBox));
-            _oauthFieldsPanel.Children.Add(WrapLabeledInput("Google Client ID", _googleClientIdBox));
-            _oauthFieldsPanel.Children.Add(WrapLabeledInput("Google Client Secret (DPAPI encrypted)", _googleClientSecretBox));
-
-            oauthToggleBtn.Click += (_, _) =>
-            {
-                _oauthConfigExpanded = !_oauthConfigExpanded;
-                _oauthFieldsPanel.Visibility = _oauthConfigExpanded ? Visibility.Visible : Visibility.Collapsed;
-                oauthToggleLbl.Text = (_oauthConfigExpanded ? "▾" : "▸") + " OAuth Client IDs (Outlook / Google)";
-            };
-
-            calStack.Children.Add(oauthToggleBtn);
-            calStack.Children.Add(_oauthFieldsPanel);
             calCard.Child = calStack;
             stack.Children.Add(calCard);
 
@@ -1317,7 +1339,7 @@ namespace CalQuick
                 t.DragStarted += (_, _) => OnResizeDragStarted(edges);
                 t.DragDelta += (_, _) => OnResizeDragDelta();
                 t.DragCompleted += (_, _) => OnResizeDragCompleted();
-                Panel.SetZIndex(t, 30);
+                Panel.SetZIndex(t, 40);
                 return t;
             }
 
@@ -1389,7 +1411,8 @@ namespace CalQuick
                 }
                 else if (e.Key == Key.Escape)
                 {
-                    if (_settingsOpen) { ToggleSettings(forceOpen: false); e.Handled = true; }
+                    if (_settingsModal != null) { CloseSettingsModal(); e.Handled = true; }
+                    else if (_settingsOpen) { ToggleSettings(forceOpen: false); e.Handled = true; }
                     else if (!string.IsNullOrWhiteSpace(_quickInputBox.Text)) { ClearQuickAdd(); e.Handled = true; }
                 }
             };
@@ -1536,6 +1559,7 @@ namespace CalQuick
 
         private void HideToTray()
         {
+            CloseSettingsModal();
             _pendingUndo = null;
             _toastBorder.Visibility = Visibility.Collapsed;
             _toastBorder.IsHitTestVisible = false;
@@ -1565,7 +1589,6 @@ namespace CalQuick
             _alertTickTimer.Stop();
             _bgSyncTimer.Stop();
             FlushPendingAliasSave();
-            FlushPendingOAuthFields();
             SavePhysicalPosition();
             _wndSource?.RemoveHook(WndProc);
             _hotkeys.Dispose();
@@ -1578,29 +1601,6 @@ namespace CalQuick
             if (!_aliasDirty) return;
             _aliasDirty = false;
             SettingsManager.Save(_settings);
-        }
-
-        private void FlushPendingOAuthFields()
-        {
-            if (_outlookClientIdBox == null || _googleClientIdBox == null || _googleClientSecretBox == null) return;
-            bool changed = false;
-            string outId = _outlookClientIdBox.Text.Trim();
-            string gooId = _googleClientIdBox.Text.Trim();
-            if (!string.Equals(_settings.OutlookClientId, outId, StringComparison.Ordinal))
-            {
-                _settings.OutlookClientId = outId;
-                changed = true;
-            }
-            if (!string.Equals(_settings.GoogleClientId, gooId, StringComparison.Ordinal))
-            {
-                _settings.GoogleClientId = gooId;
-                changed = true;
-            }
-            if (changed) SettingsManager.Save(_settings);
-
-            string secret = _googleClientSecretBox.Password.Trim();
-            if (!string.Equals(_sync.GetGoogleClientSecret(), secret, StringComparison.Ordinal))
-                _sync.SetGoogleClientSecret(secret);
         }
 
         #endregion
@@ -1893,12 +1893,18 @@ namespace CalQuick
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
+            var visibleEvCals = ev.CalendarIds
+                .Where(id => visIds.Contains(id))
+                .Select(cid => _settings.Calendars.FirstOrDefault(c => string.Equals(c.Id, cid, StringComparison.OrdinalIgnoreCase)))
+                .Where(c => c != null)
+                .Cast<ConnectedCalendar>()
+                .ToList();
+            bool isReadOnlyEv = visibleEvCals.Count > 0 && visibleEvCals.All(c => c.IsReadOnly);
+
             var dots = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 7, 0) };
-            foreach (string cid in ev.CalendarIds.Where(id => visIds.Contains(id)))
+            foreach (var cal in visibleEvCals)
             {
-                var cal = _settings.Calendars.FirstOrDefault(c => string.Equals(c.Id, cid, StringComparison.OrdinalIgnoreCase));
-                string hex = cal?.ColorHex ?? "#60CDFF";
-                dots.Children.Add(new Ellipse { Width = 7, Height = 7, Fill = ThemePalette.BrushFromHex(hex), Margin = new Thickness(0, 0, 2, 0), ToolTip = cal?.Alias ?? "Calendar" });
+                dots.Children.Add(new Ellipse { Width = 7, Height = 7, Fill = ThemePalette.BrushFromHex(cal.ColorHex), Margin = new Thickness(0, 0, 2, 0), ToolTip = cal.Alias });
             }
             Grid.SetColumn(dots, 0);
             grid.Children.Add(dots);
@@ -1926,16 +1932,36 @@ namespace CalQuick
             Grid.SetColumn(info, 1);
             grid.Children.Add(info);
 
-            var delLbl = new TextBlock { Text = "×", FontFamily = UiFont, FontSize = 13 };
-            BindRes(delLbl, TextBlock.ForegroundProperty, "BrushTextSecondary");
-            var delBtn = CreateRoundedButton(delLbl, cornerRadius: 5, padding: new Thickness(5, 1, 5, 1));
-            delBtn.Background = Brushes.Transparent;
-            delBtn.BorderBrush = Brushes.Transparent;
-            delBtn.ToolTip = ev.CalendarIds.Count > 1 ? "Delete from all linked calendars" : "Delete event";
-            var captured = ev;
-            delBtn.Click += (_, _) => _ = DeleteEventWithUndoAsync(captured);
-            Grid.SetColumn(delBtn, 2);
-            grid.Children.Add(delBtn);
+            if (isReadOnlyEv)
+            {
+                string tagText = visibleEvCals[0].Provider == CalendarProvider.Holidays ? "Holiday" : "ICS";
+                var roTag = new Border
+                {
+                    CornerRadius = new CornerRadius(5),
+                    Padding = new Thickness(5, 1.5, 5, 1.5),
+                    Margin = new Thickness(6, 0, 0, 0),
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                BindRes(roTag, Border.BackgroundProperty, "BrushSectionBg");
+                var roLbl = new TextBlock { Text = tagText, FontFamily = UiFont, FontSize = 9.5 };
+                BindRes(roLbl, TextBlock.ForegroundProperty, "BrushTextSecondary");
+                roTag.Child = roLbl;
+                Grid.SetColumn(roTag, 2);
+                grid.Children.Add(roTag);
+            }
+            else
+            {
+                var delLbl = new TextBlock { Text = "×", FontFamily = UiFont, FontSize = 13 };
+                BindRes(delLbl, TextBlock.ForegroundProperty, "BrushTextSecondary");
+                var delBtn = CreateRoundedButton(delLbl, cornerRadius: 5, padding: new Thickness(5, 1, 5, 1));
+                delBtn.Background = Brushes.Transparent;
+                delBtn.BorderBrush = Brushes.Transparent;
+                delBtn.ToolTip = ev.CalendarIds.Count > 1 ? "Delete from all linked calendars" : "Delete event";
+                var captured = ev;
+                delBtn.Click += (_, _) => _ = DeleteEventWithUndoAsync(captured);
+                Grid.SetColumn(delBtn, 2);
+                grid.Children.Add(delBtn);
+            }
 
             rowBorder.Child = grid;
             return rowBorder;
@@ -1994,20 +2020,21 @@ namespace CalQuick
                 return;
             }
 
+            var writableCals = GetWritableCalendars();
             var draft = CurrentDraft();
             var selectedCals = draft.TargetCalendarIds
-                .Select(id => _settings.Calendars.FirstOrDefault(c => string.Equals(c.Id, id, StringComparison.OrdinalIgnoreCase)))
+                .Select(id => writableCals.FirstOrDefault(c => string.Equals(c.Id, id, StringComparison.OrdinalIgnoreCase)))
                 .Where(c => c != null)
                 .Cast<ConnectedCalendar>()
                 .ToList();
-            if (selectedCals.Count == 0 && _settings.Calendars.Count > 0)
-                selectedCals.Add(_settings.Calendars[0]);
+            if (selectedCals.Count == 0 && writableCals.Count > 0)
+                selectedCals.Add(writableCals[0]);
 
             var firstColorHex = selectedCals.Count > 0 ? selectedCals[0].ColorHex : "#60CDFF";
             var firstBrush = ThemePalette.BrushFromHex(firstColorHex);
             var firstTint = ThemePalette.BrushFromHex(firstColorHex, alpha: 42);
             bool isMulti = selectedCals.Count > 1;
-            bool allSelected = selectedCals.Count == _settings.Calendars.Count && _settings.Calendars.Count > 1;
+            bool allSelected = selectedCals.Count == writableCals.Count && writableCals.Count > 1;
 
             _parsedCardHost.Children.Clear();
 
@@ -2063,7 +2090,7 @@ namespace CalQuick
                 : (selectedCals.Count == 1 ? selectedCals[0].Alias : $"{selectedCals.Count} cals");
             var pillLbl = new TextBlock
             {
-                Text = _settings.Calendars.Count >= 3 ? $"{pillText} ▾" : pillText,
+                Text = writableCals.Count >= 3 ? $"{pillText} ▾" : pillText,
                 FontFamily = UiFont,
                 FontSize = 10.5,
                 FontWeight = FontWeights.SemiBold
@@ -2076,19 +2103,19 @@ namespace CalQuick
             calPillBtn.Margin = new Thickness(8, 0, 0, 0);
             calPillBtn.Background = isMulti ? (Brush)FindResource("BrushControlBg") : firstTint;
             calPillBtn.BorderBrush = isMulti ? (Brush)FindResource("BrushAccent") : firstBrush;
-            calPillBtn.ToolTip = _settings.Calendars.Count == 2
-                ? "Click to cycle: Calendar 1 → Calendar 2 → All"
-                : "Click to choose target calendars";
+            calPillBtn.ToolTip = writableCals.Count == 2
+                ? "Click to cycle: Calendar 1 → Calendar 2 → All (read-only Holidays/ICS skipped)"
+                : "Click to choose writable target calendars";
             calPillBtn.Click += (_, _) => OnCalendarPillClick();
             Grid.SetColumn(calPillBtn, 1);
             row1.Children.Add(calPillBtn);
             content.Children.Add(row1);
 
-            // Optional inline multi-check row when 3+ calendars connected and pill clicked
-            if (_calPickerOpen && _settings.Calendars.Count >= 3)
+            // Optional inline multi-check row when 3+ writable calendars connected and pill clicked
+            if (_calPickerOpen && writableCals.Count >= 3)
             {
                 var multiRow = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
-                foreach (var cal in _settings.Calendars)
+                foreach (var cal in writableCals)
                 {
                     bool act = draft.TargetCalendarIds.Contains(cal.Id, StringComparer.OrdinalIgnoreCase);
                     var sp = new StackPanel { Orientation = Orientation.Horizontal };
@@ -2113,7 +2140,7 @@ namespace CalQuick
                 allBtn.Margin = new Thickness(0, 0, 0, 4);
                 BindRes(allBtn, Control.BackgroundProperty, allSelected ? "BrushAccent" : "BrushControlBg");
                 BindRes(allBtn, Control.BorderBrushProperty, allSelected ? "BrushAccent" : "BrushControlBorder");
-                allBtn.Click += (_, _) => { _overrideCalIds = _settings.Calendars.Select(c => c.Id).ToList(); RebuildParsedStrip(); };
+                allBtn.Click += (_, _) => { _overrideCalIds = GetWritableCalendars().Select(c => c.Id).ToList(); RebuildParsedStrip(); };
                 multiRow.Children.Add(allBtn);
 
                 content.Children.Add(multiRow);
@@ -2307,9 +2334,12 @@ namespace CalQuick
             _parsedCardBorder.Visibility = Visibility.Visible;
         }
 
+        private List<ConnectedCalendar> GetWritableCalendars() =>
+            _settings.Calendars.Where(c => !c.IsReadOnly).ToList();
+
         private void OnCalendarPillClick()
         {
-            var all = _settings.Calendars.Select(c => c.Id).ToList();
+            var all = GetWritableCalendars().Select(c => c.Id).ToList();
             if (all.Count <= 1) return;
             if (all.Count == 2)
             {
@@ -2410,7 +2440,7 @@ namespace CalQuick
 
         private async Task TriggerManualSyncAsync()
         {
-            await _sync.SyncAllAsync();
+            await _sync.SyncAllAsync(forceIcsRefresh: true);
             ShowToast("Calendars synced");
         }
 
@@ -2528,6 +2558,7 @@ namespace CalQuick
             bool next = forceOpen ?? !_settingsOpen;
             if (next == _settingsOpen) return;
             _settingsOpen = next;
+            CloseSettingsModal();
 
             if (_settingsOpen)
             {
@@ -2544,8 +2575,6 @@ namespace CalQuick
             else
             {
                 FlushPendingAliasSave();
-                FlushPendingOAuthFields();
-                _colorPickerCalId = null;
                 _settingsView.Visibility = Visibility.Collapsed;
                 _mainViewGrid.Visibility = Visibility.Visible;
                 _mainScroll.Height = double.NaN;
@@ -2556,14 +2585,45 @@ namespace CalQuick
             UpdateHeaderButtonStates();
         }
 
+        private void OpenSettingsModal(string modal)
+        {
+            if (!_settingsOpen) return;
+            _settingsModal = modal;
+            RebuildSettingsOverlay();
+        }
+
+        private void CloseSettingsModal()
+        {
+            if (_settingsModal == null && (_settingsOverlayScrim == null || _settingsOverlayScrim.Visibility == Visibility.Collapsed))
+                return;
+            _settingsModal = null;
+            if (_settingsOverlayScrim != null)
+                _settingsOverlayScrim.Visibility = Visibility.Collapsed;
+            _settingsOverlayHost?.Children.Clear();
+        }
+
+        private static string FormatProviderSubtitle(ConnectedCalendar cal)
+        {
+            if (cal.NeedsReconnect) return $"{cal.Provider} · Needs reconnect";
+            return cal.Provider switch
+            {
+                CalendarProvider.Holidays => "Holidays · Read-only",
+                CalendarProvider.IcsUrl => "ICS URL · Read-only",
+                CalendarProvider.IcsFile => "ICS File · Read-only",
+                CalendarProvider.Local => "Local · Offline",
+                _ => $"{cal.Provider} · OAuth PKCE"
+            };
+        }
+
         private void RebuildSettingsCalendarList()
         {
+            if (_settingsCalCountText != null)
+                _settingsCalCountText.Text = $"{_settings.Calendars.Count} linked";
+
             _settingsCalendarsPanel.Children.Clear();
             foreach (var cal in _settings.Calendars.ToList())
             {
-                bool pickerOpen = string.Equals(_colorPickerCalId, cal.Id, StringComparison.OrdinalIgnoreCase);
-
-                var row = new Grid { Margin = new Thickness(0, 0, 0, pickerOpen ? 4 : 6) };
+                var row = new Grid { Margin = new Thickness(0, 0, 0, 6) };
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -2583,7 +2643,7 @@ namespace CalQuick
                 Grid.SetColumn(chkBtn, 0);
                 row.Children.Add(chkBtn);
 
-                // Clickable dot color swatch trigger
+                // Clickable dot color swatch trigger (opens zero-shift floating popover)
                 var dotInner = new Ellipse
                 {
                     Width = 9,
@@ -2596,21 +2656,17 @@ namespace CalQuick
                 colorBtn.Width = 18;
                 colorBtn.Height = 18;
                 colorBtn.Margin = new Thickness(0, 0, 6, 0);
-                colorBtn.Background = pickerOpen ? ThemePalette.BrushFromHex(cal.ColorHex, 42) : Brushes.Transparent;
-                colorBtn.BorderBrush = pickerOpen ? calBrush : (Brush)FindResource("BrushSectionBorder");
+                colorBtn.Background = Brushes.Transparent;
+                BindRes(colorBtn, Control.BorderBrushProperty, "BrushSectionBorder");
                 colorBtn.ToolTip = "Choose calendar dot color";
-                colorBtn.Click += (_, _) =>
-                {
-                    _colorPickerCalId = pickerOpen ? null : cid;
-                    RebuildSettingsCalendarList();
-                };
+                colorBtn.Click += (_, _) => OpenSettingsModal($"color:{cid}");
                 Grid.SetColumn(colorBtn, 1);
                 row.Children.Add(colorBtn);
 
                 var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) };
                 var emailTb = new TextBlock { Text = cal.AccountEmail, FontFamily = UiFont, FontSize = 11.5, TextTrimming = TextTrimming.CharacterEllipsis };
                 BindRes(emailTb, TextBlock.ForegroundProperty, cal.Visible ? "BrushTextPrimary" : "BrushTextSecondary");
-                var subTb = new TextBlock { Text = cal.NeedsReconnect ? $"{cal.Provider} · Needs reconnect" : $"{cal.Provider}", FontFamily = UiFont, FontSize = 10 };
+                var subTb = new TextBlock { Text = FormatProviderSubtitle(cal), FontFamily = UiFont, FontSize = 10 };
                 BindRes(subTb, TextBlock.ForegroundProperty, cal.NeedsReconnect ? "BrushError" : "BrushTextSecondary");
                 info.Children.Add(emailTb);
                 info.Children.Add(subTb);
@@ -2627,7 +2683,7 @@ namespace CalQuick
                     BorderThickness = new Thickness(1),
                     TextAlignment = TextAlignment.Center,
                     VerticalContentAlignment = VerticalAlignment.Center,
-                    ToolTip = "Short alias (also used for @alias)"
+                    ToolTip = cal.IsReadOnly ? "Short alias for legend & dots" : "Short alias (also used for @alias)"
                 };
                 BindRes(aliasBox, Control.BackgroundProperty, "BrushSectionBg");
                 BindRes(aliasBox, Control.BorderBrushProperty, "BrushControlBorder");
@@ -2650,20 +2706,39 @@ namespace CalQuick
                 Grid.SetColumn(aliasBox, 3);
                 row.Children.Add(aliasBox);
 
-                var starLbl = new TextBlock { Text = cal.DefaultTarget ? "★" : "☆", FontSize = 13 };
-                BindRes(starLbl, TextBlock.ForegroundProperty, cal.DefaultTarget ? "BrushWarning" : "BrushTextSecondary");
-                var starBtn = CreateRoundedButton(starLbl, 5, new Thickness(4, 1, 4, 1));
-                starBtn.Background = Brushes.Transparent; starBtn.BorderBrush = Brushes.Transparent;
-                starBtn.ToolTip = "Default Quick-Add target";
-                starBtn.Click += (_, _) =>
+                if (cal.IsReadOnly)
                 {
-                    if (cal.DefaultTarget && _settings.Calendars.Count(c => c.DefaultTarget) <= 1) return;
-                    cal.DefaultTarget = !cal.DefaultTarget;
-                    SettingsManager.Save(_settings);
-                    RebuildSettingsCalendarList();
-                };
-                Grid.SetColumn(starBtn, 4);
-                row.Children.Add(starBtn);
+                    var lockBadge = new TextBlock
+                    {
+                        Text = "🔒",
+                        FontSize = 10,
+                        Opacity = 0.65,
+                        Width = 20,
+                        TextAlignment = TextAlignment.Center,
+                        VerticalAlignment = VerticalAlignment.Center,
+                        ToolTip = "Read-only calendar (excluded from Quick-Add)"
+                    };
+                    BindRes(lockBadge, TextBlock.ForegroundProperty, "BrushTextSecondary");
+                    Grid.SetColumn(lockBadge, 4);
+                    row.Children.Add(lockBadge);
+                }
+                else
+                {
+                    var starLbl = new TextBlock { Text = cal.DefaultTarget ? "★" : "☆", FontSize = 13 };
+                    BindRes(starLbl, TextBlock.ForegroundProperty, cal.DefaultTarget ? "BrushWarning" : "BrushTextSecondary");
+                    var starBtn = CreateRoundedButton(starLbl, 5, new Thickness(4, 1, 4, 1));
+                    starBtn.Background = Brushes.Transparent; starBtn.BorderBrush = Brushes.Transparent;
+                    starBtn.ToolTip = "Default Quick-Add target";
+                    starBtn.Click += (_, _) =>
+                    {
+                        if (cal.DefaultTarget && _settings.Calendars.Count(c => !c.IsReadOnly && c.DefaultTarget) <= 1) return;
+                        cal.DefaultTarget = !cal.DefaultTarget;
+                        SettingsManager.Save(_settings);
+                        RebuildSettingsCalendarList();
+                    };
+                    Grid.SetColumn(starBtn, 4);
+                    row.Children.Add(starBtn);
+                }
 
                 var delLbl = new TextBlock { Text = "×", FontSize = 13 };
                 BindRes(delLbl, TextBlock.ForegroundProperty, "BrushTextSecondary");
@@ -2672,8 +2747,8 @@ namespace CalQuick
                 delBtn.ToolTip = "Disconnect calendar";
                 delBtn.Click += (_, _) =>
                 {
-                    if (string.Equals(_colorPickerCalId, cid, StringComparison.OrdinalIgnoreCase))
-                        _colorPickerCalId = null;
+                    if (string.Equals(_settingsModal, $"color:{cid}", StringComparison.OrdinalIgnoreCase))
+                        CloseSettingsModal();
                     _sync.DisconnectCalendar(cid);
                     RebuildSettingsCalendarList();
                     RebuildMonthGrid();
@@ -2684,59 +2759,450 @@ namespace CalQuick
                 row.Children.Add(delBtn);
 
                 _settingsCalendarsPanel.Children.Add(row);
+            }
+        }
 
-                // Inline 8-color Fluent swatch picker row (shown when this calendar's color dot is clicked)
-                if (pickerOpen)
+        private void RebuildSettingsOverlay()
+        {
+            if (_settingsOverlayScrim == null || _settingsOverlayHost == null) return;
+            _settingsOverlayHost.Children.Clear();
+            if (!_settingsOpen || string.IsNullOrEmpty(_settingsModal))
+            {
+                _settingsOverlayScrim.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            var card = new Border
+            {
+                CornerRadius = new CornerRadius(12),
+                BorderThickness = new Thickness(1),
+                Padding = new Thickness(11),
+                Effect = new DropShadowEffect { Color = Colors.Black, BlurRadius = 22, ShadowDepth = 6, Opacity = 0.52 },
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            BindRes(card, Border.BackgroundProperty, "BrushPopoverBg");
+            BindRes(card, Border.BorderBrushProperty, "BrushCardBorder");
+
+            UIElement? modalBody = null;
+            if (_settingsModal == "holidays")
+            {
+                modalBody = BuildHolidaysIcsPopoverContent();
+            }
+            else if (_settingsModal == "outlook" || _settingsModal == "google")
+            {
+                modalBody = BuildOAuthConnectPopoverContent(_settingsModal == "outlook" ? CalendarProvider.Outlook : CalendarProvider.Google);
+            }
+            else if (_settingsModal.StartsWith("color:", StringComparison.OrdinalIgnoreCase))
+            {
+                string cid = _settingsModal.Substring(6);
+                var cal = _settings.Calendars.FirstOrDefault(c => string.Equals(c.Id, cid, StringComparison.OrdinalIgnoreCase));
+                if (cal != null)
                 {
-                    var swatchBar = new Border
-                    {
-                        CornerRadius = new CornerRadius(7),
-                        BorderThickness = new Thickness(1),
-                        Padding = new Thickness(7, 5, 7, 5),
-                        Margin = new Thickness(23, 0, 0, 7)
-                    };
-                    BindRes(swatchBar, Border.BackgroundProperty, "BrushSectionBg");
-                    BindRes(swatchBar, Border.BorderBrushProperty, "BrushSectionBorder");
-
-                    var swRow = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left };
-                    foreach (var (hex, name) in ThemePalette.CalendarColorSwatches)
-                    {
-                        string capturedHex = hex;
-                        bool isCur = string.Equals(cal.ColorHex, hex, StringComparison.OrdinalIgnoreCase);
-                        var swBrush = ThemePalette.BrushFromHex(hex);
-                        var circle = new Ellipse
-                        {
-                            Width = isCur ? 11 : 12,
-                            Height = isCur ? 11 : 12,
-                            Fill = swBrush,
-                            HorizontalAlignment = HorizontalAlignment.Center,
-                            VerticalAlignment = VerticalAlignment.Center
-                        };
-                        var swBtn = CreateRoundedButton(circle, 10, new Thickness(0));
-                        swBtn.Width = 20;
-                        swBtn.Height = 20;
-                        swBtn.Margin = new Thickness(0, 0, 5, 0);
-                        swBtn.Background = isCur ? ThemePalette.BrushFromHex(hex, 45) : Brushes.Transparent;
-                        swBtn.BorderThickness = new Thickness(isCur ? 1.5 : 0);
-                        if (isCur) BindRes(swBtn, Control.BorderBrushProperty, "BrushTextPrimary");
-                        else swBtn.BorderBrush = Brushes.Transparent;
-                        swBtn.ToolTip = name;
-                        swBtn.Click += (_, _) =>
-                        {
-                            cal.ColorHex = capturedHex;
-                            _colorPickerCalId = null;
-                            SettingsManager.Save(_settings);
-                            RebuildSettingsCalendarList();
-                            RebuildMonthGrid();
-                            RebuildDrawerContent();
-                            RebuildParsedStrip();
-                        };
-                        swRow.Children.Add(swBtn);
-                    }
-
-                    swatchBar.Child = swRow;
-                    _settingsCalendarsPanel.Children.Add(swatchBar);
+                    card.MaxWidth = 276;
+                    card.HorizontalAlignment = HorizontalAlignment.Center;
+                    modalBody = BuildColorPickerPopoverContent(cal);
                 }
+            }
+
+            if (modalBody == null)
+            {
+                CloseSettingsModal();
+                return;
+            }
+
+            card.Child = modalBody;
+            _settingsOverlayHost.Children.Add(card);
+            _settingsOverlayScrim.Visibility = Visibility.Visible;
+        }
+
+        private StackPanel BuildPopoverHeader(string titleText, string titleBrushKey = "BrushTextPrimary")
+        {
+            var outer = new StackPanel();
+            var hdr = new Grid { Margin = new Thickness(0, 0, 0, 7) };
+            hdr.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            hdr.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            var title = new TextBlock
+            {
+                Text = titleText,
+                FontFamily = UiFont,
+                FontSize = 11.5,
+                FontWeight = FontWeights.SemiBold,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            BindRes(title, TextBlock.ForegroundProperty, titleBrushKey);
+            Grid.SetColumn(title, 0);
+            hdr.Children.Add(title);
+
+            var closeLbl = new TextBlock { Text = "✕", FontFamily = UiFont, FontSize = 11 };
+            BindRes(closeLbl, TextBlock.ForegroundProperty, "BrushTextSecondary");
+            var closeBtn = CreateRoundedButton(closeLbl, 5, new Thickness(5, 2, 5, 2));
+            closeBtn.Background = Brushes.Transparent;
+            closeBtn.BorderBrush = Brushes.Transparent;
+            closeBtn.ToolTip = "Close (Esc)";
+            closeBtn.Click += (_, _) => CloseSettingsModal();
+            Grid.SetColumn(closeBtn, 1);
+            hdr.Children.Add(closeBtn);
+
+            outer.Children.Add(hdr);
+            var line = CreateHairline();
+            line.Margin = new Thickness(0, 0, 0, 8);
+            outer.Children.Add(line);
+            return outer;
+        }
+
+        private UIElement BuildHolidaysIcsPopoverContent()
+        {
+            var stack = new StackPanel();
+            stack.Children.Add(BuildPopoverHeader("Add Holidays or External .ics"));
+
+            // 1. 1-Click Public Holidays (Zero OAuth)
+            var hTitle = new TextBlock
+            {
+                Text = "1-Click Public Holidays (Zero OAuth)",
+                FontFamily = UiFont,
+                FontSize = 10,
+                FontWeight = FontWeights.SemiBold,
+                Margin = new Thickness(0, 0, 0, 5)
+            };
+            BindRes(hTitle, TextBlock.ForegroundProperty, "BrushTextSecondary");
+            stack.Children.Add(hTitle);
+
+            var presetsWrap = new WrapPanel { Margin = new Thickness(0, 0, 0, 6) };
+            foreach (var preset in IcsCalendarClient.HolidayPresets)
+            {
+                var captured = preset;
+                bool added = _settings.Calendars.Any(c => string.Equals(c.Id, $"holidays-{preset.Code}", StringComparison.OrdinalIgnoreCase));
+                var pBrush = ThemePalette.BrushFromHex(preset.ColorHex);
+
+                var pillStack = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+                pillStack.Children.Add(new Ellipse { Width = 6, Height = 6, Fill = pBrush, Margin = new Thickness(0, 0, 4, 0) });
+                var lbl = new TextBlock
+                {
+                    Text = added ? $"{preset.Label} ✓" : preset.Label,
+                    FontFamily = UiFont,
+                    FontSize = 10.5,
+                    FontWeight = added ? FontWeights.SemiBold : FontWeights.Normal
+                };
+                if (added) lbl.Foreground = pBrush;
+                else BindRes(lbl, TextBlock.ForegroundProperty, "BrushTextPrimary");
+                pillStack.Children.Add(lbl);
+
+                var btn = CreateRoundedButton(pillStack, 6, new Thickness(7, 3.5, 7, 3.5));
+                btn.Margin = new Thickness(0, 0, 5, 5);
+                BindRes(btn, Control.BackgroundProperty, added ? "BrushControlBg" : "BrushSectionBg");
+                if (added) btn.BorderBrush = pBrush;
+                else BindRes(btn, Control.BorderBrushProperty, "BrushControlBorder");
+                btn.ToolTip = added ? $"{preset.DisplayName} already added" : $"Add {preset.DisplayName} (read-only .ics)";
+                btn.Click += (_, _) => _ = AddHolidayPresetFromUiAsync(captured);
+                presetsWrap.Children.Add(btn);
+            }
+            stack.Children.Add(presetsWrap);
+
+            // 2. External .ics / webcal:// URL
+            var div1 = CreateHairline();
+            div1.Margin = new Thickness(0, 2, 0, 7);
+            stack.Children.Add(div1);
+
+            var uTitle = new TextBlock
+            {
+                Text = "External .ics / webcal:// URL",
+                FontFamily = UiFont,
+                FontSize = 10,
+                FontWeight = FontWeights.SemiBold,
+                Margin = new Thickness(0, 0, 0, 4)
+            };
+            BindRes(uTitle, TextBlock.ForegroundProperty, "BrushTextSecondary");
+            stack.Children.Add(uTitle);
+
+            var urlRow = new Grid { Margin = new Thickness(0, 0, 0, 8) };
+            urlRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            urlRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            var urlBox = new TextBox
+            {
+                Text = _icsUrlDraft,
+                FontFamily = UiFont,
+                FontSize = 11,
+                Padding = new Thickness(6, 4, 6, 4),
+                BorderThickness = new Thickness(1),
+                ToolTip = "https://…/basic.ics or webcal://…"
+            };
+            BindRes(urlBox, Control.BackgroundProperty, "BrushControlBg");
+            BindRes(urlBox, Control.BorderBrushProperty, "BrushControlBorder");
+            BindRes(urlBox, Control.ForegroundProperty, "BrushTextPrimary");
+            BindRes(urlBox, TextBoxBase.CaretBrushProperty, "BrushTextPrimary");
+            urlBox.TextChanged += (_, _) => _icsUrlDraft = urlBox.Text;
+            urlBox.PreviewKeyDown += (_, e) =>
+            {
+                if (e.Key == Key.Enter)
+                {
+                    e.Handled = true;
+                    _ = SubscribeIcsUrlFromUiAsync(urlBox.Text);
+                }
+            };
+            Grid.SetColumn(urlBox, 0);
+            urlRow.Children.Add(urlBox);
+
+            var addUrlLbl = new TextBlock { Text = "Add URL", FontFamily = UiFont, FontSize = 10.5, FontWeight = FontWeights.SemiBold };
+            BindRes(addUrlLbl, TextBlock.ForegroundProperty, "BrushAccentFg");
+            var addUrlBtn = CreateRoundedButton(addUrlLbl, 6, new Thickness(9, 4, 9, 4));
+            addUrlBtn.Margin = new Thickness(6, 0, 0, 0);
+            BindRes(addUrlBtn, Control.BackgroundProperty, "BrushAccent");
+            BindRes(addUrlBtn, Control.BorderBrushProperty, "BrushAccent");
+            addUrlBtn.Click += (_, _) => _ = SubscribeIcsUrlFromUiAsync(urlBox.Text);
+            Grid.SetColumn(addUrlBtn, 1);
+            urlRow.Children.Add(addUrlBtn);
+            stack.Children.Add(urlRow);
+
+            // 3. Offline local .ics file import
+            var div2 = CreateHairline();
+            div2.Margin = new Thickness(0, 0, 0, 7);
+            stack.Children.Add(div2);
+
+            var fileRow = new Grid();
+            fileRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            fileRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            var fileLbl = new TextBlock
+            {
+                Text = "Offline local calendar file:",
+                FontFamily = UiFont,
+                FontSize = 10.5,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            BindRes(fileLbl, TextBlock.ForegroundProperty, "BrushTextSecondary");
+            Grid.SetColumn(fileLbl, 0);
+            fileRow.Children.Add(fileLbl);
+
+            var impLbl = new TextBlock { Text = "Import .ics File…", FontFamily = UiFont, FontSize = 10.5, FontWeight = FontWeights.Medium };
+            BindRes(impLbl, TextBlock.ForegroundProperty, "BrushTextPrimary");
+            var impBtn = CreateRoundedButton(impLbl, 6, new Thickness(9, 4, 9, 4));
+            BindRes(impBtn, Control.BackgroundProperty, "BrushControlBg");
+            BindRes(impBtn, Control.BorderBrushProperty, "BrushControlBorder");
+            impBtn.Click += (_, _) => ImportLocalIcsFromUi();
+            Grid.SetColumn(impBtn, 1);
+            fileRow.Children.Add(impBtn);
+            stack.Children.Add(fileRow);
+
+            return stack;
+        }
+
+        private UIElement BuildOAuthConnectPopoverContent(CalendarProvider provider)
+        {
+            bool isOutlook = provider == CalendarProvider.Outlook;
+            string accentKey = isOutlook ? "BrushAccent" : "BrushSuccess";
+            string accentFgKey = isOutlook ? "BrushAccentFg" : "BrushSuccessFg";
+
+            var stack = new StackPanel();
+            stack.Children.Add(BuildPopoverHeader(
+                isOutlook ? "Connect Outlook.com (PKCE)" : "Connect Google Calendar (PKCE)",
+                accentKey));
+
+            var clientIdBox = CreateCompactSettingInput(
+                isOutlook ? "Outlook.com App Client ID (one-time)" : "Google Desktop Client ID (one-time)",
+                isOutlook ? _settings.OutlookClientId : _settings.GoogleClientId,
+                v =>
+                {
+                    if (isOutlook) _settings.OutlookClientId = v;
+                    else _settings.GoogleClientId = v;
+                    SettingsManager.Save(_settings);
+                });
+            stack.Children.Add(WrapLabeledInput(
+                isOutlook ? "Outlook.com App Client ID (one-time)" : "Google Desktop Client ID (one-time)",
+                clientIdBox));
+
+            PasswordBox? secretBox = null;
+            if (!isOutlook)
+            {
+                secretBox = CreateCompactPasswordInput(
+                    "Google Client Secret (optional, encrypted with Windows DPAPI)",
+                    _sync.GetGoogleClientSecret(),
+                    v => _sync.SetGoogleClientSecret(v));
+                stack.Children.Add(WrapLabeledInput("Google Client Secret (DPAPI encrypted)", secretBox));
+            }
+
+            var btnRow = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                HorizontalAlignment = HorizontalAlignment.Right,
+                Margin = new Thickness(0, 6, 0, 0)
+            };
+
+            var cancelLbl = new TextBlock { Text = "Cancel", FontFamily = UiFont, FontSize = 11 };
+            BindRes(cancelLbl, TextBlock.ForegroundProperty, "BrushTextSecondary");
+            var cancelBtn = CreateRoundedButton(cancelLbl, 6, new Thickness(10, 4, 10, 4));
+            cancelBtn.Margin = new Thickness(0, 0, 6, 0);
+            BindRes(cancelBtn, Control.BackgroundProperty, "BrushControlBg");
+            BindRes(cancelBtn, Control.BorderBrushProperty, "BrushControlBorder");
+            cancelBtn.Click += (_, _) => CloseSettingsModal();
+            btnRow.Children.Add(cancelBtn);
+
+            var signLbl = new TextBlock { Text = "Sign in in Browser →", FontFamily = UiFont, FontSize = 11, FontWeight = FontWeights.SemiBold };
+            BindRes(signLbl, TextBlock.ForegroundProperty, accentFgKey);
+            var signBtn = CreateRoundedButton(signLbl, 6, new Thickness(11, 4, 11, 4));
+            BindRes(signBtn, Control.BackgroundProperty, accentKey);
+            BindRes(signBtn, Control.BorderBrushProperty, accentKey);
+            signBtn.Click += (_, _) =>
+            {
+                string cidVal = clientIdBox.Text.Trim();
+                if (isOutlook) _settings.OutlookClientId = cidVal;
+                else _settings.GoogleClientId = cidVal;
+                SettingsManager.Save(_settings);
+
+                if (secretBox != null)
+                    _sync.SetGoogleClientSecret(secretBox.Password.Trim());
+
+                if (string.IsNullOrWhiteSpace(cidVal))
+                {
+                    ShowToast($"Enter your {(isOutlook ? "Outlook.com" : "Google")} Client ID first");
+                    clientIdBox.Focus();
+                    return;
+                }
+
+                CloseSettingsModal();
+                _ = ConnectProviderAsync(provider);
+            };
+            btnRow.Children.Add(signBtn);
+            stack.Children.Add(btnRow);
+
+            return stack;
+        }
+
+        private UIElement BuildColorPickerPopoverContent(ConnectedCalendar cal)
+        {
+            var stack = new StackPanel();
+            stack.Children.Add(BuildPopoverHeader($"Dot Color · {cal.Alias}"));
+
+            var grid = new UniformGrid { Columns = 4 };
+            foreach (var (hex, name) in ThemePalette.CalendarColorSwatches)
+            {
+                string capturedHex = hex;
+                bool isCur = string.Equals(cal.ColorHex, hex, StringComparison.OrdinalIgnoreCase);
+                var swBrush = ThemePalette.BrushFromHex(hex);
+
+                var item = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center };
+                item.Children.Add(new Ellipse
+                {
+                    Width = 14,
+                    Height = 14,
+                    Fill = swBrush,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    Margin = new Thickness(0, 0, 0, 3)
+                });
+                var lbl = new TextBlock
+                {
+                    Text = name,
+                    FontFamily = UiFont,
+                    FontSize = 9.5,
+                    HorizontalAlignment = HorizontalAlignment.Center
+                };
+                BindRes(lbl, TextBlock.ForegroundProperty, "BrushTextPrimary");
+                item.Children.Add(lbl);
+
+                var btn = CreateRoundedButton(item, 8, new Thickness(2, 6, 2, 5));
+                btn.Margin = new Thickness(3);
+                btn.BorderThickness = new Thickness(1.5);
+                BindRes(btn, Control.BackgroundProperty, isCur ? "BrushAccentBg" : "BrushSectionBg");
+                if (isCur) btn.BorderBrush = swBrush;
+                else BindRes(btn, Control.BorderBrushProperty, "BrushSectionBorder");
+                btn.ToolTip = name;
+                btn.Click += (_, _) =>
+                {
+                    cal.ColorHex = capturedHex;
+                    SettingsManager.Save(_settings);
+                    CloseSettingsModal();
+                    RebuildSettingsCalendarList();
+                    RebuildMonthGrid();
+                    RebuildDrawerContent();
+                    RebuildParsedStrip();
+                };
+                grid.Children.Add(btn);
+            }
+
+            stack.Children.Add(grid);
+            return stack;
+        }
+
+        private async Task AddHolidayPresetFromUiAsync(HolidayPreset preset)
+        {
+            if (_isAddingRemoteFeed) return;
+            _isAddingRemoteFeed = true;
+            try
+            {
+                ShowToast($"Fetching {preset.Label} Holidays…");
+                var cal = await _sync.AddHolidayPresetAsync(preset.Code);
+                RebuildSettingsCalendarList();
+                RebuildSettingsOverlay();
+                RebuildMonthGrid();
+                RebuildDrawerContent();
+                ShowToast($"Added {preset.Label} Holidays ({cal.Alias})");
+            }
+            catch (Exception ex)
+            {
+                ShowToast(ex.Message);
+            }
+            finally
+            {
+                _isAddingRemoteFeed = false;
+            }
+        }
+
+        private async Task SubscribeIcsUrlFromUiAsync(string rawUrl)
+        {
+            if (_isAddingRemoteFeed) return;
+            if (string.IsNullOrWhiteSpace(rawUrl))
+            {
+                ShowToast("Paste an .ics or webcal:// URL first");
+                return;
+            }
+            _isAddingRemoteFeed = true;
+            try
+            {
+                ShowToast("Subscribing to .ics feed…");
+                var cal = await _sync.SubscribeIcsUrlAsync(rawUrl);
+                _icsUrlDraft = string.Empty;
+                CloseSettingsModal();
+                RebuildSettingsCalendarList();
+                RebuildMonthGrid();
+                RebuildDrawerContent();
+                ShowToast($"Subscribed to {cal.Alias} (read-only)");
+            }
+            catch (Exception ex)
+            {
+                ShowToast(ex.Message);
+            }
+            finally
+            {
+                _isAddingRemoteFeed = false;
+            }
+        }
+
+        private void ImportLocalIcsFromUi()
+        {
+            var dlg = new OpenFileDialog
+            {
+                Title = "Import Local iCalendar (.ics) File",
+                Filter = "iCalendar files (*.ics)|*.ics|All files (*.*)|*.*",
+                CheckFileExists = true,
+                Multiselect = false
+            };
+
+            if (dlg.ShowDialog(this) != true) return;
+            try
+            {
+                var cal = _sync.ImportLocalIcsFile(dlg.FileName);
+                CloseSettingsModal();
+                RebuildSettingsCalendarList();
+                RebuildMonthGrid();
+                RebuildDrawerContent();
+                ShowToast($"Imported {cal.AccountEmail} (offline read-only)");
+            }
+            catch (Exception ex)
+            {
+                ShowToast(ex.Message);
             }
         }
 
@@ -2744,7 +3210,6 @@ namespace CalQuick
         {
             try
             {
-                FlushPendingOAuthFields();
                 ShowToast($"Opening browser for {provider} sign-in…");
                 var cal = provider == CalendarProvider.Outlook
                     ? await _sync.ConnectOutlookPersonalAsync()
@@ -2756,11 +3221,6 @@ namespace CalQuick
             }
             catch (Exception ex)
             {
-                if (!_oauthConfigExpanded && ex.Message.Contains("Client ID", StringComparison.OrdinalIgnoreCase))
-                {
-                    _oauthConfigExpanded = true;
-                    _oauthFieldsPanel.Visibility = Visibility.Visible;
-                }
                 ShowToast(ex.Message);
             }
         }

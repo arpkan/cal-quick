@@ -36,6 +36,7 @@ namespace CalQuick
         private readonly OAuthLoopbackService _oauth;
         private readonly OutlookCalendarClient _outlook;
         private readonly GoogleCalendarClient _google;
+        private readonly IcsCalendarClient _ics;
         private readonly object _sync = new object();
         private readonly ConcurrentDictionary<string, SemaphoreSlim> _tokenLocks =
             new ConcurrentDictionary<string, SemaphoreSlim>(StringComparer.OrdinalIgnoreCase);
@@ -60,6 +61,7 @@ namespace CalQuick
             _oauth = new OAuthLoopbackService(_http);
             _outlook = new OutlookCalendarClient(_http);
             _google = new GoogleCalendarClient(_http);
+            _ics = new IcsCalendarClient(_http);
             MigrateLegacySecretsToVault();
             LoadCache();
         }
@@ -185,7 +187,8 @@ namespace CalQuick
                 Alias = BuildUniqueAlias("Outlook"),
                 ColorHex = NextUnusedColor("#60CDFF"),
                 Visible = true,
-                DefaultTarget = !_settings.Calendars.Any(c => c.Provider != CalendarProvider.Local)
+                DefaultTarget = !_settings.Calendars.Any(c => !c.IsReadOnly && c.Provider != CalendarProvider.Local),
+                IsReadOnly = false
             };
 
             RemoveUnusedPlaceholderLocalCalendar();
@@ -199,7 +202,7 @@ namespace CalQuick
         {
             string clientId = (_settings.GoogleClientId ?? string.Empty).Trim();
             if (string.IsNullOrWhiteSpace(clientId))
-                throw new InvalidOperationException("Enter your Google OAuth Client ID in Settings → OAuth Setup first.");
+                throw new InvalidOperationException("Enter your Google OAuth Client ID in Settings first.");
 
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(_lifetimeCts.Token, ct);
             string googleSecret = GetGoogleClientSecret();
@@ -225,9 +228,10 @@ namespace CalQuick
                 AccountEmail = email,
                 RemoteCalendarId = "primary",
                 Alias = BuildUniqueAlias("Google"),
-                ColorHex = NextUnusedColor("#6EE7B7"),
+                ColorHex = NextUnusedColor("#34D399"),
                 Visible = true,
-                DefaultTarget = !_settings.Calendars.Any(c => c.Provider != CalendarProvider.Local)
+                DefaultTarget = !_settings.Calendars.Any(c => !c.IsReadOnly && c.Provider != CalendarProvider.Local),
+                IsReadOnly = false
             };
 
             RemoveUnusedPlaceholderLocalCalendar();
@@ -237,13 +241,155 @@ namespace CalQuick
             return cal;
         }
 
+        public async Task<ConnectedCalendar> AddHolidayPresetAsync(string countryCode, CancellationToken ct = default)
+        {
+            var preset = IcsCalendarClient.HolidayPresets.FirstOrDefault(
+                h => string.Equals(h.Code, countryCode, StringComparison.OrdinalIgnoreCase));
+            if (preset == null)
+                throw new InvalidOperationException("Unknown holiday country preset.");
+
+            string id = $"holidays-{preset.Code}";
+            if (_settings.Calendars.Any(c => string.Equals(c.Id, id, StringComparison.OrdinalIgnoreCase)))
+                throw new InvalidOperationException($"{preset.Label} holidays are already added.");
+
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(_lifetimeCts.Token, ct);
+            string icsText = await _ics.FetchIcsTextAsync(preset.FeedUrl, linked.Token);
+            var parsed = IcsCalendarClient.ParseIcs(icsText, id);
+
+            var cal = new ConnectedCalendar
+            {
+                Id = id,
+                Provider = CalendarProvider.Holidays,
+                AccountEmail = preset.DisplayName,
+                RemoteCalendarId = preset.Code,
+                SourceUrl = preset.FeedUrl,
+                Alias = BuildUniqueAlias(preset.Alias),
+                ColorHex = preset.ColorHex,
+                Visible = true,
+                DefaultTarget = false,
+                IsReadOnly = true,
+                LastSyncedUtc = DateTime.UtcNow
+            };
+
+            _settings.Calendars.Add(cal);
+            lock (_sync)
+            {
+                _events = DeduplicateEvents(_events.Concat(parsed));
+            }
+            SettingsManager.Save(_settings);
+            SaveCache();
+            EventsChanged?.Invoke();
+            return cal;
+        }
+
+        public async Task<ConnectedCalendar> SubscribeIcsUrlAsync(string rawUrl, CancellationToken ct = default)
+        {
+            string normalizedUrl = IcsCalendarClient.NormalizeIcsUrl(rawUrl);
+            if (_settings.Calendars.Any(c => string.Equals(c.SourceUrl, normalizedUrl, StringComparison.OrdinalIgnoreCase)))
+                throw new InvalidOperationException("This .ics feed URL is already subscribed.");
+
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(_lifetimeCts.Token, ct);
+            string icsText = await _ics.FetchIcsTextAsync(normalizedUrl, linked.Token);
+
+            string id = "ics-url-" + Guid.NewGuid().ToString("N").Substring(0, 8);
+            var parsed = IcsCalendarClient.ParseIcs(icsText, id);
+            string? calName = IcsCalendarClient.ExtractCalendarName(icsText);
+            string host = new Uri(normalizedUrl).Host;
+            string display = !string.IsNullOrWhiteSpace(calName) ? calName : host;
+            string rawAlias = MakeCompactAlias(!string.IsNullOrWhiteSpace(calName) ? calName : "WebCal", "WebCal");
+
+            var cal = new ConnectedCalendar
+            {
+                Id = id,
+                Provider = CalendarProvider.IcsUrl,
+                AccountEmail = display,
+                RemoteCalendarId = string.Empty,
+                SourceUrl = normalizedUrl,
+                Alias = BuildUniqueAlias(rawAlias),
+                ColorHex = NextUnusedColor("#2DD4BF"),
+                Visible = true,
+                DefaultTarget = false,
+                IsReadOnly = true,
+                LastSyncedUtc = DateTime.UtcNow
+            };
+
+            _settings.Calendars.Add(cal);
+            lock (_sync)
+            {
+                _events = DeduplicateEvents(_events.Concat(parsed));
+            }
+            SettingsManager.Save(_settings);
+            SaveCache();
+            EventsChanged?.Invoke();
+            return cal;
+        }
+
+        public ConnectedCalendar ImportLocalIcsFile(string sourceFilePath)
+        {
+            if (string.IsNullOrWhiteSpace(sourceFilePath) || !File.Exists(sourceFilePath))
+                throw new FileNotFoundException("Selected .ics file was not found.");
+
+            string icsText = File.ReadAllText(sourceFilePath);
+            IcsCalendarClient.ValidateIcsText(icsText);
+
+            string id = "ics-file-" + Guid.NewGuid().ToString("N").Substring(0, 8);
+            var parsed = IcsCalendarClient.ParseIcs(icsText, id);
+
+            Directory.CreateDirectory(SettingsManager.ActiveImportsDir);
+            string destFile = Path.Combine(SettingsManager.ActiveImportsDir, $"{id}.ics");
+            File.Copy(sourceFilePath, destFile, overwrite: true);
+
+            string fileName = Path.GetFileName(sourceFilePath);
+            string baseName = Path.GetFileNameWithoutExtension(sourceFilePath);
+            string rawAlias = MakeCompactAlias(baseName, "ICS");
+
+            var cal = new ConnectedCalendar
+            {
+                Id = id,
+                Provider = CalendarProvider.IcsFile,
+                AccountEmail = fileName,
+                RemoteCalendarId = string.Empty,
+                LocalIcsPath = $"imports/{id}.ics",
+                Alias = BuildUniqueAlias(rawAlias),
+                ColorHex = NextUnusedColor("#FBBF24"),
+                Visible = true,
+                DefaultTarget = false,
+                IsReadOnly = true,
+                LastSyncedUtc = DateTime.UtcNow
+            };
+
+            _settings.Calendars.Add(cal);
+            lock (_sync)
+            {
+                _events = DeduplicateEvents(_events.Concat(parsed));
+            }
+            SettingsManager.Save(_settings);
+            SaveCache();
+            EventsChanged?.Invoke();
+            return cal;
+        }
+
         public void DisconnectCalendar(string calendarId)
         {
+            var removed = _settings.Calendars.FirstOrDefault(c => string.Equals(c.Id, calendarId, StringComparison.OrdinalIgnoreCase));
             _vault.Remove(calendarId);
             _settings.Calendars.RemoveAll(c => string.Equals(c.Id, calendarId, StringComparison.OrdinalIgnoreCase));
-            if (_settings.Calendars.Count == 0)
+
+            if (removed != null && !string.IsNullOrWhiteSpace(removed.LocalIcsPath))
             {
-                _settings.Calendars.Add(new ConnectedCalendar
+                try
+                {
+                    string baseDir = Path.GetFullPath(SettingsManager.ActiveDataDir);
+                    string fullPath = Path.GetFullPath(Path.Combine(baseDir, removed.LocalIcsPath));
+                    if (fullPath.StartsWith(baseDir, StringComparison.OrdinalIgnoreCase) && File.Exists(fullPath))
+                        File.Delete(fullPath);
+                }
+                catch { }
+            }
+
+            if (!_settings.Calendars.Any(c => !c.IsReadOnly))
+            {
+                _settings.Calendars.Insert(0, new ConnectedCalendar
                 {
                     Id = "local-primary",
                     Provider = CalendarProvider.Local,
@@ -252,11 +398,15 @@ namespace CalQuick
                     Alias = "Local",
                     ColorHex = "#60CDFF",
                     Visible = true,
-                    DefaultTarget = true
+                    DefaultTarget = true,
+                    IsReadOnly = false
                 });
             }
-            if (!_settings.Calendars.Any(c => c.DefaultTarget))
-                _settings.Calendars[0].DefaultTarget = true;
+            if (!_settings.Calendars.Any(c => !c.IsReadOnly && c.DefaultTarget))
+            {
+                var firstWritable = _settings.Calendars.First(c => !c.IsReadOnly);
+                firstWritable.DefaultTarget = true;
+            }
 
             lock (_sync)
             {
@@ -274,6 +424,21 @@ namespace CalQuick
 
         public async Task<CalendarEvent> CreateEventAsync(ParsedScheduleDraft draft)
         {
+            var writableIds = new HashSet<string>(
+                _settings.Calendars.Where(c => !c.IsReadOnly).Select(c => c.Id),
+                StringComparer.OrdinalIgnoreCase);
+
+            var cleanTargetIds = draft.TargetCalendarIds
+                .Where(id => writableIds.Contains(id))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            if (cleanTargetIds.Count == 0)
+            {
+                var fallback = _settings.Calendars.FirstOrDefault(c => !c.IsReadOnly && c.DefaultTarget)
+                               ?? _settings.Calendars.FirstOrDefault(c => !c.IsReadOnly);
+                if (fallback != null) cleanTargetIds.Add(fallback.Id);
+            }
+
             DateTime startLocal = draft.IsAllDay
                 ? draft.TargetDate.Date
                 : draft.TargetDate.Date.AddMinutes(draft.StartMinutes ?? 9 * 60);
@@ -288,7 +453,7 @@ namespace CalQuick
                 StartLocal = startLocal,
                 EndLocal = endLocal,
                 IsAllDay = draft.IsAllDay,
-                CalendarIds = draft.TargetCalendarIds.Distinct(StringComparer.OrdinalIgnoreCase).ToList()
+                CalendarIds = cleanTargetIds
             };
 
             // Optimistic local insert for instant UI response
@@ -373,6 +538,11 @@ namespace CalQuick
 
         public async Task DeleteEventAsync(CalendarEvent ev)
         {
+            var calSnapshot = _settings.Calendars.ToList();
+            bool allReadOnly = ev.CalendarIds.Count > 0 && ev.CalendarIds.All(cid =>
+                calSnapshot.FirstOrDefault(c => string.Equals(c.Id, cid, StringComparison.OrdinalIgnoreCase))?.IsReadOnly == true);
+            if (allReadOnly) return;
+
             List<KeyValuePair<string, string>> remoteRefs;
             lock (_sync)
             {
@@ -382,7 +552,6 @@ namespace CalQuick
             SaveCache();
             EventsChanged?.Invoke();
 
-            var calSnapshot = _settings.Calendars.ToList();
             var tasks = new List<Task>();
             foreach (var kv in remoteRefs)
             {
@@ -406,7 +575,7 @@ namespace CalQuick
             if (tasks.Count > 0) await Task.WhenAll(tasks);
         }
 
-        public async Task SyncAllAsync(CancellationToken ct = default)
+        public async Task SyncAllAsync(CancellationToken ct = default, bool forceIcsRefresh = false)
         {
             if (_disposed) return;
             if (Interlocked.CompareExchange(ref _isSyncingFlag, 1, 0) != 0) return;
@@ -414,11 +583,20 @@ namespace CalQuick
             try
             {
                 var allCalsSnapshot = _settings.Calendars.ToList();
-                var cloudCals = allCalsSnapshot.Where(c => c.Provider != CalendarProvider.Local).ToList();
-                if (cloudCals.Count == 0)
+                var oauthCals = allCalsSnapshot
+                    .Where(c => c.Provider is CalendarProvider.Outlook or CalendarProvider.Google)
+                    .ToList();
+                var remoteIcsCals = allCalsSnapshot
+                    .Where(c => (c.Provider is CalendarProvider.Holidays or CalendarProvider.IcsUrl) && !string.IsNullOrWhiteSpace(c.SourceUrl))
+                    .ToList();
+                var dueIcsCals = remoteIcsCals
+                    .Where(c => forceIcsRefresh || !c.LastSyncedUtc.HasValue || (DateTime.UtcNow - c.LastSyncedUtc.Value) >= TimeSpan.FromHours(6))
+                    .ToList();
+
+                if (oauthCals.Count == 0 && dueIcsCals.Count == 0)
                 {
                     _lastSyncedUtc = DateTime.UtcNow;
-                    SyncStatusChanged?.Invoke("Local");
+                    SyncStatusChanged?.Invoke(remoteIcsCals.Count > 0 ? "Synced" : "Local");
                     return;
                 }
 
@@ -428,11 +606,11 @@ namespace CalQuick
                 DateTime endUtc = DateTime.UtcNow.AddDays(95);
 
                 var fetchedAll = new List<CalendarEvent>();
-                var succeededCloudIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                var succeededRemoteIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 bool anyTransientError = false;
-                bool anyAuthChanged = false;
+                bool anySettingsChanged = false;
 
-                foreach (var cal in cloudCals)
+                foreach (var cal in oauthCals)
                 {
                     bool prevReconnect = cal.NeedsReconnect;
                     try
@@ -441,7 +619,7 @@ namespace CalQuick
                         if (string.IsNullOrEmpty(access))
                         {
                             cal.NeedsReconnect = true;
-                            if (cal.NeedsReconnect != prevReconnect) anyAuthChanged = true;
+                            if (cal.NeedsReconnect != prevReconnect) anySettingsChanged = true;
                             continue;
                         }
 
@@ -450,19 +628,20 @@ namespace CalQuick
                             : await _google.FetchEventsAsync(access, cal.Id, cal.RemoteCalendarId, startUtc, endUtc, linked.Token);
 
                         cal.NeedsReconnect = false;
-                        if (cal.NeedsReconnect != prevReconnect) anyAuthChanged = true;
-                        succeededCloudIds.Add(cal.Id);
+                        cal.LastSyncedUtc = DateTime.UtcNow;
+                        if (cal.NeedsReconnect != prevReconnect) anySettingsChanged = true;
+                        succeededRemoteIds.Add(cal.Id);
                         fetchedAll.AddRange(list);
                     }
                     catch (OAuthAuthException)
                     {
                         cal.NeedsReconnect = true;
-                        if (cal.NeedsReconnect != prevReconnect) anyAuthChanged = true;
+                        if (cal.NeedsReconnect != prevReconnect) anySettingsChanged = true;
                     }
                     catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.Unauthorized)
                     {
                         cal.NeedsReconnect = true;
-                        if (cal.NeedsReconnect != prevReconnect) anyAuthChanged = true;
+                        if (cal.NeedsReconnect != prevReconnect) anySettingsChanged = true;
                     }
                     catch (OperationCanceledException) when (_disposed || ct.IsCancellationRequested)
                     {
@@ -475,16 +654,45 @@ namespace CalQuick
                     }
                 }
 
-                if (anyAuthChanged)
+                foreach (var cal in dueIcsCals)
+                {
+                    try
+                    {
+                        string icsText = await _ics.FetchIcsTextAsync(cal.SourceUrl, linked.Token);
+                        var list = IcsCalendarClient.ParseIcs(icsText, cal.Id);
+                        cal.NeedsReconnect = false;
+                        cal.LastSyncedUtc = DateTime.UtcNow;
+                        anySettingsChanged = true;
+                        succeededRemoteIds.Add(cal.Id);
+                        fetchedAll.AddRange(list);
+                    }
+                    catch (OperationCanceledException) when (_disposed || ct.IsCancellationRequested)
+                    {
+                        return;
+                    }
+                    catch
+                    {
+                        // Keep previously cached Holiday/ICS events on offline/parse error
+                        anyTransientError = true;
+                    }
+                }
+
+                if (anySettingsChanged)
                     SettingsManager.Save(_settings);
 
                 var localOnlyIds = new HashSet<string>(
-                    allCalsSnapshot.Where(c => c.Provider == CalendarProvider.Local).Select(c => c.Id),
+                    allCalsSnapshot
+                        .Where(c => c.Provider is CalendarProvider.Local or CalendarProvider.IcsFile)
+                        .Select(c => c.Id),
+                    StringComparer.OrdinalIgnoreCase);
+
+                var readOnlyIds = new HashSet<string>(
+                    allCalsSnapshot.Where(c => c.IsReadOnly).Select(c => c.Id),
                     StringComparer.OrdinalIgnoreCase);
 
                 lock (_sync)
                 {
-                    _events = MergeSyncedEvents(_events, fetchedAll, localOnlyIds, succeededCloudIds);
+                    _events = MergeSyncedEvents(_events, fetchedAll, localOnlyIds, succeededRemoteIds, readOnlyIds);
                 }
 
                 _lastSyncedUtc = DateTime.UtcNow;
@@ -508,7 +716,8 @@ namespace CalQuick
             IEnumerable<CalendarEvent> existingEvents,
             IEnumerable<CalendarEvent> fetchedCloudEvents,
             ISet<string> localCalendarIds,
-            ISet<string> succeededCloudCalendarIds)
+            ISet<string> succeededCloudCalendarIds,
+            ISet<string>? readOnlyCalendarIds = null)
         {
             var preserved = new List<CalendarEvent>();
             foreach (var ev in existingEvents)
@@ -517,10 +726,11 @@ namespace CalQuick
                 foreach (string cid in ev.CalendarIds)
                 {
                     bool isLocal = localCalendarIds.Contains(cid);
-                    bool cloudSucceeded = succeededCloudCalendarIds.Contains(cid);
-                    bool isPendingUpload = !isLocal && !ev.RemoteEventIds.ContainsKey(cid);
+                    bool remoteSucceeded = succeededCloudCalendarIds.Contains(cid);
+                    bool isReadOnly = readOnlyCalendarIds != null && readOnlyCalendarIds.Contains(cid);
+                    bool isPendingUpload = !isLocal && !isReadOnly && !ev.RemoteEventIds.ContainsKey(cid);
 
-                    if (isLocal || !cloudSucceeded || isPendingUpload)
+                    if (isLocal || !remoteSucceeded || isPendingUpload)
                         keepCalIds.Add(cid);
                 }
 
@@ -634,6 +844,19 @@ namespace CalQuick
                 bool hasLocalEvents = _events.Any(e => e.CalendarIds.Contains(local.Id, StringComparer.OrdinalIgnoreCase));
                 if (!hasLocalEvents) _settings.Calendars.Remove(local);
             }
+        }
+
+        private static string MakeCompactAlias(string? raw, string fallback)
+        {
+            string s = (raw ?? string.Empty).Trim();
+            if (string.IsNullOrWhiteSpace(s)) return fallback;
+            // Take first word if overly long, otherwise trim to 12 chars
+            if (s.Length > 12)
+            {
+                string first = s.Split(new[] { ' ', '-', '_', '.' }, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? s;
+                s = first.Length <= 12 ? first : first.Substring(0, 12);
+            }
+            return string.IsNullOrWhiteSpace(s) ? fallback : s;
         }
 
         private string BuildUniqueAlias(string baseAlias)

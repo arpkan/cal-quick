@@ -11,8 +11,8 @@
     <RootNamespace>CalQuick</RootNamespace>
     <AssemblyTitle>CalQuick</AssemblyTitle>
     <Product>CalQuick</Product>
-    <Version>1.1.0</Version>
-    <Description>Lightweight native Windows 11 floating month calendar widget with natural-text quick-add and 2-way Outlook.com + Google Calendar sync.</Description>
+    <Version>1.5.0</Version>
+    <Description>Lightweight native Windows 11 floating month calendar widget with natural-text quick-add, 2-way Outlook.com + Google Calendar sync, and zero-OAuth Holidays &amp; .ics calendars.</Description>
     <ApplicationIcon>assets\calquick.ico</ApplicationIcon>
     <RuntimeIdentifiers>win-arm64;win-x64</RuntimeIdentifiers>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>

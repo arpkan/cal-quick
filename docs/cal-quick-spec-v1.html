@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CalQuick — Specification v1.3</title>
+  <title>CalQuick — Specification v1.5</title>
   <style>
     :root {
       color-scheme: dark light;
@@ -220,14 +220,14 @@
 <body>
   <div class="container">
     <header>
-      <h1>CalQuick — Specification v1.3</h1>
+      <h1>CalQuick — Specification v1.5</h1>
       <div class="badges">
-        <span class="badge success"><strong>Status:</strong> Complete Standalone Specification (v1.3)</span>
+        <span class="badge success"><strong>Status:</strong> Complete Standalone Specification (v1.5)</span>
         <span class="badge accent"><strong>Target:</strong> Windows 11 Native ARM64 &amp; x64</span>
         <span class="badge"><strong>Stack:</strong> C# + WPF (.NET 8)</span>
         <span class="badge"><strong>Design Family:</strong> AudioRoute &amp; CamTune Suite</span>
-        <span class="badge"><strong>Updated:</strong> 2026-12-26</span>
-        <a class="nav-link primary" href="./cal-quick-ui-v1.html">Interactive UI Design v1.3 →</a>
+        <span class="badge"><strong>Updated:</strong> 2026-12-27</span>
+        <a class="nav-link primary" href="./cal-quick-ui-v1.html">Interactive UI Design v1.5 →</a>
       </div>
     </header>
 
@@ -254,7 +254,7 @@
       </p>
       <ol>
         <li><strong>Ultra-Compact Month Glance (~294 px tall):</strong> An always-on-top floating Month grid with color-coded event dots and an integrated 1-line Quick-Add bar that occupies minimal desktop space.</li>
-        <li><strong>Multi-Account 2-Way Sync (Outlook.com + Google Calendar):</strong> Connect one or more <strong>Outlook.com</strong> (Microsoft Graph) and <strong>Google Calendar</strong> accounts simultaneously—read unified schedules, create events on a single calendar or <strong>multiple calendars at once</strong> (with automatic dual-dot deduplication in the Day Agenda), and delete with 4.5 s Undo.</li>
+        <li><strong>Multi-Account 2-Way Sync + Read-Only Holidays &amp; External <code>.ics</code> Calendars:</strong> Connect one or more <strong>Outlook.com</strong> (Microsoft Graph) and <strong>Google Calendar</strong> accounts simultaneously—plus zero-OAuth <strong>Country Public Holidays</strong> (1-click presets), <strong>External <code>.ics</code> / <code>webcal://</code> URL subscriptions</strong>, and <strong>local <code>.ics</code> file imports</strong>. Create events on a single writable calendar or <strong>multiple calendars at once</strong> (with automatic dual-dot deduplication in the Day Agenda), and delete with 4.5 s Undo.</li>
         <li><strong>Instant Natural-Text Quick-Add + Live Preview Card:</strong> Type naturally (e.g., <code>Dentist 14:30 1h @google</code> or <code>Meeting 20mins @both</code>) to see a zero-shift floating Event Card Preview right above the input—confirming parsed date, time range, duration, and target calendars before pressing <code>Enter</code>, with 1-tap or mouse-wheel adjustment when you prefer tapping over typing.</li>
         <li><strong>Strict Zero-Shift Layout:</strong> Opening the side-docked Day Agenda drawer, typing into Quick-Add, or switching to Settings never moves the Month grid under the user's pointer or finger (<code>DeltaX_month = 0 px</code>, <code>DeltaY = 0 px</code>).</li>
       </ol>
@@ -281,7 +281,7 @@
           </tr>
           <tr>
             <td><strong>Calendar APIs &amp; Security</strong></td>
-            <td>Direct HTTPS REST via <code>HttpClient</code> to <strong>Microsoft Graph API v1.0</strong> (Outlook.com personal accounts) and <strong>Google Calendar API v3</strong>. Authentication uses standard <strong>OAuth 2.0 Authorization Code + PKCE</strong> over a local loopback listener (<code>http://localhost:&lt;ephemeral-port&gt;/</code>) with refresh tokens encrypted at rest via Win32 DPAPI (<code>crypt32.dll</code> <code>CryptProtectData</code>, CurrentUser scope) with zero third-party NuGet dependencies.</td>
+            <td>Direct HTTPS REST via <code>HttpClient</code> to <strong>Microsoft Graph API v1.0</strong> (Outlook.com personal accounts) and <strong>Google Calendar API v3</strong>, plus a zero-dependency RFC 5545 <strong><code>.ics</code> (iCalendar) parser</strong> powering 1-click Country Public Holidays, external <code>.ics</code>/<code>webcal://</code> URL subscriptions, and local <code>.ics</code> file imports (zero OAuth/API keys required for read-only feeds). Cloud 2-way auth uses standard <strong>OAuth 2.0 Authorization Code + PKCE</strong> over a local loopback listener (<code>http://localhost:&lt;ephemeral-port&gt;/</code>) with refresh tokens encrypted at rest via Win32 DPAPI (<code>crypt32.dll</code> <code>CryptProtectData</code>, CurrentUser scope) with zero third-party NuGet dependencies.</td>
           </tr>
         </tbody>
       </table>
@@ -366,7 +366,7 @@
         <li><strong>Unified Chronological Event List (Multi-Calendar Deduplication):</strong>
           <ul>
             <li>Lists all-day events first followed by timed events sorted by start time inside a slim vertical <code>ScrollViewer</code>.</li>
-            <li>Each row displays the calendar color dot(s), event title (<code>CharacterEllipsis</code>), tabular time range + duration (e.g., <code>14:30–15:30 · 1h</code> or <code>All day</code>), and a subtle <code>×</code> delete button on hover/focus.</li>
+            <li>Each row displays the calendar color dot(s), event title (<code>CharacterEllipsis</code>), tabular time range + duration (e.g., <code>14:30–15:30 · 1h</code> or <code>All day</code>), and a subtle <code>×</code> delete button on hover/focus. Events belonging exclusively to <strong>read-only calendars</strong> (Country Holidays, external <code>.ics</code> subscriptions, or imported <code>.ics</code> files) omit the delete <code>×</code> button and display a subtle muted <code>Holiday</code> / <code>ICS</code> source tag instead so they cannot be deleted accidentally.</li>
             <li><strong>Multi-Calendar Deduplication:</strong> Events created simultaneously across multiple calendars (or matching an exact local <code>LinkedEventGroup</code>) render as <strong>one clean row with multiple color dots</strong> (e.g., <code>● ●</code> cyan + mint) instead of duplicate rows. Deleting a linked event removes it from all linked calendars with a single <code>4.5 s</code> Undo toast.</li>
           </ul>
         </li>
@@ -428,7 +428,7 @@
         <li><strong>Floating Style 1 Event Card Preview (Layered in Root <code>Grid</code>, <code>DeltaH = 0 px</code>):</strong>
           <ul>
             <li><strong>Left Color Bar (<code>3 px</code>):</strong> Solid calendar accent color when targeting 1 calendar, or a smooth vertical multi-color gradient (e.g., <code>BrushAccent</code> → <code>BrushSuccess</code>) when targeting 2+ calendars simultaneously.</li>
-            <li><strong>Row 1 — Parsed Title + Single Smart Calendar Pill:</strong> Displays the clean stripped event title (<code>CharacterEllipsis</code>) with generous horizontal room on the left, paired with <strong>one compact Calendar Pill</strong> on the right:
+            <li><strong>Row 1 — Parsed Title + Single Smart Calendar Pill (Writable Calendars Only):</strong> Displays the clean stripped event title (<code>CharacterEllipsis</code>) with generous horizontal room on the left, paired with <strong>one compact Calendar Pill</strong> on the right. Read-only calendars (<code>IsReadOnly = true</code>, such as Country Holidays, external <code>.ics</code> URL subscriptions, and imported <code>.ics</code> files) are <strong>automatically excluded</strong> from the pill, <code>@all</code>, and <code>@both</code> so Quick-Add never attempts to write events to read-only feeds:
               <ul>
                 <li><strong>1 connected calendar:</strong> Static subtle dot + alias pill.</li>
                 <li><strong>2 connected calendars (e.g., Outlook + Google):</strong> 1-tap click cycles cleanly through <code>● Outlook</code> (cyan) → <code>● Google</code> (mint) → <code>●● All</code> (dual colored dots + cyan-to-mint left border gradient).</li>
@@ -467,15 +467,26 @@
         <li><strong>Top Navigation Bar:</strong> Left <code>← Back</code> button, centered <code>SETTINGS</code> micro-title, matching AudioRoute and CamTune.</li>
         <li><strong>Connected Calendars &amp; Aliases Card (Multi-Account):</strong>
           <ul>
-            <li>Supports <strong>multiple Outlook.com and Google Calendar accounts</strong> (plus an offline Local calendar on first run). Each connected calendar row provides:
+            <li>Supports <strong>multiple Outlook.com and Google Calendar accounts</strong> (plus an offline Local calendar on first run) as well as <strong>zero-OAuth read-only Holiday &amp; <code>.ics</code> calendars</strong>. <strong>Strict Zero-Shift Settings Rule:</strong> every action panel inside Connected Calendars (<code>+ Outlook</code>, <code>+ Google</code>, <code>+ Holidays / ICS</code>, and the 8-color dot picker) opens as a <strong>floating popover overlay with a subtle click-away scrim</strong> inside <code>_monthCard</code>'s root overlay <code>Grid</code> (identical to CamTune's Save Preset popover)—never pushing lower Settings sections downward (<code>DeltaY = 0 px</code>). Each connected calendar row provides:
               <ol>
                 <li>Color-matched square visibility checkbox (show/hide events on Month grid &amp; Day Agenda).</li>
-                <li>Clickable <strong>Calendar Dot Color Swatch</strong> button — expands a compact inline 1-row <strong>8-color Fluent swatch bar</strong> directly beneath that calendar (<code>Cyan #60CDFF</code>, <code>Azure #3B82F6</code>, <code>Mint #34D399</code>, <code>Teal #2DD4BF</code>, <code>Violet #A78BFA</code>, <code>Berry #F472B6</code>, <code>Coral #FB7185</code>, <code>Amber #FBBF24</code> — tuned for both Dark &amp; Light themes). Picking a swatch persists immediately and updates the month grid dots, connected-calendar legend, agenda drawer, and Quick-Add accent live.</li>
-                <li>Account / calendar email + provider subtitle (e.g., <code>you@outlook.com · Outlook</code>).</li>
-                <li>Compact editable <strong>Alias</strong> text box (<code>62 px</code>, <code>MaxLength = 12</code>, used on Quick-Add pill, connected-calendars legend, and <code>@alias</code> parsing) + default-target star toggle (pre-selected in Quick-Add) + disconnect <code>×</code> button.</li>
+                <li>Clickable <strong>Calendar Dot Color Swatch</strong> button — opens a compact <strong>zero-shift floating 8-color Fluent swatch popover</strong> (<code>Cyan #60CDFF</code>, <code>Azure #3B82F6</code>, <code>Mint #34D399</code>, <code>Teal #2DD4BF</code>, <code>Violet #A78BFA</code>, <code>Berry #F472B6</code>, <code>Coral #FB7185</code>, <code>Amber #FBBF24</code> — tuned for both Dark &amp; Light themes). Picking a swatch closes the popover, persists immediately, and updates the month grid dots, connected-calendar legend, agenda drawer, and Quick-Add accent live.</li>
+                <li>Account / calendar name + provider subtitle (e.g., <code>you@outlook.com · Outlook</code>, <code>Germany Public Holidays · Holidays (Read-only)</code>, <code>team.ics · ICS File (Read-only)</code>).</li>
+                <li>Compact editable <strong>Alias</strong> text box (<code>62 px</code>, <code>MaxLength = 12</code>, used on Quick-Add pill, connected-calendars legend, and <code>@alias</code> parsing) + default-target star toggle (shown on writable calendars only; lock badge on read-only Holiday/ICS rows) + disconnect <code>×</code> button.</li>
               </ol>
             </li>
-            <li>Action row at bottom of card: <strong><code>+ Outlook.com</code></strong> and <strong><code>+ Google Cal</code></strong> buttons launching the system browser OAuth 2.0 PKCE loopback sign-in flow, plus a collapsible <strong><code>▸ OAuth Client IDs (Outlook / Google)</code></strong> setup drawer for configuring desktop Client IDs.</li>
+            <li><strong>Add Calendar Action Row (Zero-Shift Floating Popovers):</strong>
+              <ul>
+                <li><strong><code>+ Outlook</code></strong> &amp; <strong><code>+ Google</code></strong>: Open a compact <strong>zero-shift floating Connect Account popover</strong> (pre-filled with any saved OAuth Client ID/Secret so users can edit/paste once and click <em>Sign in with Browser</em>, or connect immediately in 1 click when already configured — zero accordion expansion pushing Settings down).</li>
+                <li><strong><code>+ Holidays / ICS</code></strong>: Opens a compact <strong>zero-shift floating Holidays &amp; ICS popover</strong> powered by the unified RFC 5545 <code>.ics</code> engine (zero OAuth, zero API keys, dismiss via click-away scrim, <code>✕</code>, or <code>Esc</code>):
+                  <ol>
+                    <li><strong>1-Click Country Public Holidays:</strong> Quick-add pills covering 200+ countries (pinned top presets: <code>Germany (DE)</code>, <code>Thailand (TH)</code>, <code>United States (US)</code>, <code>United Kingdom (GB)</code>, <code>Japan (JP)</code>, <code>Singapore (SG)</code>) backed by Google's reliable public holiday <code>.ics</code> feeds. Clicking a country immediately adds it as a read-only calendar with its own alias (e.g., <code>DE</code>, <code>TH</code>) and Fluent dot color.</li>
+                    <li><strong>External <code>.ics</code> / <code>webcal://</code> URL Subscription:</strong> Paste any public or private <code>.ics</code> / <code>webcal://</code> feed URL (regional state holidays, school/team/sports schedules, Apple iCloud, or read-only Outlook/Google secret ICS links) + <code>Add URL</code>; auto-syncs in the background and caches locally.</li>
+                    <li><strong>Import Local <code>.ics</code> File…:</strong> Opens a native file dialog (<code>*.ics</code>) to import a downloaded holiday calendar, event invite, or exported schedule as its own offline read-only calendar (stored in local cache/data folder; removable anytime in 1 click via <code>×</code> without polluting personal events).</li>
+                  </ol>
+                </li>
+              </ul>
+            </li>
           </ul>
         </li>
         <li><strong>General Toggles (Fluent Pill Toggle Switches, <code>38×20</code>, AudioRoute/CamTune off-track contrast):</strong>
@@ -622,10 +633,10 @@
             <td>Auth/sync error indicator &amp; Quit App text</td>
           </tr>
           <tr>
-            <td><code>BrushPopoverBg</code> / <code>BrushToastBg</code></td>
-            <td><span class="swatch" style="background:#1A1F2C"></span><code>#FA1A1F2C</code> / <code>#F5162A38</code></td>
-            <td><span class="swatch" style="background:#FFFFFF"></span><code>#FAFFFFFF</code> / <code>#F5182230</code></td>
-            <td>Floating Style 1 Event Card Preview &amp; Undo toast overlay</td>
+            <td><code>BrushPopoverBg</code> / <code>BrushScrimBg</code> / <code>BrushToastBg</code></td>
+            <td><span class="swatch" style="background:#1A1F2C"></span><code>#FA1A1F2C</code> / <code>#8F090C12</code> / <code>#F5162A38</code></td>
+            <td><span class="swatch" style="background:#FFFFFF"></span><code>#FAFFFFFF</code> / <code>#470F172A</code> / <code>#F5182230</code></td>
+            <td>Floating Style 1 Preview, zero-shift Settings overlay scrim + popovers (CamTune parity), &amp; Undo toast</td>
           </tr>
         </tbody>
       </table>
@@ -656,27 +667,33 @@
           <text x="357" y="67" text-anchor="middle" fill="var(--muted)" font-size="11.5">Async Poll · Multi-Post · Dedup</text>
 
           <rect x="258" y="140" width="198" height="72" rx="10" fill="var(--surface)" stroke="var(--warning)" stroke-width="1.5" />
-          <text x="357" y="166" text-anchor="middle" fill="var(--text)" font-size="12.5" font-weight="600">OAuthLoopbackService</text>
-          <text x="357" y="185" text-anchor="middle" fill="var(--muted)" font-size="11.5">Browser PKCE + 127.0.0.1</text>
+          <text x="357" y="164" text-anchor="middle" fill="var(--text)" font-size="12" font-weight="600">OAuthLoopbackService &amp;</text>
+          <text x="357" y="182" text-anchor="middle" fill="var(--muted)" font-size="11">IcsCalendarClient (RFC 5545)</text>
+          <text x="357" y="198" text-anchor="middle" fill="var(--muted)" font-size="10.5">localhost PKCE · Holidays / .ics</text>
 
-          <rect x="510" y="16" width="256" height="58" rx="10" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.5" />
-          <text x="638" y="40" text-anchor="middle" fill="var(--text)" font-size="12.5" font-weight="600">Microsoft Graph API v1.0</text>
-          <text x="638" y="58" text-anchor="middle" fill="var(--muted)" font-size="11.5">Outlook.com &amp; M365 Calendars</text>
+          <rect x="510" y="12" width="256" height="46" rx="10" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.5" />
+          <text x="638" y="33" text-anchor="middle" fill="var(--text)" font-size="12" font-weight="600">Microsoft Graph API v1.0</text>
+          <text x="638" y="49" text-anchor="middle" fill="var(--muted)" font-size="10.5">Outlook.com Personal Calendars</text>
 
-          <rect x="510" y="92" width="256" height="58" rx="10" fill="var(--surface)" stroke="var(--success)" stroke-width="1.5" />
-          <text x="638" y="116" text-anchor="middle" fill="var(--text)" font-size="12.5" font-weight="600">Google Calendar API v3</text>
-          <text x="638" y="134" text-anchor="middle" fill="var(--muted)" font-size="11.5">Primary &amp; Sub-Calendars</text>
+          <rect x="510" y="68" width="256" height="46" rx="10" fill="var(--surface)" stroke="var(--success)" stroke-width="1.5" />
+          <text x="638" y="89" text-anchor="middle" fill="var(--text)" font-size="12" font-weight="600">Google Calendar API v3</text>
+          <text x="638" y="105" text-anchor="middle" fill="var(--muted)" font-size="10.5">Primary &amp; Sub-Calendars</text>
 
-          <rect x="510" y="168" width="256" height="50" rx="10" fill="var(--surface)" stroke="var(--border)" stroke-width="1.5" />
-          <text x="638" y="190" text-anchor="middle" fill="var(--text)" font-size="12" font-weight="600">Portable Disk Storage</text>
-          <text x="638" y="207" text-anchor="middle" fill="var(--muted)" font-size="11">settings.json · cache.json · tokens.bin</text>
+          <rect x="510" y="124" width="256" height="46" rx="10" fill="var(--surface)" stroke="var(--warning)" stroke-width="1.5" />
+          <text x="638" y="145" text-anchor="middle" fill="var(--text)" font-size="12" font-weight="600">Public Holidays &amp; .ics Feeds</text>
+          <text x="638" y="161" text-anchor="middle" fill="var(--muted)" font-size="10.5">https / webcal · Local .ics Files</text>
+
+          <rect x="510" y="180" width="256" height="46" rx="10" fill="var(--surface)" stroke="var(--border)" stroke-width="1.5" />
+          <text x="638" y="200" text-anchor="middle" fill="var(--text)" font-size="12" font-weight="600">Portable Disk Storage</text>
+          <text x="638" y="216" text-anchor="middle" fill="var(--muted)" font-size="10.5">settings.json · cache.json · tokens.bin · imports\</text>
 
           <path d="M 204 55 L 256 55" fill="none" stroke="#60cdff" stroke-width="1.6" marker-end="url(#arrow)" />
           <path d="M 108 140 L 108 92" fill="none" stroke="#60cdff" stroke-width="1.5" marker-end="url(#arrow)" />
           <path d="M 357 140 L 357 92" fill="none" stroke="#fbbf24" stroke-width="1.5" marker-end="url(#arrow)" />
-          <path d="M 456 46 L 508 46" fill="none" stroke="#60cdff" stroke-width="1.6" marker-end="url(#arrow)" />
-          <path d="M 456 68 L 508 116" fill="none" stroke="#6ee7b7" stroke-width="1.6" marker-end="url(#arrow)" />
-          <path d="M 456 184 L 508 191" fill="none" stroke="#9aa3b5" stroke-width="1.5" marker-end="url(#arrow)" />
+          <path d="M 456 36 L 508 36" fill="none" stroke="#60cdff" stroke-width="1.6" marker-end="url(#arrow)" />
+          <path d="M 456 64 L 508 90" fill="none" stroke="#6ee7b7" stroke-width="1.6" marker-end="url(#arrow)" />
+          <path d="M 456 158 L 508 148" fill="none" stroke="#fbbf24" stroke-width="1.5" marker-end="url(#arrow)" />
+          <path d="M 456 196 L 508 202" fill="none" stroke="#9aa3b5" stroke-width="1.5" marker-end="url(#arrow)" />
         </svg>
       </div>
 
@@ -684,8 +701,33 @@
       <ul>
         <li><strong>Microsoft Outlook.com Personal Accounts (Microsoft Graph):</strong> Targets free personal Microsoft accounts (<code>@outlook.com</code>, <code>@hotmail.com</code>, <code>@live.com</code>) via authority <code>https://login.microsoftonline.com/consumers/oauth2/v2.0</code> (or <code>/common/oauth2/v2.0</code> if also supporting work/school accounts) using pure public-client PKCE (no client secret required, redirect URI <code>http://localhost</code>). Scopes: <code>offline_access Calendars.ReadWrite User.Read</code>. Endpoints: <code>GET /me/calendarView</code> (range window: prev month → +2 months), <code>POST /me/calendars/{id}/events</code>, <code>DELETE /me/events/{id}</code>.</li>
         <li><strong>Google Calendar API v3:</strong> Authority <code>https://accounts.google.com/o/oauth2/v2/auth</code> + token endpoint <code>https://oauth2.googleapis.com/token</code>, scopes <code>https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.calendarlist.readonly</code>, endpoints <code>GET /calendars/{id}/events</code> (<code>singleEvents=true</code>), <code>POST /calendars/{id}/events</code>, <code>DELETE /calendars/{id}/events/{eventId}</code>.</li>
-        <li><strong>Token Vault Security:</strong> Never store plaintext OAuth access or refresh tokens in <code>settings.json</code>. Serialize token records into <code>tokens.bin</code> encrypted with <code>ProtectedData.Protect(bytes, entropy, DataProtectionScope.CurrentUser)</code>. Refresh access tokens automatically 5 minutes before expiry; if a refresh token is revoked, mark that account with an inline <em>"Reconnect"</em> badge and red header status dot without crashing.</li>
-        <li><strong>Instant Startup &amp; Background Sync:</strong> Render the Month grid and Side Drawer immediately from local <code>cache.json</code> (&lt; 80 ms cold start), then sync incrementally in the background every <code>5 minutes</code> (and immediately on manual <code>↻</code> click or after adding/deleting an event).</li>
+        <li><strong>Token Vault Security:</strong> Never store plaintext OAuth access or refresh tokens in <code>settings.json</code>. Serialize token records into <code>tokens.bin</code> encrypted with Win32 DPAPI P/Invoke (<code>crypt32.dll</code> <code>CryptProtectData</code> / <code>CryptUnprotectData</code>, CurrentUser scope, zero third-party NuGet dependencies). Refresh access tokens automatically 5 minutes before expiry; if a refresh token is revoked, mark that account with an inline <em>"Reconnect"</em> badge and red header status dot without crashing.</li>
+        <li><strong>Unified <code>.ics</code> (iCalendar) Engine — Holidays, External URLs &amp; Local Files (Zero OAuth):</strong> A single lightweight RFC 5545 parser (<code>IcsCalendarClient.cs</code>, zero third-party dependencies) handles all three read-only sources:
+          <ul>
+            <li><strong>Pinned 1-Click Country Public Holiday Presets (Google Public Holiday <code>.ics</code> Feeds):</strong>
+              <ul>
+                <li>Germany (<code>DE</code>, <code>#FB7185</code>): <code>https://calendar.google.com/calendar/ical/en.german%23holiday%40group.v.calendar.google.com/public/basic.ics</code></li>
+                <li>Thailand (<code>TH</code>, <code>#FBBF24</code>): <code>https://calendar.google.com/calendar/ical/en.th%23holiday%40group.v.calendar.google.com/public/basic.ics</code></li>
+                <li>United States (<code>US</code>, <code>#A78BFA</code>): <code>https://calendar.google.com/calendar/ical/en.usa%23holiday%40group.v.calendar.google.com/public/basic.ics</code></li>
+                <li>United Kingdom (<code>UK</code>, <code>#3B82F6</code>): <code>https://calendar.google.com/calendar/ical/en.uk%23holiday%40group.v.calendar.google.com/public/basic.ics</code></li>
+                <li>Japan (<code>JP</code>, <code>#F472B6</code>): <code>https://calendar.google.com/calendar/ical/en.japanese%23holiday%40group.v.calendar.google.com/public/basic.ics</code></li>
+                <li>Singapore (<code>SG</code>, <code>#2DD4BF</code>): <code>https://calendar.google.com/calendar/ical/en.singapore%23holiday%40group.v.calendar.google.com/public/basic.ics</code></li>
+              </ul>
+            </li>
+            <li><strong>RFC 5545 Parser Requirements &amp; Edge Cases:</strong>
+              <ul>
+                <li>Normalize <code>webcal://</code> → <code>https://</code> and validate that downloaded/loaded text contains <code>BEGIN:VCALENDAR</code> (showing a friendly non-blocking toast on HTTP/parse error without deleting previously cached events).</li>
+                <li>Unfold RFC 5545 continuation lines (<code>\r\n </code> or <code>\r\n\t</code> → empty string) before scanning <code>BEGIN:VEVENT</code> … <code>END:VEVENT</code> blocks.</li>
+                <li>Unescape <code>SUMMARY</code> text sequences (<code>\,</code> → <code>,</code>, <code>\;</code> → <code>;</code>, <code>\\</code> → <code>\</code>, <code>\n</code> / <code>\N</code> → space).</li>
+                <li>Handle both all-day dates (<code>DTSTART;VALUE=DATE:YYYYMMDD</code>, treating RFC 5545 exclusive <code>DTEND</code> properly so a 1-day holiday like <code>20261225</code>–<code>20261226</code> renders only on Dec 25, while multi-day ranges expand across each covered day) and timed timestamps (<code>YYYYMMDDTHHMMSSZ</code> converted to local time, plus floating/<code>TZID</code> local timestamps).</li>
+                <li>Expand basic annual <code>RRULE:FREQ=YEARLY</code> events within the active sync window (current year − 1 through current year + 1) when an imported <code>.ics</code> file uses recurrence rules instead of pre-expanded instances.</li>
+              </ul>
+            </li>
+            <li><strong>External <code>.ics</code> / <code>webcal://</code> Refresh Cadence:</strong> Sync remote <code>.ics</code> feeds immediately on subscribe, on manual <code>↻ Sync</code>, and on a lightweight <code>6-hour</code> background interval (storing parsed events in <code>cache.json</code> for instant offline startup).</li>
+            <li><strong>Local <code>.ics</code> File Imports:</strong> Copy the selected <code>.ics</code> file to <code>imports/{calId}.ics</code> inside <code>ActiveDataDir</code> (next to <code>settings.json</code>) and parse immediately into <code>cache.json</code> so it works 100% offline; disconnecting via <code>×</code> removes both the calendar entry and its copied file in <code>imports\</code> cleanly.</li>
+          </ul>
+        </li>
+        <li><strong>Instant Startup &amp; Background Sync:</strong> Render the Month grid and Side Drawer immediately from local <code>cache.json</code> (&lt; 80 ms cold start), then sync incrementally in the background every <code>5 minutes</code> for cloud accounts (<code>6 hours</code> for remote <code>.ics</code> feeds, and immediately on manual <code>↻</code> click or after adding/deleting an event).</li>
         <li><strong>Offline Mode &amp; Local-Only Support:</strong> If no cloud account is connected yet (or network is offline), users can still test/use a local-only calendar or view cached cloud events cleanly with an unobtrusive <em>"Offline"</em> sync caption.</li>
       </ul>
 
@@ -699,12 +741,13 @@
         </thead>
         <tbody>
           <tr><td><code>src/App.cs</code></td><td>STA entry point, single-instance mutex &amp; wakeup event watcher, explicit-shutdown WPF lifecycle.</td></tr>
-          <tr><td><code>src/Models.cs</code></td><td>DTOs: <code>CalendarProvider</code> (<code>Outlook</code>, <code>Google</code>, <code>Local</code>), <code>ConnectedCalendar</code>, <code>CalendarEvent</code>, <code>LinkedEventGroup</code>, <code>ParsedScheduleDraft</code>, <code>WidgetSettings</code>.</td></tr>
+          <tr><td><code>src/Models.cs</code></td><td>DTOs: <code>CalendarProvider</code> (<code>Local</code>, <code>Outlook</code>, <code>Google</code>, <code>Holidays</code>, <code>IcsUrl</code>, <code>IcsFile</code>), <code>ConnectedCalendar</code> (with <code>IsReadOnly</code>, <code>SourceUrl</code>, <code>LocalIcsPath</code>), <code>CalendarEvent</code>, <code>ParsedScheduleDraft</code>, <code>WidgetSettings</code>.</td></tr>
           <tr><td><code>src/NaturalTimeParser.cs</code></td><td>Pure deterministic offline parser for 24h/12h times, ranges, durations, relative dates, quoted titles, and <code>@alias</code> / <code>@both</code> / <code>@all</code> calendar tags.</td></tr>
           <tr><td><code>src/OAuthLoopbackService.cs</code></td><td>PKCE <code>S256</code> code verifier/challenge generator, ephemeral <code>HttpListener</code> on <code>http://localhost:&lt;port&gt;/</code>, browser launch, and HTML completion page.</td></tr>
           <tr><td><code>src/TokenVault.cs</code></td><td>Zero-dependency Win32 DPAPI (<code>crypt32.dll</code> <code>CryptProtectData</code>/<code>CryptUnprotectData</code>) encrypted storage &amp; token lookup per connected account.</td></tr>
           <tr><td><code>src/OutlookCalendarClient.cs</code></td><td>Microsoft Graph REST client for listing calendars, fetching <code>calendarView</code>, creating, and deleting events.</td></tr>
           <tr><td><code>src/GoogleCalendarClient.cs</code></td><td>Google Calendar API v3 REST client for listing calendars, fetching expanded events, creating, and deleting events.</td></tr>
+          <tr><td><code>src/IcsCalendarClient.cs</code></td><td>Zero-dependency RFC 5545 <code>.ics</code> parser, <code>webcal://</code>/<code>https://</code> fetcher, local <code>.ics</code> file importer, and curated Country Public Holiday preset catalog (200+ countries via public holiday feeds).</td></tr>
           <tr><td><code>src/CalendarSyncService.cs</code></td><td>Background 5-min sync loop, parallel multi-calendar event creation, linked-event deduplication map, upcoming-event alert evaluator, and local <code>cache.json</code> persistence.</td></tr>
           <tr><td><code>src/SettingsManager.cs</code></td><td>Portable <code>settings.json</code> next to <code>CalQuick.exe</code> (with <code>%APPDATA%\CalQuick</code> read-only fallback) + Windows <code>Run</code> registry toggle.</td></tr>
           <tr><td><code>src/ThemePalette.cs</code></td><td>AudioRoute/CamTune-unified Dark/Light frozen brush palettes + <code>BrushWarning</code> + <code>BrushWeekendText</code> + 8-color Fluent calendar dot swatches + Windows 11 <code>AppsUseLightTheme</code> live sync.</td></tr>
@@ -749,7 +792,8 @@
       "Alias": "Outlook",
       "ColorHex": "#60CDFF",
       "Visible": true,
-      "DefaultTarget": true
+      "DefaultTarget": true,
+      "IsReadOnly": false
     },
     {
       "Id": "google-primary",
@@ -757,12 +801,52 @@
       "AccountEmail": "user@gmail.com",
       "RemoteCalendarId": "primary",
       "Alias": "Google",
-      "ColorHex": "#6EE7B7",
+      "ColorHex": "#34D399",
       "Visible": true,
-      "DefaultTarget": false
+      "DefaultTarget": false,
+      "IsReadOnly": false
+    },
+    {
+      "Id": "holidays-de",
+      "Provider": "Holidays",
+      "AccountEmail": "Germany Public Holidays",
+      "RemoteCalendarId": "de",
+      "SourceUrl": "https://calendar.google.com/calendar/ical/en.german%23holiday%40group.v.calendar.google.com/public/basic.ics",
+      "Alias": "DE",
+      "ColorHex": "#FB7185",
+      "Visible": true,
+      "DefaultTarget": false,
+      "IsReadOnly": true
+    },
+    {
+      "Id": "ics-local-1",
+      "Provider": "IcsFile",
+      "AccountEmail": "school-term-2027.ics",
+      "LocalIcsPath": "imports/ics-local-1.ics",
+      "Alias": "School",
+      "ColorHex": "#FBBF24",
+      "Visible": true,
+      "DefaultTarget": false,
+      "IsReadOnly": true
     }
   ]
 }</pre>
+
+      <h3>§7.5 Developer Implementation Notes (Zero-Shift Overlay Layering &amp; Handoff)</h3>
+      <ul>
+        <li><strong>Overlay Z-Order inside <code>_monthCard</code>'s root <code>Grid</code>:</strong> Keep strict layer separation so popovers never trigger layout reflow (<code>DeltaY = 0 px</code>):
+          <ol>
+            <li><strong>Layer 0:</strong> Header Bar + <code>_mainScroll</code> (Main Month Grid OR locked-height Settings View).</li>
+            <li><strong>Layer 10:</strong> <code>_parsedCardBorder</code> (floating Style 1 Quick-Add Preview anchored above the bottom input bar).</li>
+            <li><strong>Layer 20:</strong> <code>_settingsOverlayScrim</code> (<code>BrushScrimBg</code>, click-away closes popover, clipped to <code>CornerRadius = 14</code>) hosting the active floating Settings Popover (<code>+ Outlook</code>, <code>+ Google</code>, <code>+ Holidays / ICS</code>, or 8-color Dot Picker). Pressing <code>Esc</code> closes the popover before closing Settings.</li>
+            <li><strong>Layer 30:</strong> <code>_toastBorder</code> (floating non-resizing toast / 4.5 s Undo overlay).</li>
+            <li><strong>Layer 40:</strong> Edge &amp; Corner <code>Thumb</code> resize grips + bottom-right visual grip cue.</li>
+          </ol>
+        </li>
+        <li><strong>Multi-Account Browser Sign-In Tip:</strong> Pass <code>prompt=select_account</code> on OAuth authorize URLs so signing in a second Outlook or Google account always displays the account chooser rather than silently reusing the browser's active session.</li>
+        <li><strong>Read-Only Guardrails:</strong> Filter <code>Calendars.Where(c =&gt; !c.IsReadOnly)</code> in <code>NaturalTimeParser</code>, Style 1 Calendar Pill cycling, and <code>SettingsManager.Normalize()</code> default-target assignment. In the Side Agenda Drawer, hide the <code>×</code> delete button whenever every visible calendar linked to an event has <code>IsReadOnly == true</code>.</li>
+        <li><strong>Self-Test &amp; Build Verification:</strong> Run <code>.\build.ps1 -Arch all</code> (producing native <code>dist\CalQuick-win-arm64.exe</code> &amp; <code>dist\CalQuick-win-x64.exe</code>) and extend <code>CalQuick.exe --selftest</code> with unit checks for RFC 5545 <code>.ics</code> parsing (unfolded lines, exclusive all-day <code>DTEND</code>, UTC timestamps, and read-only exclusion in <code>NaturalTimeParser</code>).</li>
+      </ul>
     </section>
 
     <!-- SECTION 8 -->
@@ -776,8 +860,9 @@
         <li><span class="qa-id">QA-05</span><strong>Multi-Account Outlook.com + Google Calendar Sync &amp; Multi-Post:</strong> Connects multiple Outlook/Google accounts via OAuth 2.0 PKCE loopback with DPAPI-encrypted tokens; selecting both calendars in Style 1 creates the event on both providers in parallel and renders one deduplicated dual-dot row in the Day Agenda; deleting/undoing acts cleanly across linked events.</li>
         <li><span class="qa-id">QA-06</span><strong>Upcoming Meeting Alert Pill &amp; Tray Badge:</strong> Within the configured lead time (<code>5m/10m/15m</code>), header displays the clickable amber countdown pill and System Tray switches to cached <code>calquick-alert.ico</code> (zero GDI leaks); clicking jumps to today's event.</li>
         <li><span class="qa-id">QA-07</span><strong>Free 2-Axis Resizing &amp; Multi-Monitor Persistence:</strong> Dragging edges/corners resizes width (<code>340–760 px</code>, default <code>380 px</code>), height (<code>260+ px</code>), and drawer width (<code>240–420 px</code>) cleanly via mouse or touch; double-clicking bottom/corner restores Auto-Fit height; physical pixel position &amp; per-monitor scale (<code>85%–160%</code>) clamp inside <code>rcWork</code> across displays.</li>
-        <li><span class="qa-id">QA-08</span><strong>Suite Visual Parity, Today Mini-Tile, Weekend Tint &amp; Dot Colors:</strong> Matches AudioRoute &amp; CamTune header logo (<code>20×20</code> PNG + top-right <code>8×8</code> status dot + <code>13 px</code> title + <code>Window.Icon</code>), <code>380 px</code> width, live <code>Windows Dark/Light</code> tag in Appearance, Light-mode off-switch contrast (<code>#E2E7F0</code>), <code>20/5</code> card shadow, 2-tone Fluent Today mini-tile button, Sat/Sun column tint (<code>BrushWeekendText</code>), clickable connected-calendars strip, and inline 8-color calendar dot swatch picker in Settings.</li>
+        <li><span class="qa-id">QA-08</span><strong>Suite Visual Parity, Today Mini-Tile, Weekend Tint &amp; Dot Colors:</strong> Matches AudioRoute &amp; CamTune header logo (<code>20×20</code> PNG + top-right <code>8×8</code> status dot + <code>13 px</code> title + <code>Window.Icon</code>), <code>380 px</code> width, live <code>Windows Dark/Light</code> tag in Appearance, Light-mode off-switch contrast (<code>#E2E7F0</code>), <code>20/5</code> card shadow, 7-day weekday-colored 2-tone Fluent Today mini-tile button, Style A Stacked Editorial Month/Year, Sat/Sun column tint (<code>BrushWeekendText</code>), clickable connected-calendars strip, and floating 8-color calendar dot swatch popover in Settings.</li>
         <li><span class="qa-id">QA-09</span><strong>Single Global Hotkey, Offline Startup &amp; Clean Shutdown:</strong> Cold start renders immediately from local <code>cache.json</code>; single global hotkey <code>Ctrl+Alt+K</code> (Show / Hide) registers cleanly with conflict toasts; Quit and Windows shutdown cancel pending syncs and dispose hotkeys &amp; tray resources cleanly.</li>
+        <li><span class="qa-id">QA-10</span><strong>Zero-Shift Settings Popovers (Holidays, External <code>.ics</code>, OAuth &amp; Dot Color Picker):</strong> Clicking <code>+ Holidays / ICS</code>, <code>+ Outlook</code>, <code>+ Google</code>, or a calendar's color dot opens a floating popover with a click-away scrim (<code>DeltaY = 0 px</code> — never shifting lower Settings cards); 1-click country holidays, <code>.ics</code>/<code>webcal://</code> URL feeds, and local <code>.ics</code> file imports work with zero OAuth, cache offline, show custom alias &amp; 8-color dots (without delete <code>×</code>), and stay excluded from Quick-Add write targets.</li>
       </ul>
     </section>
 
@@ -793,6 +878,21 @@
           </tr>
         </thead>
         <tbody>
+          <tr>
+            <td><code>v1.5</code></td>
+            <td>2026-12-27</td>
+            <td>
+              Enforced <strong>strict zero-shift floating popovers across Settings</strong> (§4, QA-10): moved <strong><code>+ Holidays / ICS</code></strong>, <strong><code>+ Outlook</code> / <code>+ Google</code></strong> (including OAuth Client ID fields), and the <strong>8-color calendar dot picker</strong> into click-away floating overlay popovers inside <code>_monthCard</code>'s root overlay <code>Grid</code> (matching CamTune's Save Preset overlay) so opening any panel never pushes lower Settings cards downward (<code>DeltaY = 0 px</code>).
+            </td>
+          </tr>
+          <tr>
+            <td><code>v1.4</code></td>
+            <td>2026-12-27</td>
+            <td>
+              Added unified zero-OAuth <strong>Holidays &amp; External <code>.ics</code> Calendar</strong> support (§1, §3.2, §3.3, §4, §7.2–7.4, QA-10):
+              single RFC 5545 <code>IcsCalendarClient.cs</code> engine powering (1) <strong>1-click Country Public Holiday presets</strong> (Germany, Thailand, US, UK, Japan, Singapore, and 200+ countries via public holiday feeds), (2) <strong>external <code>.ics</code> / <code>webcal://</code> URL subscriptions</strong> with background refresh &amp; offline caching, and (3) <strong>local <code>.ics</code> file imports</strong>. All Holiday/ICS calendars support custom aliases, the 8-color Fluent dot picker, and 1-click Month-bar show/hide while remaining strictly read-only (excluded from Quick-Add targets and Agenda delete buttons).
+            </td>
+          </tr>
           <tr>
             <td><code>v1.3</code></td>
             <td>2026-12-26</td>

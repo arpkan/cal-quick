@@ -8,7 +8,10 @@ namespace CalQuick
     {
         Local,
         Outlook,
-        Google
+        Google,
+        Holidays,
+        IcsUrl,
+        IcsFile
     }
 
     public sealed class ConnectedCalendar
@@ -17,11 +20,15 @@ namespace CalQuick
         public CalendarProvider Provider { get; set; } = CalendarProvider.Local;
         public string AccountEmail { get; set; } = string.Empty;
         public string RemoteCalendarId { get; set; } = "primary";
+        public string SourceUrl { get; set; } = string.Empty;
+        public string LocalIcsPath { get; set; } = string.Empty;
         public string Alias { get; set; } = "Local";
         public string ColorHex { get; set; } = "#60CDFF";
         public bool Visible { get; set; } = true;
         public bool DefaultTarget { get; set; } = false;
+        public bool IsReadOnly { get; set; } = false;
         public bool NeedsReconnect { get; set; } = false;
+        public DateTime? LastSyncedUtc { get; set; } = null;
     }
 
     public sealed class CalendarEvent

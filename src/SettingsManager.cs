@@ -34,6 +34,7 @@ namespace CalQuick
         public static string ActiveSettingsPath => Path.Combine(ActiveDataDir, "settings.json");
         public static string ActiveCachePath => Path.Combine(ActiveDataDir, "cache.json");
         public static string ActiveTokenVaultPath => Path.Combine(ActiveDataDir, "tokens.bin");
+        public static string ActiveImportsDir => Path.Combine(ActiveDataDir, "imports");
 
         private static bool IsDirectoryWritable(string dir)
         {
@@ -109,10 +110,19 @@ namespace CalQuick
                 : new Dictionary<string, int>(s.MonitorScalePercent, StringComparer.OrdinalIgnoreCase);
 
             s.Calendars ??= new List<ConnectedCalendar>();
-            if (s.Calendars.Count == 0)
+            foreach (var c in s.Calendars)
             {
-                // Always provide a ready-to-use Local calendar on first run until cloud accounts are linked
-                s.Calendars.Add(new ConnectedCalendar
+                if (c.Provider is CalendarProvider.Holidays or CalendarProvider.IcsUrl or CalendarProvider.IcsFile)
+                {
+                    c.IsReadOnly = true;
+                    c.DefaultTarget = false;
+                }
+            }
+
+            if (!s.Calendars.Any(c => !c.IsReadOnly))
+            {
+                // Always provide a ready-to-use writable Local calendar until cloud accounts are linked
+                s.Calendars.Insert(0, new ConnectedCalendar
                 {
                     Id = "local-primary",
                     Provider = CalendarProvider.Local,
@@ -121,13 +131,15 @@ namespace CalQuick
                     Alias = "Local",
                     ColorHex = "#60CDFF",
                     Visible = true,
-                    DefaultTarget = true
+                    DefaultTarget = true,
+                    IsReadOnly = false
                 });
             }
 
-            if (!s.Calendars.Any(c => c.DefaultTarget))
+            if (!s.Calendars.Any(c => !c.IsReadOnly && c.DefaultTarget))
             {
-                s.Calendars[0].DefaultTarget = true;
+                var firstWritable = s.Calendars.First(c => !c.IsReadOnly);
+                firstWritable.DefaultTarget = true;
             }
         }
 

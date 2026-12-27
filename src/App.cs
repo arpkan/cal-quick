@@ -173,6 +173,89 @@ namespace CalQuick
                 && !merged.Exists(e => e.Title == "Deleted Remotely");
             Check(mergeOk, "Sync merge preserves local, pending cloud, & transient-offline events");
 
+            // Test read-only Holiday/ICS exclusion in NaturalTimeParser
+            var calsWithHol = new List<ConnectedCalendar>
+            {
+                new ConnectedCalendar { Id = "outlook", Provider = CalendarProvider.Outlook, Alias = "Outlook", DefaultTarget = true, IsReadOnly = false },
+                new ConnectedCalendar { Id = "google", Provider = CalendarProvider.Google, Alias = "Google", DefaultTarget = false, IsReadOnly = false },
+                new ConnectedCalendar { Id = "holidays-de", Provider = CalendarProvider.Holidays, Alias = "DE", DefaultTarget = false, IsReadOnly = true }
+            };
+            var pRoBoth = NaturalTimeParser.Parse("Team Lunch 12:00 @both", now.Date, now, calsWithHol);
+            var pRoTag = NaturalTimeParser.Parse("Holiday Trip 10:00 @DE", now.Date, now, calsWithHol);
+            Check(pRoBoth.TargetCalendarIds.Count == 2 && !pRoBoth.TargetCalendarIds.Contains("holidays-de")
+                  && pRoTag.TargetCalendarIds.Count == 1 && pRoTag.TargetCalendarIds[0] == "outlook",
+                  "NaturalTimeParser excludes read-only Holiday/ICS calendars from @both and @alias");
+
+            // Test webcal:// normalization
+            string normUrl = IcsCalendarClient.NormalizeIcsUrl("webcal://example.com/holidays/basic.ics");
+            Check(normUrl == "https://example.com/holidays/basic.ics", "ICS webcal:// URL normalizes to https://");
+
+            // Test RFC 5545 .ics parsing (line unfolding, unescaping, exclusive DTEND, UTC, VALARM ignore, YEARLY RRULE, CANCELLED)
+            string sampleIcs =
+                "BEGIN:VCALENDAR\r\n" +
+                "VERSION:2.0\r\n" +
+                "X-WR-CALNAME:Germany\\, Public Holidays\r\n" +
+                "BEGIN:VEVENT\r\n" +
+                "UID:xmas-2026\r\n" +
+                "DTSTART;VALUE=DATE:20261225\r\n" +
+                "DTEND;VALUE=DATE:20261226\r\n" +
+                "SUMMARY:1st Day of\r\n" +
+                "  Christmas\\, DE\r\n" +
+                "BEGIN:VALARM\r\n" +
+                "SUMMARY:ALARM SHOULD BE IGNORED\r\n" +
+                "END:VALARM\r\n" +
+                "END:VEVENT\r\n" +
+                "BEGIN:VEVENT\r\n" +
+                "UID:utc-sync-1\r\n" +
+                "DTSTART:20261226T140000Z\r\n" +
+                "DTEND:20261226T153000Z\r\n" +
+                "SUMMARY:Global Sync\\; Q4\r\n" +
+                "END:VEVENT\r\n" +
+                "BEGIN:VEVENT\r\n" +
+                "UID:yearly-nyd\r\n" +
+                "DTSTART;VALUE=DATE:20240101\r\n" +
+                "DTEND;VALUE=DATE:20240102\r\n" +
+                "RRULE:FREQ=YEARLY\r\n" +
+                "SUMMARY:New Year's Day\r\n" +
+                "END:VEVENT\r\n" +
+                "BEGIN:VEVENT\r\n" +
+                "UID:cancelled-1\r\n" +
+                "STATUS:CANCELLED\r\n" +
+                "DTSTART;VALUE=DATE:20261227\r\n" +
+                "SUMMARY:Cancelled Event\r\n" +
+                "END:VEVENT\r\n" +
+                "END:VCALENDAR\r\n";
+
+            var icsEvents = IcsCalendarClient.ParseIcs(
+                sampleIcs,
+                "holidays-de",
+                new DateTime(2025, 1, 1),
+                new DateTime(2027, 12, 31));
+
+            var xmas = icsEvents.Find(e => e.Title == "1st Day of Christmas, DE");
+            bool xmasOk = xmas != null && xmas.IsAllDay && xmas.StartLocal.Date == new DateTime(2026, 12, 25) && xmas.EndLocal.Date == new DateTime(2026, 12, 26);
+            Check(xmasOk, "ICS parses folded SUMMARY, unescaping, exclusive all-day DTEND, and ignores VALARM");
+
+            var utcEv = icsEvents.Find(e => e.Title == "Global Sync; Q4");
+            DateTime expectedUtcLocal = new DateTime(2026, 12, 26, 14, 0, 0, DateTimeKind.Utc).ToLocalTime();
+            Check(utcEv != null && !utcEv.IsAllDay && utcEv.StartLocal == expectedUtcLocal && utcEv.DurationMinutes == 90,
+                  "ICS parses UTC timestamps into local time with accurate duration");
+
+            int yearlyCount = icsEvents.FindAll(e => e.Title == "New Year's Day").Count;
+            bool noCancelled = !icsEvents.Exists(e => e.Title == "Cancelled Event");
+            Check(yearlyCount == 3 && noCancelled, "ICS expands RRULE:FREQ=YEARLY across active window and skips CANCELLED");
+
+            // Test read-only remote feed refresh replaces stale ICS events cleanly
+            var oldHol = new CalendarEvent { Id = "ics:holidays-de:old", Title = "Old Holiday", StartLocal = now.Date, EndLocal = now.Date.AddDays(1), IsAllDay = true, CalendarIds = new List<string> { "holidays-de" } };
+            var newHol = new CalendarEvent { Id = "ics:holidays-de:new", Title = "Fresh Holiday", StartLocal = now.Date, EndLocal = now.Date.AddDays(1), IsAllDay = true, CalendarIds = new List<string> { "holidays-de" } };
+            var mergedRo = CalendarSyncService.MergeSyncedEvents(
+                existingEvents: new[] { oldHol },
+                fetchedCloudEvents: new[] { newHol },
+                localCalendarIds: new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+                succeededCloudCalendarIds: new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "holidays-de" },
+                readOnlyCalendarIds: new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "holidays-de" });
+            Check(mergedRo.Count == 1 && mergedRo[0].Title == "Fresh Holiday", "Read-only remote ICS refresh replaces stale events cleanly");
+
             string reportPath = Path.Combine(Path.GetTempPath(), "calquick-selftest.txt");
             File.WriteAllText(reportPath, sb.ToString());
             return failures == 0 ? 0 : 1;

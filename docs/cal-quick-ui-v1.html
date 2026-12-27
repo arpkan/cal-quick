@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CalQuick — UI Design v1.3</title>
+  <title>CalQuick — UI Design v1.5</title>
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   <style>
     :root {
@@ -70,6 +70,7 @@
       --w-error: #f87171;
       --w-error-bg: rgba(239, 68, 68, 0.18);
       --w-popover: rgba(26, 31, 44, 0.98);
+      --w-scrim: rgba(9, 12, 18, 0.58);
       --w-toast: rgba(22, 42, 56, 0.97);
       --w-hover: rgba(255, 255, 255, 0.11);
       --w-shadow: 0 18px 42px rgba(0, 0, 0, 0.55);
@@ -100,6 +101,7 @@
       --w-error: #c42b1c;
       --w-error-bg: rgba(196, 43, 28, 0.11);
       --w-popover: rgba(255, 255, 255, 0.98);
+      --w-scrim: rgba(15, 23, 42, 0.28);
       --w-toast: rgba(24, 34, 48, 0.96);
       --w-hover: rgba(0, 0, 0, 0.05);
       --w-shadow: 0 16px 36px rgba(15, 23, 42, 0.18);
@@ -208,14 +210,14 @@
     <header class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-[var(--border)]">
       <div class="space-y-1.5">
         <div class="flex flex-wrap items-center gap-2">
-          <h1 class="text-lg font-semibold text-[var(--foreground)]">CalQuick — Interactive UI Design (v1.3)</h1>
-          <span class="px-2 py-0.5 rounded-full text-xs font-medium bg-[var(--card)] border border-[var(--border)] text-[var(--primary)]">Zero-Shift · Outlook + Google · AudioRoute Suite</span>
+          <h1 class="text-lg font-semibold text-[var(--foreground)]">CalQuick — Interactive UI Design (v1.5)</h1>
+          <span class="px-2 py-0.5 rounded-full text-xs font-medium bg-[var(--card)] border border-[var(--border)] text-[var(--primary)]">Zero-Shift · Outlook + Google + Holidays/ICS · AudioRoute Suite</span>
         </div>
         <p class="text-xs text-[var(--muted-foreground)]">
-          Ultra-compact Month calendar widget with a <strong class="text-[var(--foreground)]">7-day weekday-colored Today mini-tile</strong>, <strong class="text-[var(--foreground)]">Stacked Editorial Month/Year header</strong>, <strong class="text-[var(--foreground)]">Sat/Sun column tint</strong>, clickable connected calendars strip, <strong class="text-[var(--foreground)]">zero-shift side-docked Day Agenda</strong>, <strong class="text-[var(--foreground)]">Style 1 Live-Parsed Chip Quick-Add</strong>, and inline 8-color calendar dot picker.
+          Ultra-compact Month calendar widget with a <strong class="text-[var(--foreground)]">7-day weekday-colored Today mini-tile</strong>, <strong class="text-[var(--foreground)]">Stacked Editorial Month/Year header</strong>, <strong class="text-[var(--foreground)]">Sat/Sun column tint</strong>, clickable connected calendars strip, <strong class="text-[var(--foreground)]">zero-shift side-docked Day Agenda</strong>, <strong class="text-[var(--foreground)]">Style 1 Live-Parsed Chip Quick-Add</strong>, and <strong class="text-[var(--foreground)]">zero-shift floating Settings popovers</strong> for Outlook, Google, Holidays/ICS, and dot colors.
         </p>
         <div class="flex flex-wrap items-center gap-2 pt-0.5">
-          <a href="./cal-quick-spec-v1.html" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition">Specification v1.3 →</a>
+          <a href="./cal-quick-spec-v1.html" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition">Specification v1.5 →</a>
           <span class="text-xs text-[var(--muted-foreground)]">·</span>
           <span class="text-xs text-[var(--muted-foreground)]">Try typing <code>Dentist 14:30 45m @both</code>, clicking the <code>SAT 26</code> tile, or picking dot colors in Settings!</span>
         </div>
@@ -240,6 +242,7 @@
       <button data-scenario="quickadd" onclick="applyScenario('quickadd')" class="scenario-btn px-3 py-1.5 rounded-lg text-xs font-medium border transition cursor-pointer">Side Drawer + Quick Add</button>
       <button data-scenario="both" onclick="applyScenario('both')" class="scenario-btn px-3 py-1.5 rounded-lg text-xs font-medium border transition cursor-pointer">Multi-Calendar (Both)</button>
       <button data-scenario="custom-dur" onclick="applyScenario('custom-dur')" class="scenario-btn px-3 py-1.5 rounded-lg text-xs font-medium border transition cursor-pointer">Custom Duration (20m)</button>
+      <button data-scenario="holidays" onclick="applyScenario('holidays')" class="scenario-btn px-3 py-1.5 rounded-lg text-xs font-medium border transition cursor-pointer">Holidays &amp; ICS Setup</button>
       <button data-scenario="settings" onclick="applyScenario('settings')" class="scenario-btn px-3 py-1.5 rounded-lg text-xs font-medium border transition cursor-pointer">Settings &amp; Accounts</button>
       <button onclick="resetDemo()" class="ml-auto px-3 py-1.5 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition cursor-pointer">Reset Demo</button>
     </div>
@@ -340,6 +343,10 @@
                 <div id="parsed-strip" class="hidden absolute left-3 right-3 bottom-[48px] z-30 rounded-[11px] shadow-2xl pop-up"
                   style="background:var(--w-popover);border:1px solid var(--w-section-border);"></div>
 
+                <!-- ZERO-SHIFT FLOATING SETTINGS POPOVER + CLICK-AWAY SCRIM (+ Outlook, + Google, + Holidays/ICS, Color Picker — 0 px shift!) -->
+                <div id="settings-overlay" class="hidden absolute inset-0 z-30 rounded-[14px] flex items-center justify-center p-3"
+                  style="background:var(--w-scrim);" onclick="if(event.target===this) closeSettingsModal();"></div>
+
                 <!-- Non-Resizing Floating Toast Overlay (4.5 s Undo on add/delete) -->
                 <div id="toast-overlay" class="hidden absolute left-2.5 right-2.5 bottom-2.5 z-40 pop-up">
                   <div class="rounded-lg px-3 py-1.5 flex items-center justify-between gap-2 text-xs shadow-lg"
@@ -420,11 +427,19 @@
     <footer class="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-2.5">
       <div class="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border)]">
         <h2 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Document Change Log</h2>
-        <span class="text-xs text-[var(--muted-foreground)]">Current: v1.3</span>
+        <span class="text-xs text-[var(--muted-foreground)]">Current: v1.5</span>
       </div>
       <div class="space-y-2 text-xs">
         <div class="flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-3">
-          <span class="font-mono font-semibold text-[var(--primary)] shrink-0">v1.3 · 2026-12-26</span>
+          <span class="font-mono font-semibold text-[var(--primary)] shrink-0">v1.5 · 2026-12-27</span>
+          <span class="text-[var(--muted-foreground)]">Converted <strong class="text-[var(--foreground)]">+ Holidays / ICS</strong>, <strong class="text-[var(--foreground)]">+ Outlook / + Google</strong> OAuth setup, and the <strong class="text-[var(--foreground)]">8-color calendar dot picker</strong> into <strong class="text-[var(--foreground)]">zero-shift floating overlay popovers</strong> with a click-away scrim (matching CamTune's Save Preset overlay) so opening any panel in Settings never pushes lower cards downward (<code>DeltaY = 0 px</code>).</span>
+        </div>
+        <div class="flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-3">
+          <span class="font-mono font-semibold text-[var(--muted-foreground)] shrink-0">v1.4 · 2026-12-27</span>
+          <span class="text-[var(--muted-foreground)]">Added interactive <strong class="text-[var(--foreground)]">+ Holidays / ICS</strong> workflow in Settings: 1-click Country Public Holiday presets (Germany, Thailand, US, UK, Japan, Singapore), external <code>.ics</code>/<code>webcal://</code> URL subscription, and local <code>.ics</code> file import. Read-only Holiday/ICS calendars support custom aliases, 8-color Fluent dots, and 1-click Month-bar toggling while staying excluded from Quick-Add targets and Agenda delete buttons.</span>
+        </div>
+        <div class="flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-3">
+          <span class="font-mono font-semibold text-[var(--muted-foreground)] shrink-0">v1.3 · 2026-12-26</span>
           <span class="text-[var(--muted-foreground)]">Upgraded the 2-tone Today mini-tile to <strong class="text-[var(--foreground)]">7-day traditional weekday colors</strong> (Sun Red, Mon Yellow, Tue Pink, Wed Green, Thu Orange, Fri Blue, Sat Purple — Dark &amp; Light tuned) and styled the Month &amp; Year nav as <strong class="text-[var(--foreground)]">Style A Stacked Editorial</strong> (bold Month over tracked micro-year matching the 30 px tile height).</span>
         </div>
         <div class="flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-3">
@@ -468,6 +483,30 @@
       { dark: '#60cdff', darkFg: '#09131c', light: '#0284c7', lightFg: '#ffffff' }, // Fri
       { dark: '#a78bfa', darkFg: '#09131c', light: '#7c3aed', lightFg: '#ffffff' }  // Sat
     ];
+    const HOLIDAY_PRESETS = [
+      { code: 'de', alias: 'DE', label: 'Germany', name: 'Germany Public Holidays', color: '#fb7185', samples: [
+        { key: '2026-12-25', title: '1st Day of Christmas' },
+        { key: '2026-12-26', title: '2nd Day of Christmas' }
+      ]},
+      { code: 'th', alias: 'TH', label: 'Thailand', name: 'Thailand Public Holidays', color: '#fbbf24', samples: [
+        { key: '2026-12-05', title: 'Father’s Day (TH)' },
+        { key: '2026-12-10', title: 'Constitution Day (TH)' },
+        { key: '2026-12-31', title: 'New Year’s Eve (TH)' }
+      ]},
+      { code: 'us', alias: 'US', label: 'United States', name: 'US Public Holidays', color: '#a78bfa', samples: [
+        { key: '2026-12-25', title: 'Christmas Day (US)' }
+      ]},
+      { code: 'gb', alias: 'UK', label: 'United Kingdom', name: 'UK Bank Holidays', color: '#3b82f6', samples: [
+        { key: '2026-12-25', title: 'Christmas Day (UK)' },
+        { key: '2026-12-28', title: 'Boxing Day (Substitute)' }
+      ]},
+      { code: 'jp', alias: 'JP', label: 'Japan', name: 'Japan Public Holidays', color: '#f472b6', samples: [
+        { key: '2026-12-31', title: 'Omisoka (JP)' }
+      ]},
+      { code: 'sg', alias: 'SG', label: 'Singapore', name: 'Singapore Public Holidays', color: '#2dd4bf', samples: [
+        { key: '2026-12-25', title: 'Christmas Day (SG)' }
+      ]}
+    ];
     const FLUENT_SWATCHES = [
       { hex: '#60cdff', name: 'Cyan' },
       { hex: '#3b82f6', name: 'Azure' },
@@ -509,6 +548,13 @@
         action: () => { state.view = 'main'; state.alertEnabled = true; state.trayMenuOpen = true; render(); }
       },
       {
+        id: 'holidays-ics',
+        tag: 'Spec §4 · §7.2',
+        title: 'Zero-Shift Floating Popovers (Holidays / ICS / OAuth)',
+        desc: 'Clicking + Holidays/ICS, + Outlook, + Google, or any color dot opens a floating overlay popover with a click-away scrim—0 px shift to the rest of Settings.',
+        action: () => { applyScenario('holidays'); }
+      },
+      {
         id: 'accounts',
         tag: 'Spec §4',
         title: 'Multi-Account Settings & AudioRoute Parity',
@@ -543,7 +589,11 @@
         lockedBodyHeight: 244,
         drawerWidth: 276,
         trayMenuOpen: false,
-        colorPickerCalId: null,
+        settingsModal: null, // null | 'holidays' | 'outlook' | 'google' | 'color:<calId>'
+        icsUrlDraft: '',
+        outlookClientIdDraft: '',
+        googleClientIdDraft: '',
+        googleSecretDraft: '',
         activeCallout: null,
         year: 2026,
         month: 11, // December (0-indexed)
@@ -559,13 +609,16 @@
         overrideCalIds: null,
         lastUndo: null,
         calendars: [
-          { id: 'outlook', provider: 'Outlook', email: 'you@outlook.com', alias: 'Outlook', color: '#60cdff', visible: true, defaultTarget: true },
-          { id: 'google', provider: 'Google', email: 'you@gmail.com', alias: 'Google', color: '#34d399', visible: true, defaultTarget: false }
+          { id: 'outlook', provider: 'Outlook', email: 'you@outlook.com', alias: 'Outlook', color: '#60cdff', visible: true, defaultTarget: true, readOnly: false },
+          { id: 'google', provider: 'Google', email: 'you@gmail.com', alias: 'Google', color: '#34d399', visible: true, defaultTarget: false, readOnly: false },
+          { id: 'hol-de', provider: 'Holidays', email: 'Germany Public Holidays', alias: 'DE', color: '#fb7185', visible: true, defaultTarget: false, readOnly: true }
         ],
         events: {
           '2026-12-22': [{ id: 1, startMin: 600, durMin: 60, title: 'Product Review', calIds: ['outlook'] }],
           '2026-12-24': [{ id: 2, startMin: null, durMin: 0, title: 'Christmas Eve', calIds: ['google'] }],
+          '2026-12-25': [{ id: 10, startMin: null, durMin: 0, title: '1st Day of Christmas', calIds: ['hol-de'] }],
           '2026-12-26': [
+            { id: 11, startMin: null, durMin: 0, title: '2nd Day of Christmas', calIds: ['hol-de'] },
             { id: 3, startMin: 840, durMin: 30, title: 'Design Sync', calIds: ['outlook'] },
             { id: 4, startMin: 990, durMin: 60, title: 'Dentist Checkup', calIds: ['outlook', 'google'] },
             { id: 5, startMin: 1140, durMin: 60, title: 'Dinner w/ Family', calIds: ['google'] }
@@ -606,9 +659,14 @@
       return new Set(state.calendars.filter(c => c.visible).map(c => c.id));
     }
 
+    function writableCalendars() {
+      return state.calendars.filter(c => !c.readOnly);
+    }
+
     function defaultTargetCalIds() {
-      const defs = state.calendars.filter(c => c.defaultTarget).map(c => c.id);
-      return defs.length ? defs : [state.calendars[0].id];
+      const writable = writableCalendars();
+      const defs = writable.filter(c => c.defaultTarget).map(c => c.id);
+      return defs.length ? defs : (writable.length ? [writable[0].id] : []);
     }
 
     // Deterministic Local Natural-Text Parser (Spec §3.3)
@@ -624,13 +682,14 @@
       const quoted = [];
       text = text.replace(/"([^"]+)"/g, (_, inner) => { quoted.push(inner); return `__Q${quoted.length - 1}__`; });
 
-      // 1. Multi-calendar @tags (@both, @all, @outlook, @google, or custom @alias)
+      // 1. Multi-calendar @tags (@both, @all, @outlook, @google, or custom @alias) — writable calendars only
+      const writable = writableCalendars();
       if (/@(both|all)\b/i.test(text)) {
-        parsedCalIds = state.calendars.map(c => c.id);
+        parsedCalIds = writable.map(c => c.id);
         text = text.replace(/@(both|all)\b/i, '').trim();
       } else {
         const matched = [];
-        state.calendars.forEach(c => {
+        writable.forEach(c => {
           const rx = new RegExp(`@(${c.alias.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}|${c.provider})\\b`, 'i');
           if (rx.test(text)) {
             matched.push(c.id);
@@ -748,10 +807,14 @@
       } else if (name === 'custom-dur') {
         state.view = 'main'; state.drawerOpen = true;
         tryExample('Meeting 20mins @google', true);
+      } else if (name === 'holidays') {
+        const body = document.getElementById('widget-body');
+        if (state.view === 'main' && body) state.lockedBodyHeight = Math.round(body.getBoundingClientRect().height);
+        state.view = 'settings'; state.settingsModal = 'holidays'; clearDraft();
       } else if (name === 'settings') {
         const body = document.getElementById('widget-body');
         if (state.view === 'main' && body) state.lockedBodyHeight = Math.round(body.getBoundingClientRect().height);
-        state.view = 'settings'; clearDraft();
+        state.view = 'settings'; state.settingsModal = null; clearDraft();
       }
       render();
     }
@@ -857,7 +920,7 @@
     }
 
     function onCalendarPillClick() {
-      const allIds = state.calendars.map(c => c.id);
+      const allIds = writableCalendars().map(c => c.id);
       if (allIds.length <= 1) return;
       if (allIds.length === 2) {
         // Clean 1-tap cycle: Outlook -> Google -> All -> Outlook
@@ -868,7 +931,7 @@
         state.calPickerOpen = false;
         renderParsedStrip();
       } else {
-        // 3+ accounts: toggle compact inline multi-check strip
+        // 3+ writable accounts: toggle compact inline multi-check strip
         state.calPickerOpen = !state.calPickerOpen;
         if (state.calPickerOpen) state.timePickerOpen = false;
         renderParsedStrip();
@@ -876,7 +939,7 @@
     }
 
     function selectAllCals() {
-      state.overrideCalIds = state.calendars.map(c => c.id);
+      state.overrideCalIds = writableCalendars().map(c => c.id);
       renderParsedStrip();
     }
 
@@ -941,14 +1004,26 @@
 
     function toggleDrawer() { state.drawerOpen = !state.drawerOpen; render(); }
 
+    function openSettingsModal(modal) {
+      state.settingsModal = modal;
+      renderSettingsOverlay();
+    }
+
+    function closeSettingsModal() {
+      state.settingsModal = null;
+      renderSettingsOverlay();
+    }
+
     function toggleSettingsView() {
       if (state.view !== 'settings') {
         const body = document.getElementById('widget-body');
         if (body) state.lockedBodyHeight = Math.round(body.getBoundingClientRect().height);
         state.view = 'settings';
+        state.settingsModal = null;
         clearDraft();
       } else {
         state.view = 'main';
+        state.settingsModal = null;
       }
       render();
     }
@@ -956,17 +1031,71 @@
     function manualSync() { showToast('Synced all connected calendars'); }
 
     function connectMockAccount(provider) {
-      if (state.calendars.length >= 4) { showToast('Demo capped at 4 calendars'); return; }
+      if (state.calendars.length >= 6) { showToast('Demo capped at 6 calendars'); return; }
       const palette = ['#a78bfa', '#fb7185', '#fbbf24'];
-      const color = palette[(state.calendars.length - 2) % palette.length];
+      const color = palette[state.calendars.length % palette.length];
       const alias = provider === 'Google' ? 'Family' : 'Work 2';
       state.calendars.push({
         id: `${provider.toLowerCase()}-${Date.now()}`,
         provider, email: provider === 'Google' ? 'family@gmail.com' : 'team@outlook.com',
-        alias, color, visible: true, defaultTarget: false
+        alias, color, visible: true, defaultTarget: false, readOnly: false
       });
+      state.settingsModal = null;
       render();
       showToast(`Connected ${provider} (${alias}) via OAuth PKCE`);
+    }
+
+    function addHolidayPreset(code) {
+      const preset = HOLIDAY_PRESETS.find(h => h.code === code);
+      if (!preset) return;
+      const id = `hol-${preset.code}`;
+      if (state.calendars.some(c => c.id === id)) {
+        showToast(`${preset.label} holidays already added`);
+        return;
+      }
+      state.calendars.push({
+        id, provider: 'Holidays', email: preset.name, alias: preset.alias,
+        color: preset.color, visible: true, defaultTarget: false, readOnly: true
+      });
+      preset.samples.forEach((s, idx) => {
+        if (!state.events[s.key]) state.events[s.key] = [];
+        state.events[s.key].unshift({ id: Date.now() + idx, startMin: null, durMin: 0, title: s.title, calIds: [id] });
+      });
+      render();
+      showToast(`Added ${preset.label} Holidays (read-only .ics)`);
+    }
+
+    function subscribeIcsUrl() {
+      const raw = (state.icsUrlDraft || '').trim();
+      if (!raw) { showToast('Paste an .ics or webcal:// URL first'); return; }
+      const id = `ics-url-${Date.now()}`;
+      const label = raw.replace(/^(https?|webcal):\/\//i, '').split('/')[0].slice(0, 22) || 'External ICS';
+      state.calendars.push({
+        id, provider: 'ICS URL', email: label, alias: 'WebCal',
+        color: '#2dd4bf', visible: true, defaultTarget: false, readOnly: true
+      });
+      if (!state.events['2026-12-29']) state.events['2026-12-29'] = [];
+      state.events['2026-12-29'].unshift({ id: Date.now() + 2, startMin: null, durMin: 0, title: 'Subscribed ICS Event', calIds: [id] });
+      state.icsUrlDraft = '';
+      state.settingsModal = null;
+      render();
+      showToast(`Subscribed to ${label} (read-only)`);
+    }
+
+    function importLocalIcsFile(inputEl) {
+      const file = inputEl && inputEl.files && inputEl.files[0];
+      const fname = file ? file.name : 'team-holidays-2027.ics';
+      const alias = fname.replace(/\.ics$/i, '').slice(0, 10) || 'ICS File';
+      const id = `ics-file-${Date.now()}`;
+      state.calendars.push({
+        id, provider: 'ICS File', email: fname, alias,
+        color: '#fbbf24', visible: true, defaultTarget: false, readOnly: true
+      });
+      if (!state.events['2026-12-31']) state.events['2026-12-31'] = [];
+      state.events['2026-12-31'].unshift({ id: Date.now() + 3, startMin: null, durMin: 0, title: `Imported from ${fname}`, calIds: [id] });
+      state.settingsModal = null;
+      render();
+      showToast(`Imported ${fname} (offline read-only)`);
     }
 
     function toggleCalVisible(id) {
@@ -990,15 +1119,15 @@
     }
 
     function toggleCalColorPicker(id) {
-      state.colorPickerCalId = state.colorPickerCalId === id ? null : id;
-      render();
+      state.settingsModal = state.settingsModal === `color:${id}` ? null : `color:${id}`;
+      renderSettingsOverlay();
     }
 
     function setCalColor(id, hex) {
       const c = state.calendars.find(x => x.id === id);
       if (!c) return;
       c.color = hex;
-      state.colorPickerCalId = null;
+      state.settingsModal = null;
       render();
     }
 
@@ -1164,7 +1293,8 @@
         </div>
       ` : '';
 
-      const allSelected = p.calIds.length === state.calendars.length && state.calendars.length > 1;
+      const writable = writableCalendars();
+      const allSelected = p.calIds.length === writable.length && writable.length > 1;
       const calPillDots = selectedCals.slice(0, 3).map(c =>
         `<span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:${c.color};"></span>`
       ).join('');
@@ -1174,13 +1304,13 @@
       const calPillColor = allSelected || isMulti ? 'var(--w-text)' : firstColor;
       const calPillBg = allSelected || isMulti ? 'var(--w-control)' : 'rgba(96,205,255,0.14)';
       const calPillBorder = allSelected || isMulti ? 'var(--w-accent)' : firstColor;
-      const calTip = state.calendars.length === 2
-        ? 'Click to cycle: Outlook → Google → All'
-        : 'Click to select target calendars';
+      const calTip = writable.length === 2
+        ? 'Click to cycle: Outlook → Google → All (read-only Holidays/ICS skipped)'
+        : 'Click to select writable target calendars';
 
-      const calPickerHtml = state.calPickerOpen && state.calendars.length >= 3 ? `
+      const calPickerHtml = state.calPickerOpen && writable.length >= 3 ? `
         <div class="pt-2 mt-2 flex flex-wrap items-center gap-1" style="border-top:1px solid var(--w-section-border);">
-          ${state.calendars.map(c => {
+          ${writable.map(c => {
             const act = p.calIds.includes(c.id);
             return `
               <button onclick="toggleTargetCal('${c.id}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs cursor-pointer ${act ? 'font-semibold' : ''}"
@@ -1206,7 +1336,7 @@
               style="background:${calPillBg};border:1px solid ${calPillBorder};color:${calPillColor};font-size:11px;">
               <span class="inline-flex items-center gap-0.5">${calPillDots}</span>
               <span>${calPillText}</span>
-              ${state.calendars.length >= 3 ? '<span style="opacity:0.7;font-size:9.5px;">▾</span>' : ''}
+              ${writable.length >= 3 ? '<span style="opacity:0.7;font-size:9.5px;">▾</span>' : ''}
             </button>
           </div>
           ${calPickerHtml}
@@ -1386,56 +1516,43 @@
               <span class="font-semibold" style="color:var(--w-accent);">CONNECTED CALENDARS</span>
               <span style="color:var(--w-muted);">${state.calendars.length} linked</span>
             </div>
-            ${state.calendars.map(c => {
-              const pickerOpen = state.colorPickerCalId === c.id;
-              return `
-              <div class="space-y-1">
-                <div class="flex items-center gap-1.5 text-xs">
-                  <button onclick="toggleCalVisible('${c.id}')" title="${c.visible ? 'Hide calendar' : 'Show calendar'}"
-                    class="w-[18px] h-[18px] rounded-[5px] flex items-center justify-center shrink-0 cursor-pointer"
-                    style="background:${c.visible ? c.color : 'transparent'};border:1.2px solid ${c.visible ? c.color : 'var(--w-card-border)'};color:#09131c;">
-                    ${c.visible ? SVG.check : ''}
-                  </button>
-                  <button onclick="toggleCalColorPicker('${c.id}')" title="Choose calendar dot color"
-                    class="w-[18px] h-[18px] rounded-full flex items-center justify-center shrink-0 cursor-pointer"
-                    style="background:${pickerOpen ? 'var(--w-accent-bg)' : 'transparent'};border:1px solid ${pickerOpen ? c.color : 'var(--w-section-border)'};">
-                    <span class="w-[9px] h-[9px] rounded-full" style="background:${c.color};"></span>
-                  </button>
-                  <div class="flex-1 min-w-0">
-                    <div class="truncate ${c.visible ? '' : 'line-through'}" style="color:${c.visible ? 'var(--w-text)' : 'var(--w-muted)'};">${c.email}</div>
-                    <div class="text-[10.5px]" style="color:var(--w-muted);">${c.provider} · OAuth PKCE</div>
-                  </div>
-                  <input type="text" maxlength="12" value="${c.alias}" oninput="updateCalAlias('${c.id}', this.value)"
-                    title="Short chip alias (used for @alias)"
-                    class="w-[62px] px-1.5 py-0.5 rounded-[6px] text-xs font-medium text-center shrink-0 outline-none"
-                    style="background:var(--w-section);border:1px solid var(--w-control-border);color:var(--w-text);" />
-                  <button onclick="toggleCalDefault('${c.id}')" title="Default Quick-Add target"
-                    class="w-5 h-5 rounded flex items-center justify-center text-xs cursor-pointer shrink-0"
-                    style="color:${c.defaultTarget ? 'var(--w-warn)' : 'var(--w-muted)'};">${c.defaultTarget ? '★' : '☆'}</button>
-                  <button onclick="removeCalAccount('${c.id}')" title="Disconnect calendar"
-                    class="w-5 h-5 rounded flex items-center justify-center text-xs cursor-pointer shrink-0"
-                    style="color:var(--w-muted);">×</button>
+            ${state.calendars.map(c => `
+              <div class="flex items-center gap-1.5 text-xs">
+                <button onclick="toggleCalVisible('${c.id}')" title="${c.visible ? 'Hide calendar' : 'Show calendar'}"
+                  class="w-[18px] h-[18px] rounded-[5px] flex items-center justify-center shrink-0 cursor-pointer"
+                  style="background:${c.visible ? c.color : 'transparent'};border:1.2px solid ${c.visible ? c.color : 'var(--w-card-border)'};color:#09131c;">
+                  ${c.visible ? SVG.check : ''}
+                </button>
+                <button onclick="toggleCalColorPicker('${c.id}')" title="Choose calendar dot color (floating popover)"
+                  class="w-[18px] h-[18px] rounded-full flex items-center justify-center shrink-0 cursor-pointer"
+                  style="background:transparent;border:1px solid var(--w-section-border);">
+                  <span class="w-[9px] h-[9px] rounded-full" style="background:${c.color};"></span>
+                </button>
+                <div class="flex-1 min-w-0">
+                  <div class="truncate ${c.visible ? '' : 'line-through'}" style="color:${c.visible ? 'var(--w-text)' : 'var(--w-muted)'};">${c.email}</div>
+                  <div class="text-[10.5px]" style="color:var(--w-muted);">${c.provider}${c.readOnly ? ' · Read-only' : ' · OAuth PKCE'}</div>
                 </div>
-                ${pickerOpen ? `
-                  <div class="ml-6 flex items-center gap-1.5 px-2 py-1.5 rounded-[7px]" style="background:var(--w-section);border:1px solid var(--w-section-border);">
-                    ${FLUENT_SWATCHES.map(sw => {
-                      const isCur = c.color.toLowerCase() === sw.hex.toLowerCase();
-                      return `<button onclick="setCalColor('${c.id}','${sw.hex}')" title="${sw.name}"
-                        class="w-5 h-5 rounded-full flex items-center justify-center cursor-pointer"
-                        style="border:${isCur ? '1.5px solid var(--w-text)' : '1.5px solid transparent'};">
-                        <span class="w-3 h-3 rounded-full" style="background:${sw.hex};"></span>
-                      </button>`;
-                    }).join('')}
-                  </div>
-                ` : ''}
+                <input type="text" maxlength="12" value="${c.alias}" oninput="updateCalAlias('${c.id}', this.value)"
+                  title="Short chip alias${c.readOnly ? '' : ' (used for @alias)'}"
+                  class="w-[62px] px-1.5 py-0.5 rounded-[6px] text-xs font-medium text-center shrink-0 outline-none"
+                  style="background:var(--w-section);border:1px solid var(--w-control-border);color:var(--w-text);" />
+                ${c.readOnly
+                  ? `<span class="w-5 h-5 inline-flex items-center justify-center text-[10px] shrink-0" style="color:var(--w-muted);opacity:0.65;" title="Read-only calendar (excluded from Quick-Add)">🔒</span>`
+                  : `<button onclick="toggleCalDefault('${c.id}')" title="Default Quick-Add target"
+                      class="w-5 h-5 rounded flex items-center justify-center text-xs cursor-pointer shrink-0"
+                      style="color:${c.defaultTarget ? 'var(--w-warn)' : 'var(--w-muted)'};">${c.defaultTarget ? '★' : '☆'}</button>`}
+                <button onclick="removeCalAccount('${c.id}')" title="Disconnect calendar"
+                  class="w-5 h-5 rounded flex items-center justify-center text-xs cursor-pointer shrink-0"
+                  style="color:var(--w-muted);">×</button>
               </div>
-              `;
-            }).join('')}
-            <div class="grid grid-cols-2 gap-1.5 pt-1">
-              <button onclick="connectMockAccount('Outlook')" class="btn-semantic py-1 rounded-md text-xs font-medium cursor-pointer"
-                style="background:var(--w-accent-bg);border:1px solid var(--w-accent);color:var(--w-accent);">+ Outlook.com</button>
-              <button onclick="connectMockAccount('Google')" class="btn-semantic py-1 rounded-md text-xs font-medium cursor-pointer"
-                style="background:var(--w-success-bg);border:1px solid var(--w-success);color:var(--w-success);">+ Google Cal</button>
+            `).join('')}
+            <div class="grid grid-cols-3 gap-1.5 pt-1">
+              <button onclick="openSettingsModal('outlook')" class="btn-semantic py-1 rounded-md text-[11px] font-medium cursor-pointer"
+                style="background:var(--w-accent-bg);border:1px solid var(--w-accent);color:var(--w-accent);">+ Outlook</button>
+              <button onclick="openSettingsModal('google')" class="btn-semantic py-1 rounded-md text-[11px] font-medium cursor-pointer"
+                style="background:var(--w-success-bg);border:1px solid var(--w-success);color:var(--w-success);">+ Google</button>
+              <button onclick="openSettingsModal('holidays')" class="btn-semantic py-1 rounded-md text-[11px] font-medium cursor-pointer"
+                style="background:var(--w-section);border:1px solid var(--w-section-border);color:var(--w-text);">+ Holidays / ICS</button>
             </div>
           </div>
 
@@ -1496,6 +1613,121 @@
       `;
     }
 
+    function renderSettingsOverlay() {
+      const host = document.getElementById('settings-overlay');
+      if (!host) return;
+      const m = state.view === 'settings' ? state.settingsModal : null;
+      host.classList.toggle('hidden', !m);
+      if (!m) { host.innerHTML = ''; return; }
+
+      let inner = '';
+      if (m === 'holidays') {
+        inner = `
+          <div class="w-full rounded-[12px] p-3 space-y-2.5 shadow-2xl pop-up" style="background:var(--w-popover);border:1px solid var(--w-card-border);">
+            <div class="flex items-center justify-between pb-1.5" style="border-bottom:1px solid var(--w-section-border);">
+              <span class="text-xs font-semibold" style="color:var(--w-text);">Add Holidays or External .ics</span>
+              <button onclick="closeSettingsModal()" class="btn-semantic w-5 h-5 rounded flex items-center justify-center text-xs cursor-pointer" style="color:var(--w-muted);">✕</button>
+            </div>
+            <div>
+              <div class="text-[10.5px] font-semibold mb-1.5" style="color:var(--w-muted);">1-Click Public Holidays (Zero OAuth)</div>
+              <div class="flex flex-wrap gap-1.5">
+                ${HOLIDAY_PRESETS.map(h => {
+                  const added = state.calendars.some(c => c.id === 'hol-' + h.code);
+                  return `<button onclick="addHolidayPreset('${h.code}')" class="btn-semantic inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] cursor-pointer"
+                    style="background:${added ? 'var(--w-control)' : 'var(--w-section)'};border:1px solid ${added ? h.color : 'var(--w-control-border)'};color:${added ? h.color : 'var(--w-text)'};">
+                    <span class="w-1.5 h-1.5 rounded-full" style="background:${h.color};"></span>
+                    <span>${h.label}${added ? ' ✓' : ''}</span>
+                  </button>`;
+                }).join('')}
+              </div>
+            </div>
+            <div class="pt-2 space-y-1.5" style="border-top:1px solid var(--w-section-border);">
+              <div class="text-[10.5px] font-semibold" style="color:var(--w-muted);">External .ics / webcal:// URL</div>
+              <div class="flex items-center gap-1.5">
+                <input type="text" value="${state.icsUrlDraft.replace(/"/g, '&quot;')}" oninput="state.icsUrlDraft=this.value"
+                  placeholder="https://…/basic.ics or webcal://…"
+                  class="flex-1 min-w-0 px-2 py-1.5 rounded-md text-[11px] outline-none"
+                  style="background:var(--w-control);border:1px solid var(--w-control-border);color:var(--w-text);" />
+                <button onclick="subscribeIcsUrl()" class="btn-semantic px-2.5 py-1.5 rounded-md text-[11px] font-semibold cursor-pointer shrink-0"
+                  style="background:var(--w-accent);color:var(--w-accent-fg);">Add URL</button>
+              </div>
+            </div>
+            <div class="pt-2 flex items-center justify-between gap-2" style="border-top:1px solid var(--w-section-border);">
+              <span class="text-[10.5px]" style="color:var(--w-muted);">Offline local calendar file:</span>
+              <label class="btn-semantic px-2.5 py-1 rounded-md text-[11px] font-medium cursor-pointer shrink-0"
+                style="background:var(--w-control);border:1px solid var(--w-control-border);color:var(--w-text);">
+                Import .ics File…
+                <input type="file" accept=".ics,text/calendar" onchange="importLocalIcsFile(this)" class="hidden" />
+              </label>
+            </div>
+          </div>
+        `;
+      } else if (m === 'outlook' || m === 'google') {
+        const isOut = m === 'outlook';
+        const acc = isOut ? 'var(--w-accent)' : 'var(--w-success)';
+        const accFg = isOut ? 'var(--w-accent-fg)' : 'var(--w-success-fg)';
+        inner = `
+          <div class="w-full rounded-[12px] p-3 space-y-2.5 shadow-2xl pop-up" style="background:var(--w-popover);border:1px solid var(--w-card-border);">
+            <div class="flex items-center justify-between pb-1.5" style="border-bottom:1px solid var(--w-section-border);">
+              <span class="text-xs font-semibold" style="color:${acc};">${isOut ? 'Connect Outlook.com (PKCE)' : 'Connect Google Calendar (PKCE)'}</span>
+              <button onclick="closeSettingsModal()" class="btn-semantic w-5 h-5 rounded flex items-center justify-center text-xs cursor-pointer" style="color:var(--w-muted);">✕</button>
+            </div>
+            <div class="space-y-1.5 text-xs">
+              <label class="block space-y-1">
+                <span class="text-[10.5px]" style="color:var(--w-muted);">${isOut ? 'Outlook.com App Client ID (one-time)' : 'Google Desktop Client ID (one-time)'}</span>
+                <input type="text" value="${(isOut ? state.outlookClientIdDraft : state.googleClientIdDraft).replace(/"/g, '&quot;')}"
+                  oninput="${isOut ? 'state.outlookClientIdDraft=this.value' : 'state.googleClientIdDraft=this.value'}"
+                  placeholder="${isOut ? 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx' : '1234567890-xxxx.apps.googleusercontent.com'}"
+                  class="w-full px-2 py-1.5 rounded-md text-[11px] outline-none"
+                  style="background:var(--w-control);border:1px solid var(--w-control-border);color:var(--w-text);" />
+              </label>
+              ${!isOut ? `
+                <label class="block space-y-1">
+                  <span class="text-[10.5px]" style="color:var(--w-muted);">Google Client Secret</span>
+                  <input type="text" value="${state.googleSecretDraft.replace(/"/g, '&quot;')}"
+                    oninput="state.googleSecretDraft=this.value"
+                    placeholder="GOCSPX-…"
+                    class="w-full px-2 py-1.5 rounded-md text-[11px] outline-none"
+                    style="background:var(--w-control);border:1px solid var(--w-control-border);color:var(--w-text);" />
+                </label>
+              ` : ''}
+            </div>
+            <div class="flex items-center justify-end gap-1.5 pt-1">
+              <button onclick="closeSettingsModal()" class="btn-semantic px-2.5 py-1 rounded-md text-[11px] cursor-pointer"
+                style="background:var(--w-control);border:1px solid var(--w-control-border);color:var(--w-muted);">Cancel</button>
+              <button onclick="connectMockAccount('${isOut ? 'Outlook' : 'Google'}')" class="btn-semantic px-3 py-1 rounded-md text-[11px] font-semibold cursor-pointer"
+                style="background:${acc};color:${accFg};">Sign in in Browser →</button>
+            </div>
+          </div>
+        `;
+      } else if (m.startsWith('color:')) {
+        const cid = m.slice(6);
+        const c = state.calendars.find(x => x.id === cid);
+        if (c) {
+          inner = `
+            <div class="w-full max-w-[270px] rounded-[12px] p-3 space-y-2 shadow-2xl pop-up" style="background:var(--w-popover);border:1px solid var(--w-card-border);">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold truncate" style="color:var(--w-text);">Dot Color · ${c.alias}</span>
+                <button onclick="closeSettingsModal()" class="btn-semantic w-5 h-5 rounded flex items-center justify-center text-xs cursor-pointer" style="color:var(--w-muted);">✕</button>
+              </div>
+              <div class="grid grid-cols-4 gap-2 pt-0.5">
+                ${FLUENT_SWATCHES.map(sw => {
+                  const isCur = c.color.toLowerCase() === sw.hex.toLowerCase();
+                  return `<button onclick="setCalColor('${c.id}','${sw.hex}')" title="${sw.name}"
+                    class="btn-semantic py-1.5 rounded-lg flex flex-col items-center gap-1 cursor-pointer"
+                    style="background:${isCur ? 'var(--w-accent-bg)' : 'var(--w-section)'};border:1.5px solid ${isCur ? sw.hex : 'var(--w-section-border)'};">
+                    <span class="w-3.5 h-3.5 rounded-full" style="background:${sw.hex};"></span>
+                    <span class="text-[10px]" style="color:var(--w-text);">${sw.name}</span>
+                  </button>`;
+                }).join('')}
+              </div>
+            </div>
+          `;
+        }
+      }
+      host.innerHTML = inner;
+    }
+
     function renderDrawer() {
       const drw = document.getElementById('agenda-drawer');
       const handle = document.getElementById('drawer-resize-handle');
@@ -1520,10 +1752,11 @@
       }
 
       container.innerHTML = list.map(ev => {
-        const dots = ev.calIds.filter(id => visIds.has(id)).map(id => {
-          const c = calById(id);
-          return `<span class="w-2 h-2 rounded-full shrink-0" style="background:${c.color};" title="${c.alias} (${c.provider})"></span>`;
-        }).join('');
+        const evCals = ev.calIds.filter(id => visIds.has(id)).map(calById);
+        const isReadOnlyEv = evCals.length > 0 && evCals.every(c => c.readOnly);
+        const dots = evCals.map(c =>
+          `<span class="w-2 h-2 rounded-full shrink-0" style="background:${c.color};" title="${c.alias} (${c.provider})"></span>`
+        ).join('');
         const timeStr = ev.durMin === 0 ? 'All day' : `${fmtMin(ev.startMin)}–${fmtMin(ev.startMin + ev.durMin)} · ${fmtDur(ev.durMin)}`;
         return `
           <div class="flex items-center gap-2 px-2 py-1.5 rounded-[8px]" style="background:var(--w-control);border:1px solid var(--w-section-border);">
@@ -1532,9 +1765,11 @@
               <div class="text-xs font-medium truncate" style="color:var(--w-text);">${ev.title}</div>
               <div class="text-xs font-mono tabular-nums" style="color:var(--w-muted);font-size:11px;">${timeStr}</div>
             </div>
-            <button onclick="deleteEvent('${key}', ${ev.id})" title="Delete event${ev.calIds.length > 1 ? ' from all linked calendars' : ''}"
-              class="btn-semantic w-5 h-5 rounded flex items-center justify-center text-xs cursor-pointer"
-              style="color:var(--w-muted);">×</button>
+            ${isReadOnlyEv
+              ? `<span class="px-1.5 py-0.5 rounded text-[10px] shrink-0" style="background:var(--w-section);color:var(--w-muted);">${evCals[0].provider === 'Holidays' ? 'Holiday' : 'ICS'}</span>`
+              : `<button onclick="deleteEvent('${key}', ${ev.id})" title="Delete event${ev.calIds.length > 1 ? ' from all linked calendars' : ''}"
+                  class="btn-semantic w-5 h-5 rounded flex items-center justify-center text-xs cursor-pointer"
+                  style="color:var(--w-muted);">×</button>`}
           </div>
         `;
       }).join('');
@@ -1623,7 +1858,8 @@
           || (s === 'quickadd' && state.view === 'main' && state.drawerOpen && state.rawText.includes('Design'))
           || (s === 'both' && state.view === 'main' && state.rawText.includes('@both'))
           || (s === 'custom-dur' && state.view === 'main' && state.rawText.includes('20mins'))
-          || (s === 'settings' && state.view === 'settings');
+          || (s === 'holidays' && state.view === 'settings' && state.settingsModal === 'holidays')
+          || (s === 'settings' && state.view === 'settings' && !state.settingsModal);
         btn.className = match
           ? 'scenario-btn px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--primary)] bg-[var(--card)] text-[var(--primary)] transition cursor-pointer'
           : 'scenario-btn px-3 py-1.5 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition cursor-pointer';
@@ -1648,6 +1884,7 @@
       applyCardDimensions();
       renderDrawer();
       renderParsedStrip();
+      renderSettingsOverlay();
       renderPresetHighlights();
       renderTray();
       renderCallouts();

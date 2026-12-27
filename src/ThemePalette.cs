@@ -30,6 +30,7 @@ namespace CalQuick
         public SolidColorBrush HoverOverlay { get; init; } = null!;
         public SolidColorBrush PressOverlay { get; init; } = null!;
         public SolidColorBrush PopoverBg { get; init; } = null!;
+        public SolidColorBrush ScrimBg { get; init; } = null!;
         public SolidColorBrush ToastBg { get; init; } = null!;
         public SolidColorBrush ToastText { get; init; } = null!;
         public SolidColorBrush ScrollThumb { get; init; } = null!;
@@ -94,6 +95,7 @@ namespace CalQuick
             HoverOverlay = Freeze(0x1C, 0xFF, 0xFF, 0xFF),
             PressOverlay = Freeze(0x2B, 0xFF, 0xFF, 0xFF),
             PopoverBg = Freeze(0xFA, 0x1A, 0x1F, 0x2C),
+            ScrimBg = Freeze(0x8F, 0x09, 0x0C, 0x12),
             ToastBg = Freeze(0xF5, 0x16, 0x2A, 0x38),
             ToastText = Freeze(0xFF, 0xEE, 0xF1, 0xF7),
             ScrollThumb = Freeze(0x44, 0xFF, 0xFF, 0xFF),
@@ -130,6 +132,7 @@ namespace CalQuick
             HoverOverlay = Freeze(0x0D, 0x00, 0x00, 0x00),
             PressOverlay = Freeze(0x1A, 0x00, 0x00, 0x00),
             PopoverBg = Freeze(0xFA, 0xFF, 0xFF, 0xFF),
+            ScrimBg = Freeze(0x47, 0x0F, 0x17, 0x2A),
             ToastBg = Freeze(0xF5, 0x18, 0x22, 0x30),
             ToastText = Freeze(0xFF, 0xEE, 0xF1, 0xF7),
             ScrollThumb = Freeze(0x44, 0x16, 0x1B, 0x26),
@@ -187,6 +190,7 @@ namespace CalQuick
             resources["BrushHoverOverlay"] = p.HoverOverlay;
             resources["BrushPressOverlay"] = p.PressOverlay;
             resources["BrushPopoverBg"] = p.PopoverBg;
+            resources["BrushScrimBg"] = p.ScrimBg;
             resources["BrushToastBg"] = p.ToastBg;
             resources["BrushToastText"] = p.ToastText;
             resources["BrushScrollThumb"] = p.ScrollThumb;
