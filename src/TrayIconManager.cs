@@ -21,12 +21,14 @@ namespace CalQuick
         public event Action? SyncNowRequested;
         public event Action? ToggleTopmostRequested;
         public event Action? ToggleStartupRequested;
+        public event Action? ToggleStartMinimizedRequested;
         public event Action? ResetPositionAndSizeRequested;
         public event Action? ExitRequested;
 
         public Func<string>? GetNextEventSummary;
         public Func<bool>? GetTopmostState;
         public Func<bool>? GetStartupState;
+        public Func<bool>? GetStartMinimizedState;
 
         public TrayIconManager()
         {
@@ -97,6 +99,10 @@ namespace CalQuick
             var startItem = new ToolStripMenuItem("Start with Windows") { Checked = GetStartupState?.Invoke() == true };
             startItem.Click += (_, _) => ToggleStartupRequested?.Invoke();
             _menu.Items.Add(startItem);
+
+            var startMinItem = new ToolStripMenuItem("Start Minimized") { Checked = GetStartMinimizedState?.Invoke() == true };
+            startMinItem.Click += (_, _) => ToggleStartMinimizedRequested?.Invoke();
+            _menu.Items.Add(startMinItem);
 
             var resetItem = new ToolStripMenuItem("Reset Position & Size");
             resetItem.Click += (_, _) => ResetPositionAndSizeRequested?.Invoke();

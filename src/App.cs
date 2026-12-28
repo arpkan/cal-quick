@@ -57,8 +57,16 @@ namespace CalQuick
             watcher.Start();
 
             app.SessionEnding += (_, _) => window.PrepareShutdown();
-            window.Show();
-            app.Run(window);
+            if (window.ShouldStartMinimized)
+            {
+                window.StartHiddenInTray();
+                app.Run();
+            }
+            else
+            {
+                window.Show();
+                app.Run(window);
+            }
         }
 
         private static int RunSelfTests()
@@ -276,6 +284,15 @@ namespace CalQuick
                           && dePreset.FeedUrl.Contains("de.german%23holiday")
                           && thPreset.FeedUrl.Contains("th.th%23holiday");
             Check(utf8Ok, "ICS explicit UTF-8 (BOM + German/Thai script) & localized DE/TH holiday presets");
+
+            // Test StartMinimized vs LastWindowVisible startup state resolution
+            var sDefault = new WidgetSettings();
+            var sForceMin = new WidgetSettings { StartMinimized = true, LastWindowVisible = true };
+            var sLastHidden = new WidgetSettings { StartMinimized = false, LastWindowVisible = false };
+            bool startStateOk = !MainWindow.ComputeShouldStartMinimized(sDefault)
+                                && MainWindow.ComputeShouldStartMinimized(sForceMin)
+                                && MainWindow.ComputeShouldStartMinimized(sLastHidden);
+            Check(startStateOk, "StartMinimized & LastWindowVisible startup visibility logic");
 
             string reportPath = Path.Combine(Path.GetTempPath(), "calquick-selftest.txt");
             File.WriteAllText(reportPath, sb.ToString());

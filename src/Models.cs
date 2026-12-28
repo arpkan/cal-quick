@@ -78,6 +78,8 @@ namespace CalQuick
         public bool DrawerOpen { get; set; } = false;
 
         public bool AlwaysOnTop { get; set; } = true;
+        public bool StartMinimized { get; set; } = false;
+        public bool LastWindowVisible { get; set; } = true;
         public bool StartWeekOnMonday { get; set; } = true;
         public bool UpcomingAlertEnabled { get; set; } = true;
         public int UpcomingAlertMinutes { get; set; } = 15;

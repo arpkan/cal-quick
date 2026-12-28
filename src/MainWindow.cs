@@ -56,6 +56,7 @@ namespace CalQuick
         private bool _drawerOpen;
         private bool _drawerOnLeft = true;
         private bool _allowClose;
+        private bool _backgroundServicesStarted;
         private string? _settingsModal; // null | "holidays" | "outlook" | "google" | "color:<calId>"
         private string _icsUrlDraft = string.Empty;
         private bool _isAddingRemoteFeed;
@@ -169,7 +170,7 @@ namespace CalQuick
         private readonly List<(string Mode, Button Btn, TextBlock Lbl)> _themeButtons = new();
         private readonly List<(int Mins, Button Btn, TextBlock Lbl)> _alertLeadButtons = new();
         private StackPanel _alertLeadRow = null!;
-        private Button _swAlert = null!, _swMonday = null!, _swStartup = null!, _swHotkeys = null!;
+        private Button _swAlert = null!, _swMonday = null!, _swStartup = null!, _swStartMin = null!, _swHotkeys = null!;
 
         // Toast overlay
         private Border _toastBorder = null!;
@@ -1154,6 +1155,15 @@ namespace CalQuick
             swStack.Children.Add(_swStartup);
             swStack.Children.Add(CreateHairline());
 
+            _swStartMin = BuildFluentSwitchRow("Start Minimized to Tray", "Start hidden in tray; otherwise remember last state", _settings.StartMinimized, on =>
+            {
+                _settings.StartMinimized = on;
+                SettingsManager.Save(_settings);
+                ShowToast(on ? "Start minimized enabled" : "Start minimized disabled (remembers last state)");
+            });
+            swStack.Children.Add(_swStartMin);
+            swStack.Children.Add(CreateHairline());
+
             _swHotkeys = BuildFluentSwitchRow("Global Hotkey", "Ctrl+Alt+K show / hide", _settings.HotkeysEnabled, on =>
             {
                 _settings.HotkeysEnabled = on;
@@ -1368,6 +1378,27 @@ namespace CalQuick
 
         #region Events, Sync & Lifecycle
 
+        public bool ShouldStartMinimized => ComputeShouldStartMinimized(_settings);
+
+        public static bool ComputeShouldStartMinimized(WidgetSettings settings) =>
+            settings.StartMinimized || !settings.LastWindowVisible;
+
+        public void StartHiddenInTray()
+        {
+            // Ensure HWND is created so SourceInitialized attaches WndProc, registers global hotkey,
+            // and starts background sync/alerts without showing or flashing the window.
+            new WindowInteropHelper(this).EnsureHandle();
+        }
+
+        private void StartBackgroundServicesOnce()
+        {
+            if (_backgroundServicesStarted) return;
+            _backgroundServicesStarted = true;
+            _alertTickTimer.Start();
+            _bgSyncTimer.Start();
+            _ = _sync.SyncAllAsync();
+        }
+
         private void WireEvents()
         {
             SourceInitialized += (_, _) =>
@@ -1378,13 +1409,12 @@ namespace CalQuick
                 _hotkeys.Attach(this);
                 RestorePositionAndMonitorScale();
                 ApplyHotkeys();
+                StartBackgroundServicesOnce();
             };
 
             Loaded += (_, _) =>
             {
-                _alertTickTimer.Start();
-                _bgSyncTimer.Start();
-                _ = _sync.SyncAllAsync();
+                StartBackgroundServicesOnce();
             };
 
             ContentRendered += (_, _) =>
@@ -1466,11 +1496,18 @@ namespace CalQuick
                 SettingsManager.SetStartWithWindows(next);
                 if (_swStartup != null) UpdateFluentSwitchVisual(_swStartup, SettingsManager.IsStartWithWindowsEnabled());
             });
+            _tray.ToggleStartMinimizedRequested += () => Dispatcher.BeginInvoke(() =>
+            {
+                _settings.StartMinimized = !_settings.StartMinimized;
+                SettingsManager.Save(_settings);
+                if (_swStartMin != null) UpdateFluentSwitchVisual(_swStartMin, _settings.StartMinimized);
+            });
             _tray.ResetPositionAndSizeRequested += () => Dispatcher.BeginInvoke(ResetPositionAndSize);
             _tray.ExitRequested += () => Dispatcher.BeginInvoke(QuitApp);
 
             _tray.GetTopmostState = () => Topmost;
             _tray.GetStartupState = SettingsManager.IsStartWithWindowsEnabled;
+            _tray.GetStartMinimizedState = () => _settings.StartMinimized;
             _tray.GetNextEventSummary = () =>
             {
                 var vis = GetVisibleCalendarIdSet();
@@ -1552,6 +1589,11 @@ namespace CalQuick
 
         public void BringToFront()
         {
+            if (!_settings.LastWindowVisible)
+            {
+                _settings.LastWindowVisible = true;
+                SettingsManager.Save(_settings);
+            }
             if (!IsVisible) Show();
             if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
             Activate();
@@ -1559,6 +1601,12 @@ namespace CalQuick
 
         private void HideToTray()
         {
+            SavePhysicalPosition();
+            if (_settings.LastWindowVisible)
+            {
+                _settings.LastWindowVisible = false;
+                SettingsManager.Save(_settings);
+            }
             CloseSettingsModal();
             _pendingUndo = null;
             _toastBorder.Visibility = Visibility.Collapsed;
@@ -2569,6 +2617,7 @@ namespace CalQuick
                 _settingsView.Visibility = Visibility.Visible;
                 RebuildSettingsCalendarList();
                 UpdateFluentSwitchVisual(_swStartup, SettingsManager.IsStartWithWindowsEnabled());
+                UpdateFluentSwitchVisual(_swStartMin, _settings.StartMinimized);
                 UpdateScaleUi();
                 UpdateThemeButtonsUi();
             }
@@ -3523,8 +3572,9 @@ namespace CalQuick
 
         private void SavePhysicalPosition()
         {
-            if (_isRestoringPosition || _isResizing || WindowState == WindowState.Minimized) return;
-            if (_hwnd != IntPtr.Zero && GetWindowRect(_hwnd, out RECT r) && r.Left > -30000 && r.Top > -30000)
+            if (_isRestoringPosition || _isResizing || !IsVisible || WindowState == WindowState.Minimized) return;
+            if (_hwnd != IntPtr.Zero && GetWindowRect(_hwnd, out RECT r) &&
+                r.Left > -30000 && r.Top > -30000 && (r.Right - r.Left) > 50 && (r.Bottom - r.Top) > 50)
             {
                 // Persist the month-card anchor pixel coordinate (independent of an open left-side drawer)
                 int anchorLeftPx = r.Left;
