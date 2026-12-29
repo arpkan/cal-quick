@@ -16,7 +16,7 @@ namespace CalQuick
 
     /// <summary>
     /// Zero-dependency Windows DPAPI encrypted token vault (crypt32.dll CryptProtectData / CryptUnprotectData,
-    /// CurrentUser scope) storing OAuth tokens in portable tokens.bin without writing plaintext secrets to settings.json.
+    /// CurrentUser scope) storing OAuth tokens in portable calquick-tokens.bin without writing plaintext secrets to calquick-settings.json.
     /// </summary>
     public sealed class TokenVault
     {

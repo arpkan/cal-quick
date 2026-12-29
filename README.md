@@ -59,7 +59,7 @@ Built as a design-matched sibling app to [**AudioRoute**](https://github.com/arp
 
 - **Instant Scheduling Without Opening a Heavy Calendar App:** Press **`Ctrl+Alt+K`** from anywhere, type a natural phrase like `Dentist 14:30 1h @both` or `Lunch tmr 11-1pm @google`, verify the floating live-parsed preview card, and press **Enter** — your event appears immediately with a `4.5 s` **Undo** toast and syncs in parallel to all target calendars.
 - **Strict Zero-Shift Compact Footprint:** At rest, CalQuick stays a sleek, always-on-top Month card (`~294 px` tall) with color-coded event dots. Clicking any date docks the **Day Agenda** outward to the Left or Right using atomic `SetWindowPos` anchoring (`ΔX = 0 px`), and every action inside **Settings** (`+ Outlook`, `+ Google`, `+ Holidays / ICS`, and the 8-color dot picker) opens as a **floating overlay popover with a click-away scrim** (`ΔY = 0 px`).
-- **Unified Personal + Work + Holidays View, Offline-First:** Works out of the box with a built-in Local calendar, links multiple **Outlook.com** and **Google Calendar** accounts simultaneously with automatic multi-calendar deduplication and Windows DPAPI-encrypted tokens (`tokens.bin`), and adds zero-OAuth **1-click Country Public Holidays**, external **`.ics` / `webcal://`** feeds, and offline **local `.ics` file imports** with strict read-only guardrails.
+- **Unified Personal + Work + Holidays View, Offline-First:** Works out of the box with a built-in Local calendar, links multiple **Outlook.com** and **Google Calendar** accounts simultaneously with automatic multi-calendar deduplication and Windows DPAPI-encrypted tokens (`calquick-tokens.bin`), and adds zero-OAuth **1-click Country Public Holidays**, external **`.ics` / `webcal://`** feeds, and offline **local `.ics` file imports** with strict read-only guardrails.
 
 ---
 
@@ -83,9 +83,9 @@ Built as a design-matched sibling app to [**AudioRoute**](https://github.com/arp
 | Area | Implementation |
 | --- | --- |
 | **Zero-Dependency OAuth 2.0 PKCE + REST** | Custom `HttpListener` loopback OAuth 2.0 PKCE (`S256`, `prompt=select_account` for multi-account sign-in) supporting both **Microsoft Graph** (`/consumers/oauth2/v2.0` for personal Outlook.com) and **Google Calendar API v3** with full `nextPageToken` / `@odata.nextLink` pagination and multi-day all-day support — **zero NuGet packages**. |
-| **RFC 5545 `.ics` Holidays & Feeds Engine** | Zero-dependency `IcsCalendarClient.cs` powering 1-click localized Country Public Holidays (Germany in German `de.german`, Thailand in Thai `th.th`, plus US, UK, Japan, Singapore), `https://` & `webcal://` URL subscriptions (6-hour refresh + offline cache), and local `.ics` file imports (`imports\`) with explicit UTF-8 decoding, line unfolding, text unescaping, exclusive `DTEND`, UTC/`TZID` conversion, `VALARM` filtering, and `RRULE:FREQ=YEARLY` expansion. |
+| **RFC 5545 `.ics` Holidays & Feeds Engine** | Zero-dependency `IcsCalendarClient.cs` powering 1-click localized Country Public Holidays (Germany in German `de.german`, Thailand in Thai `th.th`, plus US, UK, Japan, Singapore), `https://` & `webcal://` URL subscriptions (6-hour refresh + offline cache), and local `.ics` file imports (`calquick-imports\`) with explicit UTF-8 decoding, line unfolding, text unescaping, exclusive `DTEND`, UTC/`TZID` conversion, `VALARM` filtering, and `RRULE:FREQ=YEARLY` expansion. |
 | **Zero-Shift Settings Overlay Popovers** | Strict Z-ordered overlay layering inside `_monthCard` (Main → Quick-Add Preview → Click-Away Scrim & Floating Settings Popovers → Toast → Resize Grips) so connecting accounts, adding holidays/ICS, or picking dot colors never shifts Settings cards (`ΔY = 0 px`). |
-| **Windows DPAPI Encrypted Vault** | Direct `crypt32.dll` (`CryptProtectData` / `CryptUnprotectData`, CurrentUser scope) vault (`tokens.bin`) storing OAuth refresh/access tokens and optional Google Client Secret with atomic temp-file replacement — no plaintext secrets in `settings.json`. |
+| **Windows DPAPI Encrypted Vault** | Direct `crypt32.dll` (`CryptProtectData` / `CryptUnprotectData`, CurrentUser scope) vault (`calquick-tokens.bin`) storing OAuth refresh/access tokens and optional Google Client Secret with atomic temp-file replacement — no plaintext secrets in `calquick-settings.json`. |
 | **Resilient Offline-First Sync Engine** | Per-calendar `SemaphoreSlim` token-refresh locking, `Interlocked` sync guards, auth-vs-transient error classification (offline blips never falsely flag `NeedsReconnect`), and merge logic that preserves local, pending-upload, and transiently offline cached events. |
 | **Natural-Text Schedule Parser** | Compiled & cached `Regex` parser handling quoted titles, `@alias` / `@both` / `@all` routing, relative dates (`today`, `tmr`, weekdays), AM→PM and overnight time ranges, late-night rollover (`23:30–23:59 → next day 00:00`), and currency/version false-positive guards. |
 | **Native ARM64 & x64 Single-File Builds** | Cross-compiles self-contained standalone executables for both `win-arm64` (`PE 0xAA64`, zero Prism emulation) and `win-x64` (`PE 0x8664`) via `build.ps1` and GitHub Actions CI/CD with automated `--selftest` verification and SHA-256 checksums. |
@@ -101,7 +101,7 @@ flowchart LR
     Parser["NaturalTimeParser<br/>Compiled Regex · Ranges · @alias Routing"]
     Sync["CalendarSyncService<br/>Deduplication · Pending Merge · Upcoming Alerts"]
     Cloud["REST + OAuth 2.0 PKCE + RFC 5545<br/>Outlook · Google · Holidays &amp; .ics Feeds"]
-    Vault["TokenVault (Win32 DPAPI)<br/>Encrypted tokens.bin · Atomic Writes"]
+    Vault["TokenVault (Win32 DPAPI)<br/>Encrypted calquick-tokens.bin · Atomic Writes"]
     Sys["System Integration<br/>TrayIcon · Hotkey (Ctrl+Alt+K) · SettingsManager"]
 
     UI --> Parser
@@ -120,7 +120,7 @@ Grab the latest standalone binary from [**GitHub Releases**](https://github.com/
 - **`CalQuick-win-arm64.exe`** — Native Windows 11 ARM64 (Snapdragon / Copilot+ PCs)
 - **`CalQuick-win-x64.exe`** — Native Windows 11 / 10 x64 (Intel / AMD)
 
-Place `CalQuick.exe` in any writable folder and run it. Settings (`settings.json`), local cache (`cache.json`), and DPAPI-encrypted OAuth tokens (`tokens.bin`) stay portable beside the executable.
+Place `CalQuick.exe` in any writable folder and run it. Settings (`calquick-settings.json`), local cache (`calquick-cache.json`), DPAPI-encrypted OAuth tokens (`calquick-tokens.bin`), and imported `.ics` files (`calquick-imports\`) stay portable and collision-free beside the executable (with automatic safe migration from legacy files).
 
 ### Option 2: Build from Source
 Requires [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) on Windows:
@@ -133,7 +133,7 @@ Requires [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) on Windo
 .\build.ps1 -Arch arm64
 .\build.ps1 -Arch x64
 
-# Run the built-in 26-case self-test suite (parser, RFC 5545 .ics + UTF-8 DE/TH, DPAPI vault, sync merge, startup visibility)
+# Run the built-in 27-case self-test suite (parser, RFC 5545 .ics + UTF-8 DE/TH, DPAPI vault, sync merge, startup visibility, safe migration)
 Start-Process .\CalQuick.exe -ArgumentList '--selftest' -Wait -PassThru
 Get-Content "$env:TEMP\calquick-selftest.txt"
 ```
@@ -157,7 +157,7 @@ cal-quick/
 ├── .github/workflows/build-and-release.yml # Automated CI build, --selftest & GitHub Release + SHA-256
 ├── assets/                                 # Fluent Layered Glass app/tray icons & preview screenshots
 ├── src/
-│   ├── App.cs                              # Single-instance mutex, wakeup event & 26-case --selftest
+│   ├── App.cs                              # Single-instance mutex, wakeup event & 27-case --selftest
 │   ├── CalendarSyncService.cs              # 2-way sync, deduplication, pending merge & upcoming alerts
 │   ├── GoogleCalendarClient.cs             # Google Calendar API v3 paginated REST client
 │   ├── OutlookCalendarClient.cs            # Microsoft Graph paginated REST client (Outlook.com)
@@ -168,11 +168,11 @@ cal-quick/
 │   ├── HotkeyManager.cs                    # Win32 global hotkey (Ctrl+Alt+K show/hide)
 │   ├── MainWindow.cs                       # Month card, zero-shift drawer, Quick-Add & floating Settings popovers
 │   ├── Models.cs                           # Calendar, event, draft & settings persistence models
-│   ├── SettingsManager.cs                  # Atomic portable settings.json & Windows Startup key
+│   ├── SettingsManager.cs                  # Atomic portable calquick-settings.json, safe migration & Startup key
 │   ├── ThemePalette.cs                     # AudioRoute-unified Dark/Light palettes, scrim & color swatches
 │   └── TrayIconManager.cs                  # Dual-state upcoming-alert tray icon & quick context menu
 └── docs/
-    ├── cal-quick-spec-v1.html              # Full architecture & UX specification (v1.8)
+    ├── cal-quick-spec-v1.html              # Full architecture & UX specification (v1.9)
     └── cal-quick-ui-v1.html                # Interactive browser-based UI prototype (v1.8)
 ```
 

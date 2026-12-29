@@ -27,14 +27,145 @@ namespace CalQuick
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CalQuick");
 
         private static string? _activeDir;
-        public static string ActiveDataDir => _activeDir ??= IsDirectoryWritable(PortableDir)
-            ? PortableDir
-            : FallbackDir;
+        private static bool _legacyMigrated;
+        private static readonly object MigrationLock = new object();
 
-        public static string ActiveSettingsPath => Path.Combine(ActiveDataDir, "settings.json");
-        public static string ActiveCachePath => Path.Combine(ActiveDataDir, "cache.json");
-        public static string ActiveTokenVaultPath => Path.Combine(ActiveDataDir, "tokens.bin");
-        public static string ActiveImportsDir => Path.Combine(ActiveDataDir, "imports");
+        public static string ActiveDataDir
+        {
+            get
+            {
+                if (_activeDir == null)
+                {
+                    _activeDir = IsDirectoryWritable(PortableDir) ? PortableDir : FallbackDir;
+                }
+                EnsureLegacyFilesMigrated(_activeDir);
+                return _activeDir;
+            }
+        }
+
+        public static string ActiveSettingsPath => Path.Combine(ActiveDataDir, "calquick-settings.json");
+        public static string ActiveCachePath => Path.Combine(ActiveDataDir, "calquick-cache.json");
+        public static string ActiveTokenVaultPath => Path.Combine(ActiveDataDir, "calquick-tokens.bin");
+        public static string ActiveImportsDir => Path.Combine(ActiveDataDir, "calquick-imports");
+
+        private static void EnsureLegacyFilesMigrated(string dir)
+        {
+            if (_legacyMigrated) return;
+            lock (MigrationLock)
+            {
+                if (_legacyMigrated) return;
+                _legacyMigrated = true;
+                MigrateLegacyFilesInDirectory(dir);
+            }
+        }
+
+        internal static void MigrateLegacyFilesInDirectory(string dir)
+        {
+            if (string.IsNullOrWhiteSpace(dir) || !Directory.Exists(dir)) return;
+
+            try
+            {
+                string newSettings = Path.Combine(dir, "calquick-settings.json");
+                string oldSettings = Path.Combine(dir, "settings.json");
+                if (!File.Exists(newSettings) && File.Exists(oldSettings) && LooksLikeCalQuickSettings(oldSettings))
+                    File.Copy(oldSettings, newSettings, overwrite: false);
+            }
+            catch { }
+
+            try
+            {
+                string newCache = Path.Combine(dir, "calquick-cache.json");
+                string oldCache = Path.Combine(dir, "cache.json");
+                if (!File.Exists(newCache) && File.Exists(oldCache) && LooksLikeCalQuickCache(oldCache))
+                    File.Copy(oldCache, newCache, overwrite: false);
+            }
+            catch { }
+
+            try
+            {
+                string newTokens = Path.Combine(dir, "calquick-tokens.bin");
+                string oldTokens = Path.Combine(dir, "tokens.bin");
+                if (!File.Exists(newTokens) && File.Exists(oldTokens))
+                {
+                    byte[] raw = File.ReadAllBytes(oldTokens);
+                    if (raw.Length > 0 && TokenVault.Unprotect(raw) != null)
+                        File.Copy(oldTokens, newTokens, overwrite: false);
+                }
+            }
+            catch { }
+
+            try
+            {
+                string newImports = Path.Combine(dir, "calquick-imports");
+                string oldImports = Path.Combine(dir, "imports");
+                if (!Directory.Exists(newImports) && Directory.Exists(oldImports))
+                {
+                    string[] icsFiles = Directory.GetFiles(oldImports, "*.ics");
+                    if (icsFiles.Length > 0)
+                    {
+                        Directory.CreateDirectory(newImports);
+                        foreach (string src in icsFiles)
+                        {
+                            string dest = Path.Combine(newImports, Path.GetFileName(src));
+                            if (!File.Exists(dest))
+                                File.Copy(src, dest, overwrite: false);
+                        }
+                    }
+                }
+            }
+            catch { }
+        }
+
+        internal static bool LooksLikeCalQuickSettings(string filePath)
+        {
+            try
+            {
+                string raw = File.ReadAllText(filePath);
+                using var doc = JsonDocument.Parse(raw);
+                if (doc.RootElement.ValueKind != JsonValueKind.Object) return false;
+                foreach (var prop in doc.RootElement.EnumerateObject())
+                {
+                    if (prop.Name.Equals("Calendars", StringComparison.OrdinalIgnoreCase) ||
+                        prop.Name.Equals("DrawerWidthDip", StringComparison.OrdinalIgnoreCase) ||
+                        prop.Name.Equals("StartWeekOnMonday", StringComparison.OrdinalIgnoreCase) ||
+                        prop.Name.Equals("UpcomingAlertMinutes", StringComparison.OrdinalIgnoreCase) ||
+                        prop.Name.Equals("OutlookClientId", StringComparison.OrdinalIgnoreCase) ||
+                        prop.Name.Equals("GoogleClientId", StringComparison.OrdinalIgnoreCase) ||
+                        prop.Name.Equals("DefaultNoTimeMode", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        internal static bool LooksLikeCalQuickCache(string filePath)
+        {
+            try
+            {
+                string raw = File.ReadAllText(filePath);
+                using var doc = JsonDocument.Parse(raw);
+                if (doc.RootElement.ValueKind != JsonValueKind.Object) return false;
+                foreach (var prop in doc.RootElement.EnumerateObject())
+                {
+                    if (prop.Name.Equals("Events", StringComparison.OrdinalIgnoreCase) &&
+                        prop.Value.ValueKind == JsonValueKind.Array)
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            }
+            catch
+            {
+                return false;
+            }
+        }
 
         private static bool IsDirectoryWritable(string dir)
         {
@@ -112,6 +243,14 @@ namespace CalQuick
             s.Calendars ??= new List<ConnectedCalendar>();
             foreach (var c in s.Calendars)
             {
+                if (!string.IsNullOrWhiteSpace(c.LocalIcsPath))
+                {
+                    if (c.LocalIcsPath.StartsWith("imports/", StringComparison.OrdinalIgnoreCase))
+                        c.LocalIcsPath = "calquick-imports/" + c.LocalIcsPath.Substring("imports/".Length);
+                    else if (c.LocalIcsPath.StartsWith("imports\\", StringComparison.OrdinalIgnoreCase))
+                        c.LocalIcsPath = "calquick-imports/" + c.LocalIcsPath.Substring("imports\\".Length);
+                }
+
                 if (c.Provider is CalendarProvider.Holidays or CalendarProvider.IcsUrl or CalendarProvider.IcsFile)
                 {
                     c.IsReadOnly = true;

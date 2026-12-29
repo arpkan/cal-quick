@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CalQuick — Specification v1.8</title>
+  <title>CalQuick — Specification v1.9</title>
   <style>
     :root {
       color-scheme: dark light;
@@ -220,9 +220,9 @@
 <body>
   <div class="container">
     <header>
-      <h1>CalQuick — Specification v1.8</h1>
+      <h1>CalQuick — Specification v1.9</h1>
       <div class="badges">
-        <span class="badge success"><strong>Status:</strong> Complete Standalone Specification (v1.8)</span>
+        <span class="badge success"><strong>Status:</strong> Complete Standalone Specification (v1.9)</span>
         <span class="badge accent"><strong>Target:</strong> Windows 11 Native ARM64 &amp; x64</span>
         <span class="badge"><strong>Stack:</strong> C# + WPF (.NET 8)</span>
         <span class="badge"><strong>Design Family:</strong> AudioRoute &amp; CamTune Suite</span>
@@ -694,7 +694,7 @@
 
           <rect x="510" y="180" width="256" height="46" rx="10" fill="var(--surface)" stroke="var(--border)" stroke-width="1.5" />
           <text x="638" y="200" text-anchor="middle" fill="var(--text)" font-size="12" font-weight="600">Portable Disk Storage</text>
-          <text x="638" y="216" text-anchor="middle" fill="var(--muted)" font-size="10.5">settings.json · cache.json · tokens.bin · imports\</text>
+          <text x="638" y="216" text-anchor="middle" fill="var(--muted)" font-size="10">calquick-settings.json · calquick-cache.json · calquick-tokens.bin · calquick-imports\</text>
 
           <path d="M 204 55 L 256 55" fill="none" stroke="#60cdff" stroke-width="1.6" marker-end="url(#arrow)" />
           <path d="M 108 140 L 108 92" fill="none" stroke="#60cdff" stroke-width="1.5" marker-end="url(#arrow)" />
@@ -710,7 +710,7 @@
       <ul>
         <li><strong>Microsoft Outlook.com Personal Accounts (Microsoft Graph):</strong> Targets free personal Microsoft accounts (<code>@outlook.com</code>, <code>@hotmail.com</code>, <code>@live.com</code>) via authority <code>https://login.microsoftonline.com/consumers/oauth2/v2.0</code> (or <code>/common/oauth2/v2.0</code> if also supporting work/school accounts) using pure public-client PKCE (no client secret required, redirect URI <code>http://localhost</code>). Scopes: <code>offline_access Calendars.ReadWrite User.Read</code>. Endpoints: <code>GET /me/calendarView</code> (range window: prev month → +2 months), <code>POST /me/calendars/{id}/events</code>, <code>DELETE /me/events/{id}</code>.</li>
         <li><strong>Google Calendar API v3:</strong> Authority <code>https://accounts.google.com/o/oauth2/v2/auth</code> + token endpoint <code>https://oauth2.googleapis.com/token</code>, scopes <code>https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.calendarlist.readonly</code>, endpoints <code>GET /calendars/{id}/events</code> (<code>singleEvents=true</code>), <code>POST /calendars/{id}/events</code>, <code>DELETE /calendars/{id}/events/{eventId}</code>.</li>
-        <li><strong>Token Vault Security:</strong> Never store plaintext OAuth access or refresh tokens in <code>settings.json</code>. Serialize token records into <code>tokens.bin</code> encrypted with Win32 DPAPI P/Invoke (<code>crypt32.dll</code> <code>CryptProtectData</code> / <code>CryptUnprotectData</code>, CurrentUser scope, zero third-party NuGet dependencies). Refresh access tokens automatically 5 minutes before expiry; if a refresh token is revoked, mark that account with an inline <em>"Reconnect"</em> badge and red header status dot without crashing.</li>
+        <li><strong>Token Vault Security:</strong> Never store plaintext OAuth access or refresh tokens in <code>calquick-settings.json</code>. Serialize token records into <code>calquick-tokens.bin</code> encrypted with Win32 DPAPI P/Invoke (<code>crypt32.dll</code> <code>CryptProtectData</code> / <code>CryptUnprotectData</code>, CurrentUser scope, zero third-party NuGet dependencies). Refresh access tokens automatically 5 minutes before expiry; if a refresh token is revoked, mark that account with an inline <em>"Reconnect"</em> badge and red header status dot without crashing.</li>
         <li><strong>Unified <code>.ics</code> (iCalendar) Engine — Holidays, External URLs &amp; Local Files (Zero OAuth):</strong> A single lightweight RFC 5545 parser (<code>IcsCalendarClient.cs</code>, zero third-party dependencies) handles all three read-only sources:
           <ul>
             <li><strong>Pinned 1-Click Country Public Holiday Presets (Localized Google Public Holiday <code>.ics</code> Feeds):</strong>
@@ -733,11 +733,11 @@
                 <li>Expand basic annual <code>RRULE:FREQ=YEARLY</code> events within the active sync window (current year − 1 through current year + 1) when an imported <code>.ics</code> file uses recurrence rules instead of pre-expanded instances.</li>
               </ul>
             </li>
-            <li><strong>External <code>.ics</code> / <code>webcal://</code> Refresh Cadence:</strong> Sync remote <code>.ics</code> feeds immediately on subscribe, on manual <code>↻ Sync</code>, and on a lightweight <code>6-hour</code> background interval (storing parsed events in <code>cache.json</code> for instant offline startup).</li>
-            <li><strong>Local <code>.ics</code> File Imports:</strong> Copy the selected <code>.ics</code> file to <code>imports/{calId}.ics</code> inside <code>ActiveDataDir</code> (next to <code>settings.json</code>) and parse immediately into <code>cache.json</code> so it works 100% offline; disconnecting via <code>×</code> removes both the calendar entry and its copied file in <code>imports\</code> cleanly.</li>
+            <li><strong>External <code>.ics</code> / <code>webcal://</code> Refresh Cadence:</strong> Sync remote <code>.ics</code> feeds immediately on subscribe, on manual <code>↻ Sync</code>, and on a lightweight <code>6-hour</code> background interval (storing parsed events in <code>calquick-cache.json</code> for instant offline startup).</li>
+            <li><strong>Local <code>.ics</code> File Imports:</strong> Copy the selected <code>.ics</code> file to <code>calquick-imports/{calId}.ics</code> inside <code>ActiveDataDir</code> (next to <code>calquick-settings.json</code>) and parse immediately into <code>calquick-cache.json</code> so it works 100% offline; disconnecting via <code>×</code> removes both the calendar entry and its copied file in <code>calquick-imports\</code> cleanly.</li>
           </ul>
         </li>
-        <li><strong>Instant Startup &amp; Background Sync:</strong> Render the Month grid and Side Drawer immediately from local <code>cache.json</code> (&lt; 80 ms cold start), then sync incrementally in the background every <code>5 minutes</code> for cloud accounts (<code>6 hours</code> for remote <code>.ics</code> feeds, and immediately on manual <code>↻</code> click or after adding/deleting an event).</li>
+        <li><strong>Instant Startup &amp; Background Sync:</strong> Render the Month grid and Side Drawer immediately from local <code>calquick-cache.json</code> (&lt; 80 ms cold start), then sync incrementally in the background every <code>5 minutes</code> for cloud accounts (<code>6 hours</code> for remote <code>.ics</code> feeds, and immediately on manual <code>↻</code> click or after adding/deleting an event).</li>
         <li><strong>Offline Mode &amp; Local-Only Support:</strong> If no cloud account is connected yet (or network is offline), users can still test/use a local-only calendar or view cached cloud events cleanly with an unobtrusive <em>"Offline"</em> sync caption.</li>
       </ul>
 
@@ -758,8 +758,8 @@
           <tr><td><code>src/OutlookCalendarClient.cs</code></td><td>Microsoft Graph REST client for listing calendars, fetching <code>calendarView</code>, creating, and deleting events.</td></tr>
           <tr><td><code>src/GoogleCalendarClient.cs</code></td><td>Google Calendar API v3 REST client for listing calendars, fetching expanded events, creating, and deleting events.</td></tr>
           <tr><td><code>src/IcsCalendarClient.cs</code></td><td>Zero-dependency RFC 5545 <code>.ics</code> parser, <code>webcal://</code>/<code>https://</code> fetcher, local <code>.ics</code> file importer, and curated Country Public Holiday preset catalog (200+ countries via public holiday feeds).</td></tr>
-          <tr><td><code>src/CalendarSyncService.cs</code></td><td>Background 5-min sync loop, parallel multi-calendar event creation, linked-event deduplication map, upcoming-event alert evaluator, and local <code>cache.json</code> persistence.</td></tr>
-          <tr><td><code>src/SettingsManager.cs</code></td><td>Portable <code>settings.json</code> next to <code>CalQuick.exe</code> (with <code>%APPDATA%\CalQuick</code> read-only fallback) + Windows <code>Run</code> registry toggle.</td></tr>
+          <tr><td><code>src/CalendarSyncService.cs</code></td><td>Background 5-min sync loop, parallel multi-calendar event creation, linked-event deduplication map, upcoming-event alert evaluator, and local <code>calquick-cache.json</code> persistence.</td></tr>
+          <tr><td><code>src/SettingsManager.cs</code></td><td>Portable collision-free <code>calquick-settings.json</code>, <code>calquick-cache.json</code>, <code>calquick-tokens.bin</code>, and <code>calquick-imports\</code> next to <code>CalQuick.exe</code> (with one-time safe migration from legacy <code>settings.json</code> / <code>cache.json</code> / <code>tokens.bin</code> / <code>imports\</code> verified to belong to CalQuick + <code>%APPDATA%\CalQuick</code> read-only fallback) + Windows <code>Run</code> registry toggle.</td></tr>
           <tr><td><code>src/ThemePalette.cs</code></td><td>AudioRoute/CamTune-unified Dark/Light frozen brush palettes + <code>BrushWarning</code> + <code>BrushWeekendText</code> + 8-color Fluent calendar dot swatches + Windows 11 <code>AppsUseLightTheme</code> live sync.</td></tr>
           <tr><td><code>src/HotkeyManager.cs</code></td><td>Win32 <code>RegisterHotKey</code> lifecycle with conflict reporting for single global shortcut <code>Ctrl+Alt+K</code> (Show / Hide).</td></tr>
           <tr><td><code>src/TrayIconManager.cs</code></td><td>Embedded dual-icon cached <code>NotifyIcon</code> (<code>calquick.ico</code> + amber-badge <code>calquick-alert.ico</code>) and context menu.</td></tr>
@@ -767,7 +767,7 @@
         </tbody>
       </table>
 
-      <h3>§7.4 Settings JSON Schema (<code>settings.json</code> next to <code>CalQuick.exe</code>)</h3>
+      <h3>§7.4 Settings JSON Schema (<code>calquick-settings.json</code> next to <code>CalQuick.exe</code>)</h3>
 <pre>{
   "Left": 1500.0,
   "Top": 440.0,
@@ -885,7 +885,7 @@
         <li><span class="qa-id">QA-06</span><strong>Upcoming Meeting Alert Pill &amp; Tray Badge:</strong> Within the configured lead time (<code>5m/10m/15m</code>), header displays the clickable amber countdown pill and System Tray switches to cached <code>calquick-alert.ico</code> (zero GDI leaks); clicking jumps to today's event.</li>
         <li><span class="qa-id">QA-07</span><strong>Free 2-Axis Resizing &amp; Multi-Monitor Persistence:</strong> Dragging edges/corners resizes width (<code>340–760 px</code>, default <code>380 px</code>), height (<code>260+ px</code>), and drawer width (<code>240–420 px</code>) cleanly via mouse or touch; double-clicking bottom/corner restores Auto-Fit height; physical pixel position &amp; per-monitor scale (<code>85%–160%</code>) clamp inside <code>rcWork</code> across displays.</li>
         <li><span class="qa-id">QA-08</span><strong>Suite Visual Parity, Today Mini-Tile, Weekend Tint &amp; Dot Colors:</strong> Matches AudioRoute &amp; CamTune header logo (<code>20×20</code> PNG + top-right <code>8×8</code> status dot + <code>13 px</code> title + <code>Window.Icon</code>), <code>32×32 DIP</code> AudioRoute-matched header buttons with the smooth 8-tooth rounded Fluent gear &amp; crisp <code>24×24 Viewbox</code> icon strokes, <code>380 px</code> width, live <code>Windows Dark/Light</code> tag in Appearance, Light-mode off-switch contrast (<code>#E2E7F0</code>), <code>20/5</code> card shadow, 7-day weekday-colored 2-tone Fluent Today mini-tile button, Style A Stacked Editorial Month/Year, Sat/Sun column tint (<code>BrushWeekendText</code>), clickable connected-calendars strip, and floating 8-color calendar dot swatch popover in Settings.</li>
-        <li><span class="qa-id">QA-09</span><strong>Single Global Hotkey, Offline Startup &amp; Clean Shutdown:</strong> Cold start renders immediately from local <code>cache.json</code>; single global hotkey <code>Ctrl+Alt+K</code> (Show / Hide) registers cleanly with conflict toasts; Quit and Windows shutdown cancel pending syncs and dispose hotkeys &amp; tray resources cleanly.</li>
+        <li><span class="qa-id">QA-09</span><strong>Single Global Hotkey, Offline Startup &amp; Clean Shutdown:</strong> Cold start renders immediately from local <code>calquick-cache.json</code>; single global hotkey <code>Ctrl+Alt+K</code> (Show / Hide) registers cleanly with conflict toasts; Quit and Windows shutdown cancel pending syncs and dispose hotkeys &amp; tray resources cleanly.</li>
         <li><span class="qa-id">QA-10</span><strong>Zero-Shift Settings Popovers (Holidays, External <code>.ics</code>, OAuth &amp; Dot Color Picker):</strong> Clicking <code>+ Holidays / ICS</code>, <code>+ Outlook</code>, <code>+ Google</code>, or a calendar's color dot opens a floating popover with a click-away scrim (<code>DeltaY = 0 px</code> — never shifting lower Settings cards); 1-click country holidays, <code>.ics</code>/<code>webcal://</code> URL feeds, and local <code>.ics</code> file imports work with zero OAuth, cache offline, show custom alias &amp; 8-color dots (without delete <code>×</code>), and stay excluded from Quick-Add write targets.</li>
       </ul>
     </section>
@@ -902,6 +902,18 @@
           </tr>
         </thead>
         <tbody>
+          <tr>
+            <td><code>v1.9</code></td>
+            <td>2026-12-29</td>
+            <td>
+              Standardized all portable storage filenames across the 5-app SnapDeck suite (§7.1–§7.4, QA-09): renamed
+              <code>settings.json</code>, <code>cache.json</code>, <code>tokens.bin</code>, and <code>imports\</code>
+              to collision-free <strong><code>calquick-settings.json</code></strong>,
+              <strong><code>calquick-cache.json</code></strong>, <strong><code>calquick-tokens.bin</code></strong>,
+              and <strong><code>calquick-imports\</code></strong> (matching <code>timepulse-settings.json</code> and
+              <code>snapdeck-settings.json</code>) with automatic one-time safe migration from legacy files.
+            </td>
+          </tr>
           <tr>
             <td><code>v1.8</code></td>
             <td>2026-12-29</td>

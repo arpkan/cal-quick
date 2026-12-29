@@ -349,7 +349,7 @@ namespace CalQuick
                 Provider = CalendarProvider.IcsFile,
                 AccountEmail = fileName,
                 RemoteCalendarId = string.Empty,
-                LocalIcsPath = $"imports/{id}.ics",
+                LocalIcsPath = $"calquick-imports/{id}.ics",
                 Alias = BuildUniqueAlias(rawAlias),
                 ColorHex = NextUnusedColor("#FBBF24"),
                 Visible = true,

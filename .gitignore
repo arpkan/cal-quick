@@ -5,6 +5,10 @@ dist/
 *.pdb
 *.dll
 *.bak*
+calquick-settings.json
+calquick-cache.json
+calquick-tokens.bin
+calquick-imports/
 settings.json
 cache.json
 tokens.bin

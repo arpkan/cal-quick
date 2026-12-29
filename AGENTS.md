@@ -13,7 +13,7 @@ Include GitHub (`arpkan/cal-quick`, default branch `main`) as a standard part of
 - Keep local work synced with `origin/main` once changes are built and verified (e.g., via `.\build.ps1 -Arch all` and `CalQuick.exe --selftest`).
 - Use clear, concise commit messages (e.g., `feat:`, `fix:`, `docs:`, `chore:`).
 - Keep `README.md`, `docs/cal-quick-spec-v1.html`, `docs/cal-quick-ui-v1.html`, and GitHub repo metadata (About description and topics) aligned when user-facing features or milestones change.
-- Never commit build outputs (`bin/`, `obj/`, `dist/`, `*.exe`, `*.pdb`, `*.dll`) or local user state (`settings.json`, `cache.json`, `tokens.bin`, `*.bak*`).
+- Never commit build outputs (`bin/`, `obj/`, `dist/`, `*.exe`, `*.pdb`, `*.dll`) or local user state (`calquick-settings.json`, `calquick-cache.json`, `calquick-tokens.bin`, `calquick-imports/`, `settings.json`, `cache.json`, `tokens.bin`, `imports/`, `*.bak*`).
 
 ## GitHub Actions Verification
 - Every push to `main` runs `.github/workflows/build-and-release.yml` (**Build & Release (ARM64 + x64)**), building `CalQuick-win-arm64.exe`, `CalQuick-win-x64.exe`, running `--selftest`, and generating `SHA256SUMS.txt`.
