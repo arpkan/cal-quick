@@ -38,6 +38,7 @@ namespace CalQuick
         private Border? _embeddedSettingsHost;
 
         public event Action<int, string?, string?, bool>? EmbeddedBadgeChanged;
+        public event Action? EmbeddedCloseSettingsRequested;
 
         private readonly DispatcherTimer _savePosTimer;
         private readonly DispatcherTimer _saveAliasTimer;
@@ -1643,7 +1644,7 @@ namespace CalQuick
                 Content = _mainViewGrid
             };
 
-            _embeddedMainHost = new Grid();
+            _embeddedMainHost = new Grid { LayoutTransform = _uiScale };
             System.Windows.Documents.TextElement.SetFontFamily(_embeddedMainHost, UiFont);
             _embeddedMainHost.Children.Add(scroll);
             _embeddedMainHost.Children.Add(_parsedCardBorder);
@@ -1665,7 +1666,7 @@ namespace CalQuick
 
             UIElement? child = _agendaDrawer.Child;
             _agendaDrawer.Child = null;
-            _embeddedSideHost = new Border { Child = child };
+            _embeddedSideHost = new Border { Child = child, LayoutTransform = _uiScale };
             ThemePalette.ApplyToResources(_embeddedSideHost.Resources, _isLightTheme);
             RebuildDrawerContent();
             return _embeddedSideHost;
@@ -1677,8 +1678,10 @@ namespace CalQuick
 
             if (_settingsView.Parent is Panel p) p.Children.Remove(_settingsView);
             _settingsView.Visibility = Visibility.Visible;
+            RebuildSettingsCalendarList();
+            UpdateScaleUi();
 
-            _embeddedSettingsHost = new Border { Child = _settingsView };
+            _embeddedSettingsHost = new Border { Child = _settingsView, LayoutTransform = _uiScale };
             ThemePalette.ApplyToResources(_embeddedSettingsHost.Resources, _isLightTheme);
             return _embeddedSettingsHost;
         }
@@ -2716,6 +2719,13 @@ namespace CalQuick
 
         private void ToggleSettings(bool? forceOpen = null)
         {
+            if (_isEmbeddedHost)
+            {
+                CloseSettingsModal();
+                FlushPendingAliasSave();
+                EmbeddedCloseSettingsRequested?.Invoke();
+                return;
+            }
             bool next = forceOpen ?? !_settingsOpen;
             if (next == _settingsOpen) return;
             _settingsOpen = next;

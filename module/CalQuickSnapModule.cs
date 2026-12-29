@@ -16,7 +16,7 @@ namespace CalQuick
         public int ContractApiVersion => SnapContractVersion.Current;
         public string Id => "calquick";
         public string DisplayName => "CalQuick";
-        public string Version => "1.10.0";
+        public string Version => "1.10.1";
         public string DefaultHotkey => "Ctrl+Alt+K";
         public string AccentColorHex => "#A78BFA";
         public bool SupportsSideDrawer => true;
@@ -65,6 +65,7 @@ namespace CalQuick
                     HasAlert = hasAlert
                 });
             };
+            _hostWindow.EmbeddedCloseSettingsRequested += () => host.RequestSettingsToggle();
             _hostWindow.ApplyEmbeddedTheme(host.IsLightTheme);
         }
 
