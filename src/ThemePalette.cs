@@ -15,6 +15,7 @@ namespace CalQuick
         public SolidColorBrush ControlBg { get; init; } = null!;
         public SolidColorBrush ControlBorder { get; init; } = null!;
         public SolidColorBrush TextPrimary { get; init; } = null!;
+        public SolidColorBrush DayInk { get; init; } = null!;
         public SolidColorBrush TextSecondary { get; init; } = null!;
         public SolidColorBrush WeekendText { get; init; } = null!;
         public SolidColorBrush Accent { get; init; } = null!;
@@ -80,6 +81,7 @@ namespace CalQuick
             ControlBg = Freeze(0xFF, 0x20, 0x24, 0x2E),
             ControlBorder = Freeze(0xFF, 0x2C, 0x32, 0x42),
             TextPrimary = Freeze(0xFF, 0xEE, 0xF1, 0xF7),
+            DayInk = Freeze(0xFF, 0xFF, 0xFF, 0xFF),
             TextSecondary = Freeze(0xFF, 0x9A, 0xA3, 0xB5),
             WeekendText = Freeze(0xFF, 0xA5, 0xB4, 0xFC),
             Accent = Freeze(0xFF, 0x60, 0xCD, 0xFF),
@@ -117,6 +119,7 @@ namespace CalQuick
             ControlBg = Freeze(0xFF, 0xFF, 0xFF, 0xFF),
             ControlBorder = Freeze(0xFF, 0xD0, 0xD7, 0xE4),
             TextPrimary = Freeze(0xFF, 0x16, 0x1B, 0x26),
+            DayInk = Freeze(0xFF, 0x0F, 0x17, 0x2A),
             TextSecondary = Freeze(0xFF, 0x5A, 0x65, 0x7B),
             WeekendText = Freeze(0xFF, 0x63, 0x66, 0xF1),
             Accent = Freeze(0xFF, 0x00, 0x67, 0xC0),
@@ -175,6 +178,7 @@ namespace CalQuick
             resources["BrushControlBg"] = p.ControlBg;
             resources["BrushControlBorder"] = p.ControlBorder;
             resources["BrushTextPrimary"] = p.TextPrimary;
+            resources["BrushDayInk"] = p.DayInk;
             resources["BrushTextSecondary"] = p.TextSecondary;
             resources["BrushWeekendText"] = p.WeekendText;
             resources["BrushAccent"] = p.Accent;

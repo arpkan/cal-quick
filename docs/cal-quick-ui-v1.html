@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CalQuick — UI Design v1.6</title>
+  <title>CalQuick — UI Design v1.8</title>
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   <style>
     :root {
@@ -54,6 +54,7 @@
       --w-control: #20242e;
       --w-control-border: #2f3648;
       --w-text: #eef1f7;
+      --w-day-ink: #ffffff;
       --w-muted: #9aa3b5;
       --w-weekend: #a5b4fc;
       --w-switch-off: #20242e;
@@ -85,6 +86,7 @@
       --w-control: #ffffff;
       --w-control-border: #cfd7e6;
       --w-text: #161b26;
+      --w-day-ink: #0f172a;
       --w-muted: #5a657b;
       --w-weekend: #6366f1;
       --w-switch-off: #e2e7f0;
@@ -210,14 +212,14 @@
     <header class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-[var(--border)]">
       <div class="space-y-1.5">
         <div class="flex flex-wrap items-center gap-2">
-          <h1 class="text-lg font-semibold text-[var(--foreground)]">CalQuick — Interactive UI Design (v1.6)</h1>
+          <h1 class="text-lg font-semibold text-[var(--foreground)]">CalQuick — Interactive UI Design (v1.8)</h1>
           <span class="px-2 py-0.5 rounded-full text-xs font-medium bg-[var(--card)] border border-[var(--border)] text-[var(--primary)]">Zero-Shift · Outlook + Google + Holidays/ICS · AudioRoute Suite</span>
         </div>
         <p class="text-xs text-[var(--muted-foreground)]">
-          Ultra-compact Month calendar widget with a <strong class="text-[var(--foreground)]">7-day weekday-colored Today mini-tile</strong>, <strong class="text-[var(--foreground)]">Stacked Editorial Month/Year header</strong>, <strong class="text-[var(--foreground)]">Sat/Sun column tint</strong>, clickable connected calendars strip, <strong class="text-[var(--foreground)]">zero-shift side-docked Day Agenda</strong>, <strong class="text-[var(--foreground)]">Style 1 Live-Parsed Chip Quick-Add</strong>, and <strong class="text-[var(--foreground)]">zero-shift floating Settings popovers</strong> for Outlook, Google, localized Holidays (DE/TH)/ICS, and dot colors.
+          Ultra-compact Month calendar widget with <strong class="text-[var(--foreground)]">prominent responsive day numerals (13.5–17.5 px)</strong>, a <strong class="text-[var(--foreground)]">7-day weekday-colored Today mini-tile</strong>, <strong class="text-[var(--foreground)]">Stacked Editorial Month/Year header</strong>, <strong class="text-[var(--foreground)]">Sat/Sun column tint</strong>, clickable connected calendars strip, <strong class="text-[var(--foreground)]">zero-shift side-docked Day Agenda</strong>, <strong class="text-[var(--foreground)]">Style 1 Live-Parsed Chip Quick-Add</strong>, and <strong class="text-[var(--foreground)]">zero-shift floating Settings popovers</strong>.
         </p>
         <div class="flex flex-wrap items-center gap-2 pt-0.5">
-          <a href="./cal-quick-spec-v1.html" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition">Specification v1.6 →</a>
+          <a href="./cal-quick-spec-v1.html" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition">Specification v1.8 →</a>
           <span class="text-xs text-[var(--muted-foreground)]">·</span>
           <span class="text-xs text-[var(--muted-foreground)]">Try typing <code>Dentist 14:30 45m @both</code>, clicking the <code>SAT 26</code> tile, or picking dot colors in Settings!</span>
         </div>
@@ -427,11 +429,19 @@
     <footer class="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-2.5">
       <div class="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border)]">
         <h2 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Document Change Log</h2>
-        <span class="text-xs text-[var(--muted-foreground)]">Current: v1.6</span>
+        <span class="text-xs text-[var(--muted-foreground)]">Current: v1.8</span>
       </div>
       <div class="space-y-2 text-xs">
         <div class="flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-3">
-          <span class="font-mono font-semibold text-[var(--primary)] shrink-0">v1.6 · 2026-12-27</span>
+          <span class="font-mono font-semibold text-[var(--primary)] shrink-0">v1.8 · 2026-12-29</span>
+          <span class="text-[var(--muted-foreground)]">Upgraded calendar day numerals to <strong class="text-[var(--foreground)]">Prominent 13.5 px SemiBold + Responsive</strong> (<code>14 px Bold</code> on Today &amp; Selected, high-contrast <code>--w-day-ink</code>, <code>1.5 px</code> Today ring, uppercase <code>9.5 px</code> weekday headers, <code>0.26</code> outside-month opacity, <code>29 px</code> cells, scaling smoothly up to <code>17.5 px</code> when widened or stretched taller).</span>
+        </div>
+        <div class="flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-3">
+          <span class="font-mono font-semibold text-[var(--muted-foreground)] shrink-0">v1.7 · 2026-12-29</span>
+          <span class="text-[var(--muted-foreground)]">Added <strong class="text-[var(--foreground)]">Start Minimized to Tray</strong> toggle in Settings alongside automatic last-visibility state persistence (<code>StartMinimized</code> &amp; <code>LastWindowVisible</code>, matching AudioRoute &amp; CamTune).</span>
+        </div>
+        <div class="flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-3">
+          <span class="font-mono font-semibold text-[var(--muted-foreground)] shrink-0">v1.6 · 2026-12-27</span>
           <span class="text-[var(--muted-foreground)]">Localized public holiday presets (<strong class="text-[var(--foreground)]">Germany</strong> in German <code>de.german</code> &amp; <strong class="text-[var(--foreground)]">Thailand</strong> in Thai <code>th.th</code>), and standardized the 4 header action buttons to <strong class="text-[var(--foreground)]">32×32 px</strong> (matching AudioRoute) with the smooth 8-tooth rounded Fluent gear icon.</span>
         </div>
         <div class="flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-3">
@@ -586,6 +596,7 @@
         alertEnabled: true,
         alertMinutes: 15,
         startup: true,
+        startMinimized: false,
         hotkeys: true,
         scale: 125,
         cardWidth: 380,
@@ -1213,7 +1224,7 @@
       window.removeEventListener('pointermove', onResizeMove);
       window.removeEventListener('pointerup', onResizeEnd);
       window.removeEventListener('pointercancel', onResizeEnd);
-      renderPresetHighlights();
+      render();
     }
 
     function applyCardDimensions() {
@@ -1387,7 +1398,15 @@
       while (cells.length % 7 !== 0) cells.push({ day: cells.length - lead - daysInMonth + 1, outside: true });
 
       const visIds = visibleCalIds();
-      const cellH = state.cardHeight && state.cardHeight >= 350 ? 'h-[34px]' : 'h-[26px]';
+
+      // Responsive numeral sizing (v1.8): 13.5px SemiBold default -> scales smoothly up to 17.5px on resize
+      const widthBoost = Math.max(0, (state.cardWidth - 380) / 55);
+      const heightBoost = state.cardHeight ? Math.max(0, (state.cardHeight - 310) / 45) : 0;
+      const respBoost = Math.min(4.0, Math.max(widthBoost, heightBoost));
+      const baseNumPx = Number((13.5 + respBoost).toFixed(1));
+      const highlightNumPx = Number((baseNumPx + 0.5).toFixed(1));
+      const outsideNumPx = Number(Math.max(11, baseNumPx - 2).toFixed(1));
+      const cellPx = Math.round(29 + respBoost * 2.4);
 
       const todayDowIdx = new Date(state.todayYear, state.todayMonth, state.todayDay).getDay();
       const todayDowShort = DAY_NAMES[todayDowIdx].toUpperCase();
@@ -1427,7 +1446,8 @@
           <div class="grid grid-cols-7 gap-0.5 text-center">
             ${weekdays.map(w => {
               const isWknd = w === 'Sa' || w === 'Su';
-              return `<div class="text-xs font-medium" style="color:${isWknd ? 'var(--w-weekend)' : 'var(--w-muted)'};opacity:${isWknd ? '0.9' : '0.72'};font-size:11px;">${w}</div>`;
+              const hdrOp = isWknd ? '0.82' : '0.58';
+              return `<div class="font-semibold uppercase tracking-wider pb-0.5" style="color:${isWknd ? 'var(--w-weekend)' : 'var(--w-muted)'};opacity:${hdrOp};font-size:9.5px;">${w}</div>`;
             }).join('')}
             ${cells.map(c => {
               const k = dateKey(state.year, state.month, c.day);
@@ -1444,15 +1464,18 @@
               const dow = new Date(state.year, state.month, c.day).getDay();
               const isWknd = !c.outside && (dow === 0 || dow === 6);
               const bg = isSel ? 'var(--w-accent)' : (isToday ? 'var(--w-accent-bg)' : 'transparent');
-              const fg = isSel ? 'var(--w-accent-fg)' : (c.outside ? 'var(--w-muted)' : (isWknd ? 'var(--w-weekend)' : 'var(--w-text)'));
-              const bd = isToday && !isSel ? '1px solid var(--w-accent)' : '1px solid transparent';
+              const fg = isSel ? 'var(--w-accent-fg)' : (c.outside ? 'var(--w-muted)' : (isWknd ? 'var(--w-weekend)' : 'var(--w-day-ink)'));
+              const bd = isToday && !isSel ? '1.5px solid var(--w-accent)' : '1px solid transparent';
+              const weightCls = (isSel || isToday) ? 'font-bold' : 'font-semibold';
+              const fontPx = c.outside ? outsideNumPx : ((isSel || isToday) ? highlightNumPx : baseNumPx);
+              const op = c.outside ? '0.26' : '1';
               return `
                 <button ${c.outside ? 'disabled' : `onclick="selectDay(${c.day})"`}
-                  class="${cellH} rounded-md flex flex-col items-center justify-center cursor-pointer transition ${isSel ? 'font-semibold' : 'font-medium'}"
-                  style="background:${bg};color:${fg};border:${bd};opacity:${c.outside ? '0.35' : '1'};font-size:11.5px;">
+                  class="rounded-md flex flex-col items-center justify-center cursor-pointer transition ${weightCls}"
+                  style="height:${cellPx}px;background:${bg};color:${fg};border:${bd};opacity:${op};font-size:${fontPx}px;">
                   <span class="leading-none tabular-nums">${c.day}</span>
                   <span class="flex items-center gap-0.5 h-1.5 mt-0.5">
-                    ${dotColors.map(col => `<span class="w-1 h-1 rounded-full" style="background:${isSel ? 'var(--w-accent-fg)' : col};"></span>`).join('')}
+                    ${dotColors.map(col => `<span class="w-[4.5px] h-[4.5px] rounded-full" style="background:${isSel ? 'var(--w-accent-fg)' : col};"></span>`).join('')}
                   </span>
                 </button>
               `;
@@ -1574,6 +1597,8 @@
             ${renderFluentSwitch('Start Week on Monday', '', state.startMonday, "state.startMonday=!state.startMonday;render();")}
             <div class="h-px" style="background:var(--w-section-border);"></div>
             ${renderFluentSwitch('Start with Windows', '', state.startup, "state.startup=!state.startup;showToast(state.startup?'Auto-start enabled':'Auto-start disabled');render();")}
+            <div class="h-px" style="background:var(--w-section-border);"></div>
+            ${renderFluentSwitch('Start Minimized to Tray', 'Off: restores last shown/hidden state', state.startMinimized, "state.startMinimized=!state.startMinimized;showToast(state.startMinimized?'Will always start minimized':'Will restore last visibility');render();")}
             <div class="h-px" style="background:var(--w-section-border);"></div>
             ${renderFluentSwitch('Global Hotkey', 'Ctrl+Alt+K show / hide', state.hotkeys, "state.hotkeys=!state.hotkeys;render();")}
           </div>

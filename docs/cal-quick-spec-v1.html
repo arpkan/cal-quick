@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CalQuick — Specification v1.6</title>
+  <title>CalQuick — Specification v1.8</title>
   <style>
     :root {
       color-scheme: dark light;
@@ -220,14 +220,14 @@
 <body>
   <div class="container">
     <header>
-      <h1>CalQuick — Specification v1.6</h1>
+      <h1>CalQuick — Specification v1.8</h1>
       <div class="badges">
-        <span class="badge success"><strong>Status:</strong> Complete Standalone Specification (v1.6)</span>
+        <span class="badge success"><strong>Status:</strong> Complete Standalone Specification (v1.8)</span>
         <span class="badge accent"><strong>Target:</strong> Windows 11 Native ARM64 &amp; x64</span>
         <span class="badge"><strong>Stack:</strong> C# + WPF (.NET 8)</span>
         <span class="badge"><strong>Design Family:</strong> AudioRoute &amp; CamTune Suite</span>
-        <span class="badge"><strong>Updated:</strong> 2026-12-27</span>
-        <a class="nav-link primary" href="./cal-quick-ui-v1.html">Interactive UI Design v1.6 →</a>
+        <span class="badge"><strong>Updated:</strong> 2026-12-29</span>
+        <a class="nav-link primary" href="./cal-quick-ui-v1.html">Interactive UI Design v1.8 →</a>
       </div>
     </header>
 
@@ -353,8 +353,8 @@
             <li><strong>Right — Connected Calendars Strip:</strong> Right-aligned colored dots + aliases (e.g., <code>● Outlook  ● Google</code>) for all connected calendars. Clicking any calendar item toggles its visibility on the spot (dimming to <code>0.42</code> opacity when hidden). When 3+ calendars are connected, the strip wraps neatly onto two slim rows inside the <code>30 px</code> header height without expanding card height.</li>
           </ul>
         </li>
-        <li><strong>7-Column Calendar Grid &amp; Weekend Column Tint:</strong> Respects the <em>Start Week on Monday</em> setting (<code>Mo–Su</code> default, or <code>Su–Sa</code>). Saturday and Sunday headers and in-month weekend date numbers tint softly with <code>BrushWeekendText</code> (<code>#A5B4FC</code> Dark / <code>#6366F1</code> Light) for effortless week scanning. Each day cell (<code>26 px</code> tall in Auto-Fit mode, scaling gently when resized taller) renders tabular date numerals and up to 3 color-coded event dots directly underneath matching the active visible calendars.</li>
-        <li><strong>Day States:</strong> Outside-month filler days dim to <code>0.35</code> opacity; <strong>Today</strong> gets a subtle <code>BrushAccentBg</code> fill + <code>1 px</code> <code>BrushAccent</code> outline; the <strong>Selected Day</strong> fills solid <code>BrushAccent</code> with <code>BrushAccentFg</code> text and inverted dots. Clicking any in-month date selects it and opens the side-docked Day Agenda Drawer (if closed).</li>
+        <li><strong>7-Column Calendar Grid, Prominent Responsive Numerals &amp; Weekend Column Tint (v1.8):</strong> Respects the <em>Start Week on Monday</em> setting (<code>MO–SU</code> default, or <code>SU–SA</code>) with uppercase <code>9.5 pt</code> SemiBold weekday headers (opacity <code>0.82</code> weekend / <code>0.58</code> weekday) so day numbers take visual priority. In-month weekday dates render in high-contrast <code>BrushDayInk</code> (<code>#FFFFFF</code> Dark / <code>#0F172A</code> Light) at <strong><code>13.5 pt</code> SemiBold</strong> (<code>14.0 pt</code> Bold on Today &amp; Selected), while Saturday/Sunday dates tint with <code>BrushWeekendText</code> (<code>#A5B4FC</code> Dark / <code>#6366F1</code> Light). Day cells default to <code>29 DIP</code> tall with up to 3 color-coded <code>4.5×4.5</code> event dots directly underneath. Widening or stretching the card smoothly scales numerals up to <code>17.5 pt</code> (<code>respBoost = min(4.0, max((width - 380) / 55, (customHeight - 310) / 45))</code>) and cell height proportionally (<code>29 + respBoost × 2.4 DIP</code>).</li>
+        <li><strong>Day States:</strong> Outside-month filler days step down in size (<code>max(11.0, base - 2.0) pt</code>) and dim to <code>0.26</code> opacity; <strong>Today</strong> gets a subtle <code>BrushAccentBg</code> fill + crisp <code>1.5 px</code> <code>BrushAccent</code> outline; the <strong>Selected Day</strong> fills solid <code>BrushAccent</code> with <code>BrushAccentFg</code> Bold text and inverted dots. Clicking any in-month date selects it and opens the side-docked Day Agenda Drawer (if closed).</li>
       </ul>
 
       <h3 id="sec-3-2">§3.2 Zero-Shift Side-Docked Day Agenda Drawer</h3>
@@ -496,6 +496,7 @@
             <li><em>Upcoming Meeting Alert</em> — shows countdown pill in header + amber tray badge, with inline segmented lead-time selector (<code>5 min</code> | <code>10 min</code> | <code>15 min</code>).</li>
             <li><em>Start Week on Monday</em> — toggles <code>Mo–Su</code> vs <code>Su–Sa</code> column order.</li>
             <li><em>Start with Windows</em> — manages <code>HKCU\Software\Microsoft\Windows\CurrentVersion\Run\CalQuick</code>.</li>
+            <li><em>Start Minimized to Tray</em> — when ON, CalQuick always launches silently in the System Tray; when OFF (default), CalQuick restores its last shown/hidden state (<code>LastWindowVisible</code>, matching AudioRoute &amp; CamTune).</li>
             <li><em>Global Hotkey</em> — enables single show/hide shortcut <code>Ctrl+Alt+K</code>, reporting registration conflicts via toast.</li>
           </ul>
         </li>
@@ -596,7 +597,13 @@
             <td><code>BrushTextPrimary</code> / <code>BrushTextSecondary</code></td>
             <td><span class="swatch" style="background:#EEF1F7"></span><code>#FFEEF1F7</code> / <code>#FF9AA3B5</code></td>
             <td><span class="swatch" style="background:#161B26"></span><code>#FF161B26</code> / <code>#FF5A657B</code></td>
-            <td>Titles, date numbers, event names / weekday headers, times</td>
+            <td>Titles, event names / weekday headers, times</td>
+          </tr>
+          <tr>
+            <td><code>BrushDayInk</code></td>
+            <td><span class="swatch" style="background:#FFFFFF"></span><code>#FFFFFFFF</code></td>
+            <td><span class="swatch" style="background:#0F172A"></span><code>#FF0F172A</code></td>
+            <td>High-contrast in-month weekday numerals (<code>13.5–17.5 pt</code> SemiBold / Bold)</td>
           </tr>
           <tr>
             <td><code>BrushWeekendText</code></td>
@@ -773,6 +780,8 @@
   "DrawerWidthDip": 276.0,
   "DrawerOpen": false,
   "AlwaysOnTop": true,
+  "StartMinimized": false,
+  "LastWindowVisible": true,
   "StartWeekOnMonday": true,
   "UpcomingAlertEnabled": true,
   "UpcomingAlertMinutes": 15,
@@ -893,6 +902,20 @@
           </tr>
         </thead>
         <tbody>
+          <tr>
+            <td><code>v1.8</code></td>
+            <td>2026-12-29</td>
+            <td>
+              Upgraded Month grid day numerals for maximum at-a-glance legibility (§3.1, §6): added high-contrast <code>BrushDayInk</code> (<code>#FFFFFF</code> Dark / <code>#0F172A</code> Light), increased default day numerals to <strong><code>13.5 pt</code> SemiBold</strong> (<code>14.0 pt</code> Bold on Today/Selected with <code>1.5 px</code> Today ring), uppercase <code>9.5 pt</code> muted weekday headers, <code>0.26</code> dimmed outside-month dates, <code>29 DIP</code> day cells with <code>4.5×4.5</code> event dots, and smooth responsive numeral scaling up to <code>17.5 pt</code> as the widget is widened or stretched taller.
+            </td>
+          </tr>
+          <tr>
+            <td><code>v1.7</code></td>
+            <td>2026-12-29</td>
+            <td>
+              Added <strong>Start Minimized to Tray</strong> toggle in Settings (§4, §7.4) with persisted <code>StartMinimized</code> and <code>LastWindowVisible</code> fields so launching either starts silently in the tray or restores the window's exact shown/hidden state from the previous session (AudioRoute &amp; CamTune suite parity).
+            </td>
+          </tr>
           <tr>
             <td><code>v1.6</code></td>
             <td>2026-12-27</td>

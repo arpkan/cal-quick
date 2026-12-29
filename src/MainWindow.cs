@@ -1771,22 +1771,22 @@ namespace CalQuick
             _daysGrid.Children.Clear();
 
             string[] headers = _settings.StartWeekOnMonday
-                ? new[] { "Mo", "Tu", "We", "Th", "Fr", "Sa", "Su" }
-                : new[] { "Su", "Mo", "Tu", "We", "Th", "Fr", "Sa" };
+                ? new[] { "MO", "TU", "WE", "TH", "FR", "SA", "SU" }
+                : new[] { "SU", "MO", "TU", "WE", "TH", "FR", "SA" };
 
             foreach (string w in headers)
             {
-                bool isWeekendCol = w == "Sa" || w == "Su";
+                bool isWeekendCol = w == "SA" || w == "SU";
                 var tb = new TextBlock
                 {
                     Text = w,
                     FontFamily = UiFont,
-                    FontSize = 10.5,
-                    FontWeight = FontWeights.Medium,
+                    FontSize = 9.5,
+                    FontWeight = FontWeights.SemiBold,
                     HorizontalAlignment = HorizontalAlignment.Center,
                     VerticalAlignment = VerticalAlignment.Center,
-                    Margin = new Thickness(0, 0, 0, 2),
-                    Opacity = isWeekendCol ? 0.90 : 0.72
+                    Margin = new Thickness(0, 0, 0, 3),
+                    Opacity = isWeekendCol ? 0.82 : 0.58
                 };
                 BindRes(tb, TextBlock.ForegroundProperty, isWeekendCol ? "BrushWeekendText" : "BrushTextSecondary");
                 _daysGrid.Children.Add(tb);
@@ -1810,7 +1810,17 @@ namespace CalQuick
             while (cells.Count % 7 != 0)
                 cells.Add((new DateTime(nextMonth.Year, nextMonth.Month, tailDay++), true));
 
-            double cellH = (_settings.CustomHeightDip ?? 0) >= 350 ? 32 : 26;
+            // Prominent responsive day numbers: 13.5 pt SemiBold (14 pt Bold Today/Selected) at 380xAuto,
+            // scaling smoothly up to 17.5 pt as the card is widened or stretched taller.
+            double widthBoost = Math.Max(0.0, (_settings.WidthDip - 380.0) / 55.0);
+            double heightBoost = _settings.CustomHeightDip.HasValue
+                ? Math.Max(0.0, (_settings.CustomHeightDip.Value - 310.0) / 45.0)
+                : 0.0;
+            double respBoost = Math.Min(4.0, Math.Max(widthBoost, heightBoost));
+            double baseNumSize = Math.Round(13.5 + respBoost, 1);
+            double highlightNumSize = Math.Round(baseNumSize + 0.5, 1);
+            double outsideNumSize = Math.Round(Math.Max(11.0, baseNumSize - 2.0), 1);
+            double cellH = Math.Round(29.0 + respBoost * 2.4);
 
             foreach (var cell in cells)
             {
@@ -1824,21 +1834,21 @@ namespace CalQuick
                 {
                     Text = cell.Date.Day.ToString(CultureInfo.InvariantCulture),
                     FontFamily = UiFont,
-                    FontSize = 11.5,
-                    FontWeight = isSel ? FontWeights.SemiBold : FontWeights.Medium,
+                    FontSize = cell.Outside ? outsideNumSize : ((isSel || isToday) ? highlightNumSize : baseNumSize),
+                    FontWeight = (isSel || isToday) ? FontWeights.Bold : (cell.Outside ? FontWeights.Medium : FontWeights.SemiBold),
                     HorizontalAlignment = HorizontalAlignment.Center
                 };
                 Typography.SetNumeralAlignment(num, FontNumeralAlignment.Tabular);
                 string numBrushKey = isSel
                     ? "BrushAccentFg"
-                    : (cell.Outside ? "BrushTextSecondary" : (isWeekend ? "BrushWeekendText" : "BrushTextPrimary"));
+                    : (cell.Outside ? "BrushTextSecondary" : (isWeekend ? "BrushWeekendText" : "BrushDayInk"));
                 BindRes(num, TextBlock.ForegroundProperty, numBrushKey);
                 stack.Children.Add(num);
 
                 var dotRow = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Height = 5, Margin = new Thickness(0, 1, 0, 0) };
                 foreach (string hex in dots)
                 {
-                    var dEl = new Ellipse { Width = 4, Height = 4, Margin = new Thickness(1, 0, 1, 0) };
+                    var dEl = new Ellipse { Width = 4.5, Height = 4.5, Margin = new Thickness(1, 0, 1, 0) };
                     if (isSel) BindRes(dEl, Shape.FillProperty, "BrushAccentFg");
                     else dEl.Fill = ThemePalette.BrushFromHex(hex);
                     dotRow.Children.Add(dEl);
@@ -1848,21 +1858,24 @@ namespace CalQuick
                 var btn = CreateRoundedButton(stack, cornerRadius: 6, padding: new Thickness(0));
                 btn.Height = cellH;
                 btn.Margin = new Thickness(1);
-                btn.Opacity = cell.Outside ? 0.35 : 1.0;
+                btn.Opacity = cell.Outside ? 0.26 : 1.0;
                 btn.IsEnabled = !cell.Outside;
 
                 if (isSel)
                 {
+                    btn.BorderThickness = new Thickness(1);
                     BindRes(btn, Control.BackgroundProperty, "BrushAccent");
                     BindRes(btn, Control.BorderBrushProperty, "BrushAccent");
                 }
                 else if (isToday)
                 {
+                    btn.BorderThickness = new Thickness(1.5);
                     BindRes(btn, Control.BackgroundProperty, "BrushAccentBg");
                     BindRes(btn, Control.BorderBrushProperty, "BrushAccent");
                 }
                 else
                 {
+                    btn.BorderThickness = new Thickness(1);
                     btn.Background = Brushes.Transparent;
                     btn.BorderBrush = Brushes.Transparent;
                 }

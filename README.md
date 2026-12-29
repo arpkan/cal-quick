@@ -89,7 +89,7 @@ Built as a design-matched sibling app to [**AudioRoute**](https://github.com/arp
 | **Resilient Offline-First Sync Engine** | Per-calendar `SemaphoreSlim` token-refresh locking, `Interlocked` sync guards, auth-vs-transient error classification (offline blips never falsely flag `NeedsReconnect`), and merge logic that preserves local, pending-upload, and transiently offline cached events. |
 | **Natural-Text Schedule Parser** | Compiled & cached `Regex` parser handling quoted titles, `@alias` / `@both` / `@all` routing, relative dates (`today`, `tmr`, weekdays), AM→PM and overnight time ranges, late-night rollover (`23:30–23:59 → next day 00:00`), and currency/version false-positive guards. |
 | **Native ARM64 & x64 Single-File Builds** | Cross-compiles self-contained standalone executables for both `win-arm64` (`PE 0xAA64`, zero Prism emulation) and `win-x64` (`PE 0x8664`) via `build.ps1` and GitHub Actions CI/CD with automated `--selftest` verification and SHA-256 checksums. |
-| **Windows 11 Suite Parity** | Shared Fluent Layered Glass app/header/tray icons, live Windows 11 Dark/Light theme sync (`AppsUseLightTheme`), Win32 `GetCursorPos` + `SetWindowPos` 2-axis resizing (`340–760 px`), per-monitor scaling (`85%–160%`), multi-monitor physical-pixel restore, midnight date rollover, dual-state alert tray icon, and global hotkey (`Ctrl+Alt+K`). |
+| **Windows 11 Suite Parity** | Shared Fluent Layered Glass app/header/tray icons, prominent responsive calendar numerals (`13.5–17.5 pt` scaling smoothly with card size), live Windows 11 Dark/Light theme sync (`AppsUseLightTheme`), **Start Minimized to Tray** / last-visibility restore, Win32 `GetCursorPos` + `SetWindowPos` 2-axis resizing (`340–760 px`), per-monitor scaling (`85%–160%`), multi-monitor physical-pixel restore, midnight date rollover, dual-state alert tray icon, and global hotkey (`Ctrl+Alt+K`). |
 
 ---
 
@@ -133,7 +133,7 @@ Requires [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) on Windo
 .\build.ps1 -Arch arm64
 .\build.ps1 -Arch x64
 
-# Run the built-in 25-case self-test suite (parser, RFC 5545 .ics + UTF-8 DE/TH, DPAPI vault, sync merge)
+# Run the built-in 26-case self-test suite (parser, RFC 5545 .ics + UTF-8 DE/TH, DPAPI vault, sync merge, startup visibility)
 Start-Process .\CalQuick.exe -ArgumentList '--selftest' -Wait -PassThru
 Get-Content "$env:TEMP\calquick-selftest.txt"
 ```
@@ -157,7 +157,7 @@ cal-quick/
 ├── .github/workflows/build-and-release.yml # Automated CI build, --selftest & GitHub Release + SHA-256
 ├── assets/                                 # Fluent Layered Glass app/tray icons & preview screenshots
 ├── src/
-│   ├── App.cs                              # Single-instance mutex, wakeup event & 25-case --selftest
+│   ├── App.cs                              # Single-instance mutex, wakeup event & 26-case --selftest
 │   ├── CalendarSyncService.cs              # 2-way sync, deduplication, pending merge & upcoming alerts
 │   ├── GoogleCalendarClient.cs             # Google Calendar API v3 paginated REST client
 │   ├── OutlookCalendarClient.cs            # Microsoft Graph paginated REST client (Outlook.com)
@@ -172,8 +172,8 @@ cal-quick/
 │   ├── ThemePalette.cs                     # AudioRoute-unified Dark/Light palettes, scrim & color swatches
 │   └── TrayIconManager.cs                  # Dual-state upcoming-alert tray icon & quick context menu
 └── docs/
-    ├── cal-quick-spec-v1.html              # Full architecture & UX specification (v1.6)
-    └── cal-quick-ui-v1.html                # Interactive browser-based UI prototype (v1.6)
+    ├── cal-quick-spec-v1.html              # Full architecture & UX specification (v1.8)
+    └── cal-quick-ui-v1.html                # Interactive browser-based UI prototype (v1.8)
 ```
 
 ### Companion Apps
