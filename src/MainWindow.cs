@@ -35,10 +35,12 @@ namespace CalQuick
         private readonly bool _isEmbeddedHost;
         private Grid? _embeddedMainHost;
         private Border? _embeddedSideHost;
-        private Border? _embeddedSettingsHost;
+        private Grid? _embeddedSettingsHost;
 
         public event Action<int, string?, string?, bool>? EmbeddedBadgeChanged;
         public event Action? EmbeddedCloseSettingsRequested;
+        public event Action? EmbeddedSideDrawerToggleRequested;
+        public event Action<string, string?, Action?, int>? EmbeddedToastRequested;
 
         private readonly DispatcherTimer _savePosTimer;
         private readonly DispatcherTimer _saveAliasTimer;
@@ -1153,34 +1155,38 @@ namespace CalQuick
                 RebuildMonthGrid();
             });
             swStack.Children.Add(_swMonday);
-            swStack.Children.Add(CreateHairline());
 
-            _swStartup = BuildFluentSwitchRow("Start with Windows", null, SettingsManager.IsStartWithWindowsEnabled(), on =>
+            if (!_isEmbeddedHost)
             {
-                bool ok = SettingsManager.SetStartWithWindows(on);
-                bool actual = SettingsManager.IsStartWithWindowsEnabled();
-                UpdateFluentSwitchVisual(_swStartup, actual);
-                ShowToast(ok ? (actual ? "Start with Windows enabled" : "Start with Windows disabled") : "Failed updating Windows startup");
-            });
-            swStack.Children.Add(_swStartup);
-            swStack.Children.Add(CreateHairline());
+                swStack.Children.Add(CreateHairline());
 
-            _swStartMin = BuildFluentSwitchRow("Start Minimized to Tray", "Start hidden in tray; otherwise remember last state", _settings.StartMinimized, on =>
-            {
-                _settings.StartMinimized = on;
-                SettingsManager.Save(_settings);
-                ShowToast(on ? "Start minimized enabled" : "Start minimized disabled (remembers last state)");
-            });
-            swStack.Children.Add(_swStartMin);
-            swStack.Children.Add(CreateHairline());
+                _swStartup = BuildFluentSwitchRow("Start with Windows", null, SettingsManager.IsStartWithWindowsEnabled(), on =>
+                {
+                    bool ok = SettingsManager.SetStartWithWindows(on);
+                    bool actual = SettingsManager.IsStartWithWindowsEnabled();
+                    UpdateFluentSwitchVisual(_swStartup, actual);
+                    ShowToast(ok ? (actual ? "Start with Windows enabled" : "Start with Windows disabled") : "Failed updating Windows startup");
+                });
+                swStack.Children.Add(_swStartup);
+                swStack.Children.Add(CreateHairline());
 
-            _swHotkeys = BuildFluentSwitchRow("Global Hotkey", "Ctrl+Alt+K show / hide", _settings.HotkeysEnabled, on =>
-            {
-                _settings.HotkeysEnabled = on;
-                SettingsManager.Save(_settings);
-                ApplyHotkeys();
-            });
-            swStack.Children.Add(_swHotkeys);
+                _swStartMin = BuildFluentSwitchRow("Start Minimized to Tray", "Start hidden in tray; otherwise remember last state", _settings.StartMinimized, on =>
+                {
+                    _settings.StartMinimized = on;
+                    SettingsManager.Save(_settings);
+                    ShowToast(on ? "Start minimized enabled" : "Start minimized disabled (remembers last state)");
+                });
+                swStack.Children.Add(_swStartMin);
+                swStack.Children.Add(CreateHairline());
+
+                _swHotkeys = BuildFluentSwitchRow("Global Hotkey", "Ctrl+Alt+K show / hide", _settings.HotkeysEnabled, on =>
+                {
+                    _settings.HotkeysEnabled = on;
+                    SettingsManager.Save(_settings);
+                    ApplyHotkeys();
+                });
+                swStack.Children.Add(_swHotkeys);
+            }
 
             swCard.Child = swStack;
             stack.Children.Add(swCard);
@@ -1249,7 +1255,7 @@ namespace CalQuick
             }
             scaleStack.Children.Add(presetGrid);
             scaleCard.Child = scaleStack;
-            stack.Children.Add(scaleCard);
+            if (!_isEmbeddedHost) stack.Children.Add(scaleCard);
 
             // 4. Appearance (Auto / Dark / Light) with live Windows theme status tag (AudioRoute & CamTune parity)
             var themeCard = CreateSettingsGroupCard();
@@ -1288,29 +1294,45 @@ namespace CalQuick
             }
             themeStack.Children.Add(themeGrid);
             themeCard.Child = themeStack;
-            stack.Children.Add(themeCard);
+            if (!_isEmbeddedHost) stack.Children.Add(themeCard);
 
             // 5. Utility Footer Row
-            var utilGrid = new UniformGrid { Columns = 2, Margin = new Thickness(0, 2, 0, 0) };
-            var resetLbl = new TextBlock { Text = "Reset Position & Size", FontFamily = UiFont, FontSize = 11.5, HorizontalAlignment = HorizontalAlignment.Center };
-            BindRes(resetLbl, TextBlock.ForegroundProperty, "BrushTextPrimary");
-            var resetBtn = CreateRoundedButton(resetLbl, 7, new Thickness(6, 6, 6, 6));
-            resetBtn.Margin = new Thickness(0, 0, 4, 0);
-            BindRes(resetBtn, Control.BackgroundProperty, "BrushControlBg");
-            BindRes(resetBtn, Control.BorderBrushProperty, "BrushSectionBorder");
-            resetBtn.Click += (_, _) => ResetPositionAndSize();
+            if (!_isEmbeddedHost)
+            {
+                var utilGrid = new UniformGrid { Columns = 2, Margin = new Thickness(0, 2, 0, 0) };
+                var resetLbl = new TextBlock { Text = "Reset Position & Size", FontFamily = UiFont, FontSize = 11.5, HorizontalAlignment = HorizontalAlignment.Center };
+                BindRes(resetLbl, TextBlock.ForegroundProperty, "BrushTextPrimary");
+                var resetBtn = CreateRoundedButton(resetLbl, 7, new Thickness(6, 6, 6, 6));
+                resetBtn.Margin = new Thickness(0, 0, 4, 0);
+                BindRes(resetBtn, Control.BackgroundProperty, "BrushControlBg");
+                BindRes(resetBtn, Control.BorderBrushProperty, "BrushSectionBorder");
+                resetBtn.Click += (_, _) => ResetPositionAndSize();
 
-            var quitLbl = new TextBlock { Text = "Quit App", FontFamily = UiFont, FontSize = 11.5, FontWeight = FontWeights.Medium, HorizontalAlignment = HorizontalAlignment.Center };
-            BindRes(quitLbl, TextBlock.ForegroundProperty, "BrushError");
-            var quitBtn = CreateRoundedButton(quitLbl, 7, new Thickness(6, 6, 6, 6));
-            quitBtn.Margin = new Thickness(4, 0, 0, 0);
-            BindRes(quitBtn, Control.BackgroundProperty, "BrushControlBg");
-            BindRes(quitBtn, Control.BorderBrushProperty, "BrushSectionBorder");
-            quitBtn.Click += (_, _) => QuitApp();
+                var quitLbl = new TextBlock { Text = "Quit App", FontFamily = UiFont, FontSize = 11.5, FontWeight = FontWeights.Medium, HorizontalAlignment = HorizontalAlignment.Center };
+                BindRes(quitLbl, TextBlock.ForegroundProperty, "BrushError");
+                var quitBtn = CreateRoundedButton(quitLbl, 7, new Thickness(6, 6, 6, 6));
+                quitBtn.Margin = new Thickness(4, 0, 0, 0);
+                BindRes(quitBtn, Control.BackgroundProperty, "BrushControlBg");
+                BindRes(quitBtn, Control.BorderBrushProperty, "BrushSectionBorder");
+                quitBtn.Click += (_, _) => QuitApp();
 
-            utilGrid.Children.Add(resetBtn);
-            utilGrid.Children.Add(quitBtn);
-            stack.Children.Add(utilGrid);
+                utilGrid.Children.Add(resetBtn);
+                utilGrid.Children.Add(quitBtn);
+                stack.Children.Add(utilGrid);
+            }
+            else
+            {
+                var hostNote = new TextBlock
+                {
+                    Text = "Window behavior, appearance, hotkeys, and UI size are managed in SnapDeck Settings.",
+                    FontFamily = UiFont,
+                    FontSize = 10.5,
+                    TextWrapping = TextWrapping.Wrap,
+                    Margin = new Thickness(2, 2, 2, 0)
+                };
+                BindRes(hostNote, TextBlock.ForegroundProperty, "BrushTextSecondary");
+                stack.Children.Add(hostNote);
+            }
 
             outer.Child = stack;
             UpdateAlertLeadButtons();
@@ -1633,7 +1655,6 @@ namespace CalQuick
 
             if (_mainViewGrid.Parent is Panel p1) p1.Children.Remove(_mainViewGrid);
             if (_parsedCardBorder.Parent is Panel p2) p2.Children.Remove(_parsedCardBorder);
-            if (_settingsOverlayScrim.Parent is Panel p3) p3.Children.Remove(_settingsOverlayScrim);
             if (_toastBorder.Parent is Panel p4) p4.Children.Remove(_toastBorder);
 
             var scroll = new ScrollViewer
@@ -1644,11 +1665,10 @@ namespace CalQuick
                 Content = _mainViewGrid
             };
 
-            _embeddedMainHost = new Grid { LayoutTransform = _uiScale };
+            _embeddedMainHost = new Grid();
             System.Windows.Documents.TextElement.SetFontFamily(_embeddedMainHost, UiFont);
             _embeddedMainHost.Children.Add(scroll);
             _embeddedMainHost.Children.Add(_parsedCardBorder);
-            _embeddedMainHost.Children.Add(_settingsOverlayScrim);
             _embeddedMainHost.Children.Add(_toastBorder);
             ThemePalette.ApplyToResources(_embeddedMainHost.Resources, _isLightTheme);
 
@@ -1666,7 +1686,7 @@ namespace CalQuick
 
             UIElement? child = _agendaDrawer.Child;
             _agendaDrawer.Child = null;
-            _embeddedSideHost = new Border { Child = child, LayoutTransform = _uiScale };
+            _embeddedSideHost = new Border { Child = child };
             ThemePalette.ApplyToResources(_embeddedSideHost.Resources, _isLightTheme);
             RebuildDrawerContent();
             return _embeddedSideHost;
@@ -1677,11 +1697,15 @@ namespace CalQuick
             if (_embeddedSettingsHost != null) return _embeddedSettingsHost;
 
             if (_settingsView.Parent is Panel p) p.Children.Remove(_settingsView);
+            if (_settingsOverlayScrim.Parent is Panel ps) ps.Children.Remove(_settingsOverlayScrim);
             _settingsView.Visibility = Visibility.Visible;
             RebuildSettingsCalendarList();
-            UpdateScaleUi();
 
-            _embeddedSettingsHost = new Border { Child = _settingsView, LayoutTransform = _uiScale };
+            // Host Settings modals (_settingsOverlayScrim) directly inside _embeddedSettingsHost (SD-04)
+            _embeddedSettingsHost = new Grid();
+            System.Windows.Documents.TextElement.SetFontFamily(_embeddedSettingsHost, UiFont);
+            _embeddedSettingsHost.Children.Add(_settingsView);
+            _embeddedSettingsHost.Children.Add(_settingsOverlayScrim);
             ThemePalette.ApplyToResources(_embeddedSettingsHost.Resources, _isLightTheme);
             return _embeddedSettingsHost;
         }
@@ -2640,6 +2664,15 @@ namespace CalQuick
 
         private void ToggleDrawer(bool? forceOpen = null)
         {
+            if (_isEmbeddedHost)
+            {
+                bool sideVisible = _embeddedSideHost != null && _embeddedSideHost.IsVisible;
+                if (forceOpen == null || (forceOpen.Value && !sideVisible) || (!forceOpen.Value && sideVisible))
+                {
+                    EmbeddedSideDrawerToggleRequested?.Invoke();
+                }
+                return;
+            }
             bool next = forceOpen ?? !_drawerOpen;
             if (next == _drawerOpen) return;
 
@@ -2759,7 +2792,7 @@ namespace CalQuick
 
         private void OpenSettingsModal(string modal)
         {
-            if (!_settingsOpen) return;
+            if (!_settingsOpen && !_isEmbeddedHost) return;
             _settingsModal = modal;
             RebuildSettingsOverlay();
         }
@@ -3167,54 +3200,100 @@ namespace CalQuick
             bool isOutlook = provider == CalendarProvider.Outlook;
             string accentKey = isOutlook ? "BrushAccent" : "BrushSuccess";
             string accentFgKey = isOutlook ? "BrushAccentFg" : "BrushSuccessFg";
+            bool hasBuiltIn = isOutlook ? OAuthDefaults.HasBuiltInOutlookClientId : OAuthDefaults.HasBuiltInGoogleClientId;
+            string savedCustomId = (isOutlook ? _settings.OutlookClientId : _settings.GoogleClientId) ?? string.Empty;
+            bool hasCustomOverride = !string.IsNullOrWhiteSpace(savedCustomId);
 
             var stack = new StackPanel();
             stack.Children.Add(BuildPopoverHeader(
-                isOutlook ? "Connect Outlook.com (PKCE)" : "Connect Google Calendar (PKCE)",
+                isOutlook ? "Connect Outlook.com" : "Connect Google Calendar",
                 accentKey));
 
+            // Friendly 1-click overview or local-build setup note
+            var introText = new TextBlock
+            {
+                Text = hasBuiltIn
+                    ? $"Sign in securely in your browser to sync your {(isOutlook ? "Microsoft Outlook.com" : "Google")} calendar (OAuth 2.0 PKCE · DPAPI encrypted)."
+                    : $"This local source build has no built-in {(isOutlook ? "Microsoft" : "Google")} OAuth key. Paste your own Desktop Client ID below once, or use an official release.",
+                FontFamily = UiFont,
+                FontSize = 10.5,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 0, 0, 8)
+            };
+            BindRes(introText, TextBlock.ForegroundProperty, "BrushTextSecondary");
+            stack.Children.Add(introText);
+
+            // Advanced: Custom Client ID collapsible panel (collapsed on official builds unless overridden; auto-expanded on unconfigured local builds)
+            bool advancedExpanded = !hasBuiltIn || hasCustomOverride;
+
+            var advPanel = new StackPanel
+            {
+                Visibility = advancedExpanded ? Visibility.Visible : Visibility.Collapsed,
+                Margin = new Thickness(0, 2, 0, 6)
+            };
+
             var clientIdBox = CreateCompactSettingInput(
-                isOutlook ? "Outlook.com App Client ID (one-time)" : "Google Desktop Client ID (one-time)",
-                isOutlook ? _settings.OutlookClientId : _settings.GoogleClientId,
+                hasBuiltIn
+                    ? "Leave blank to use built-in release Client ID"
+                    : (isOutlook ? "Outlook.com App Client ID (one-time)" : "Google Desktop Client ID (one-time)"),
+                savedCustomId,
                 v =>
                 {
                     if (isOutlook) _settings.OutlookClientId = v;
                     else _settings.GoogleClientId = v;
                     SettingsManager.Save(_settings);
                 });
-            stack.Children.Add(WrapLabeledInput(
-                isOutlook ? "Outlook.com App Client ID (one-time)" : "Google Desktop Client ID (one-time)",
+            advPanel.Children.Add(WrapLabeledInput(
+                isOutlook
+                    ? (hasBuiltIn ? "Custom Outlook Client ID (optional override)" : "Outlook.com App Client ID (one-time)")
+                    : (hasBuiltIn ? "Custom Google Client ID (optional override)" : "Google Desktop Client ID (one-time)"),
                 clientIdBox));
 
             PasswordBox? secretBox = null;
             if (!isOutlook)
             {
                 secretBox = CreateCompactPasswordInput(
-                    "Google Client Secret (optional, encrypted with Windows DPAPI)",
+                    "Google Client Secret (optional, DPAPI encrypted)",
                     _sync.GetGoogleClientSecret(),
                     v => _sync.SetGoogleClientSecret(v));
-                stack.Children.Add(WrapLabeledInput("Google Client Secret (DPAPI encrypted)", secretBox));
+                advPanel.Children.Add(WrapLabeledInput("Google Client Secret (optional · DPAPI encrypted)", secretBox));
             }
 
+            // Collapsed/Expanded "Advanced: Custom Client ID…" toggle
+            var advToggleLbl = new TextBlock
+            {
+                Text = advancedExpanded ? "▾ Advanced: Custom Client ID…" : "▸ Advanced: Custom Client ID…",
+                FontFamily = UiFont,
+                FontSize = 10,
+                FontWeight = FontWeights.Medium
+            };
+
+            // Primary action row
             var btnRow = new StackPanel
             {
                 Orientation = Orientation.Horizontal,
                 HorizontalAlignment = HorizontalAlignment.Right,
-                Margin = new Thickness(0, 6, 0, 0)
+                Margin = new Thickness(0, 2, 0, 6)
             };
 
             var cancelLbl = new TextBlock { Text = "Cancel", FontFamily = UiFont, FontSize = 11 };
             BindRes(cancelLbl, TextBlock.ForegroundProperty, "BrushTextSecondary");
-            var cancelBtn = CreateRoundedButton(cancelLbl, 6, new Thickness(10, 4, 10, 4));
+            var cancelBtn = CreateRoundedButton(cancelLbl, 6, new Thickness(10, 4.5, 10, 4.5));
             cancelBtn.Margin = new Thickness(0, 0, 6, 0);
             BindRes(cancelBtn, Control.BackgroundProperty, "BrushControlBg");
             BindRes(cancelBtn, Control.BorderBrushProperty, "BrushControlBorder");
             cancelBtn.Click += (_, _) => CloseSettingsModal();
             btnRow.Children.Add(cancelBtn);
 
-            var signLbl = new TextBlock { Text = "Sign in in Browser →", FontFamily = UiFont, FontSize = 11, FontWeight = FontWeights.SemiBold };
+            var signLbl = new TextBlock
+            {
+                Text = isOutlook ? "Sign in with Microsoft →" : "Sign in with Google →",
+                FontFamily = UiFont,
+                FontSize = 11,
+                FontWeight = FontWeights.SemiBold
+            };
             BindRes(signLbl, TextBlock.ForegroundProperty, accentFgKey);
-            var signBtn = CreateRoundedButton(signLbl, 6, new Thickness(11, 4, 11, 4));
+            var signBtn = CreateRoundedButton(signLbl, 6, new Thickness(12, 4.5, 12, 4.5));
             BindRes(signBtn, Control.BackgroundProperty, accentKey);
             BindRes(signBtn, Control.BorderBrushProperty, accentKey);
             signBtn.Click += (_, _) =>
@@ -3227,8 +3306,14 @@ namespace CalQuick
                 if (secretBox != null)
                     _sync.SetGoogleClientSecret(secretBox.Password.Trim());
 
-                if (string.IsNullOrWhiteSpace(cidVal))
+                string effectiveCid = isOutlook
+                    ? OAuthDefaults.ResolveOutlookCredentials(_settings.OutlookClientId).ClientId
+                    : OAuthDefaults.ResolveGoogleCredentials(_settings.GoogleClientId, _sync.GetGoogleClientSecret()).ClientId;
+
+                if (string.IsNullOrWhiteSpace(effectiveCid))
                 {
+                    advPanel.Visibility = Visibility.Visible;
+                    advToggleLbl.Text = "▾ Advanced: Custom Client ID…";
                     ShowToast($"Enter your {(isOutlook ? "Outlook.com" : "Google")} Client ID first");
                     clientIdBox.Focus();
                     return;
@@ -3239,6 +3324,53 @@ namespace CalQuick
             };
             btnRow.Children.Add(signBtn);
             stack.Children.Add(btnRow);
+
+            BindRes(advToggleLbl, TextBlock.ForegroundProperty, "BrushTextSecondary");
+            var advToggleBtn = CreateRoundedButton(advToggleLbl, 5, new Thickness(4, 2, 6, 2));
+            advToggleBtn.Background = Brushes.Transparent;
+            advToggleBtn.BorderBrush = Brushes.Transparent;
+            advToggleBtn.HorizontalAlignment = HorizontalAlignment.Left;
+            advToggleBtn.Margin = new Thickness(-4, 0, 0, 2);
+            advToggleBtn.Click += (_, _) =>
+            {
+                bool open = advPanel.Visibility != Visibility.Visible;
+                advPanel.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+                advToggleLbl.Text = open ? "▾ Advanced: Custom Client ID…" : "▸ Advanced: Custom Client ID…";
+                if (open) clientIdBox.Focus();
+            };
+            stack.Children.Add(advToggleBtn);
+            stack.Children.Add(advPanel);
+
+            // Read-only / Corporate-IT escape hatch footer
+            var footerLine = CreateHairline();
+            footerLine.Margin = new Thickness(0, 4, 0, 6);
+            stack.Children.Add(footerLine);
+
+            var escapeWrap = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
+            var escapePrefix = new TextBlock
+            {
+                Text = "Work IT blocks sign-in or prefer read-only? ",
+                FontFamily = UiFont,
+                FontSize = 10
+            };
+            BindRes(escapePrefix, TextBlock.ForegroundProperty, "BrushTextSecondary");
+            escapeWrap.Children.Add(escapePrefix);
+
+            var icsLinkLbl = new TextBlock
+            {
+                Text = "Paste a private .ics link in + Holidays / ICS →",
+                FontFamily = UiFont,
+                FontSize = 10,
+                FontWeight = FontWeights.SemiBold,
+                TextDecorations = TextDecorations.Underline
+            };
+            BindRes(icsLinkLbl, TextBlock.ForegroundProperty, "BrushAccent");
+            var icsLinkBtn = CreateRoundedButton(icsLinkLbl, 4, new Thickness(2, 1, 2, 1));
+            icsLinkBtn.Background = Brushes.Transparent;
+            icsLinkBtn.BorderBrush = Brushes.Transparent;
+            icsLinkBtn.Click += (_, _) => OpenSettingsModal("holidays");
+            escapeWrap.Children.Add(icsLinkBtn);
+            stack.Children.Add(escapeWrap);
 
             return stack;
         }
@@ -3873,6 +4005,18 @@ namespace CalQuick
 
         private void ShowToast(string message, (bool IsAdd, CalendarEvent Event)? undoPayload = null)
         {
+            if (_isEmbeddedHost && EmbeddedToastRequested != null)
+            {
+                _pendingUndo = undoPayload;
+                bool undo = undoPayload.HasValue;
+                Action? undoCb = undo ? () => { _ = UndoLastActionAsync(); } : null;
+                EmbeddedToastRequested.Invoke(
+                    message,
+                    undo ? "Undo" : null,
+                    undoCb,
+                    undo ? 4500 : 2300);
+                return;
+            }
             _toastText.Text = message;
             _pendingUndo = undoPayload;
             bool hasUndo = undoPayload.HasValue;

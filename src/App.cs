@@ -316,6 +316,23 @@ namespace CalQuick
                         && string.Equals(Path.GetFileName(SettingsManager.ActiveImportsDir), "calquick-imports", StringComparison.Ordinal);
             Check(pathsOk, "Pure-portable calquick-* storage paths resolve beside exe");
 
+            // Test v1.10 OAuthDefaults credential resolution precedence (user override -> built-in release default)
+            var outDefault = OAuthDefaults.ResolveOutlookCredentials("", "builtin-outlook-id");
+            var outOverride = OAuthDefaults.ResolveOutlookCredentials("custom-outlook-id", "builtin-outlook-id");
+            var outEmpty = OAuthDefaults.ResolveOutlookCredentials("", "");
+            bool outlookOAuthOk = outDefault.ClientId == "builtin-outlook-id" && outDefault.UsingBuiltIn
+                               && outOverride.ClientId == "custom-outlook-id" && !outOverride.UsingBuiltIn
+                               && outEmpty.ClientId == string.Empty && !outEmpty.UsingBuiltIn;
+            Check(outlookOAuthOk, "OAuthDefaults Outlook credential resolution (custom override -> built-in default)");
+
+            var gDefault = OAuthDefaults.ResolveGoogleCredentials("", "", "builtin-g-id", "builtin-g-sec");
+            var gOverrideWithSec = OAuthDefaults.ResolveGoogleCredentials("custom-g-id", "custom-g-sec", "builtin-g-id", "builtin-g-sec");
+            var gOverrideNoSec = OAuthDefaults.ResolveGoogleCredentials("custom-g-id", "", "builtin-g-id", "builtin-g-sec");
+            bool googleOAuthOk = gDefault.ClientId == "builtin-g-id" && gDefault.ClientSecret == "builtin-g-sec" && gDefault.UsingBuiltIn
+                              && gOverrideWithSec.ClientId == "custom-g-id" && gOverrideWithSec.ClientSecret == "custom-g-sec" && !gOverrideWithSec.UsingBuiltIn
+                              && gOverrideNoSec.ClientId == "custom-g-id" && gOverrideNoSec.ClientSecret == null && !gOverrideNoSec.UsingBuiltIn;
+            Check(googleOAuthOk, "OAuthDefaults Google credential resolution (never mixes built-in secret with custom Client ID)");
+
             string reportPath = Path.Combine(Path.GetTempPath(), "calquick-selftest.txt");
             File.WriteAllText(reportPath, sb.ToString());
             return failures == 0 ? 0 : 1;

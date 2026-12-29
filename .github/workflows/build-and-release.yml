@@ -25,6 +25,10 @@ jobs:
 
       - name: Build native win-arm64 & win-x64 standalone executables
         shell: pwsh
+        env:
+          CALQUICK_OUTLOOK_CLIENT_ID: ${{ secrets.CALQUICK_OUTLOOK_CLIENT_ID }}
+          CALQUICK_GOOGLE_CLIENT_ID: ${{ secrets.CALQUICK_GOOGLE_CLIENT_ID }}
+          CALQUICK_GOOGLE_CLIENT_SECRET: ${{ secrets.CALQUICK_GOOGLE_CLIENT_SECRET }}
         run: ./build.ps1 -Arch all
 
       - name: Run built-in self-test suite (x64)

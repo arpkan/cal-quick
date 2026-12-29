@@ -11,12 +11,18 @@
     <RootNamespace>CalQuick</RootNamespace>
     <AssemblyTitle>CalQuick</AssemblyTitle>
     <Product>CalQuick</Product>
-    <Version>1.10.1</Version>
+    <Version>1.11.0</Version>
     <Description>Lightweight native Windows 11 floating month calendar widget with natural-text quick-add, 2-way Outlook.com + Google Calendar sync, and zero-OAuth Holidays &amp; .ics calendars.</Description>
     <ApplicationIcon>assets\calquick.ico</ApplicationIcon>
     <RuntimeIdentifiers>win-arm64;win-x64</RuntimeIdentifiers>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
+
+  <ItemGroup>
+    <AssemblyMetadata Include="CalQuick.OutlookClientId" Value="$(CALQUICK_OUTLOOK_CLIENT_ID)" Condition="'$(CALQUICK_OUTLOOK_CLIENT_ID)' != ''" />
+    <AssemblyMetadata Include="CalQuick.GoogleClientId" Value="$(CALQUICK_GOOGLE_CLIENT_ID)" Condition="'$(CALQUICK_GOOGLE_CLIENT_ID)' != ''" />
+    <AssemblyMetadata Include="CalQuick.GoogleClientSecret" Value="$(CALQUICK_GOOGLE_CLIENT_SECRET)" Condition="'$(CALQUICK_GOOGLE_CLIENT_SECRET)' != ''" />
+  </ItemGroup>
 
   <ItemGroup>
     <Compile Include="src\**\*.cs" />

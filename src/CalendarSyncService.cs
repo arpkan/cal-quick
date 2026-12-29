@@ -158,9 +158,9 @@ namespace CalQuick
 
         public async Task<ConnectedCalendar> ConnectOutlookPersonalAsync(CancellationToken ct = default)
         {
-            string clientId = (_settings.OutlookClientId ?? string.Empty).Trim();
+            var (clientId, _) = OAuthDefaults.ResolveOutlookCredentials(_settings.OutlookClientId);
             if (string.IsNullOrWhiteSpace(clientId))
-                throw new InvalidOperationException("Enter your Outlook.com App Client ID in Settings → OAuth Setup first.");
+                throw new InvalidOperationException("Enter an Outlook.com App Client ID under Advanced: Custom Client ID first.");
 
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(_lifetimeCts.Token, ct);
             var token = await _oauth.AuthenticatePkceAsync(
@@ -200,17 +200,18 @@ namespace CalQuick
 
         public async Task<ConnectedCalendar> ConnectGoogleAsync(CancellationToken ct = default)
         {
-            string clientId = (_settings.GoogleClientId ?? string.Empty).Trim();
+            var (clientId, googleSecret, _) = OAuthDefaults.ResolveGoogleCredentials(
+                _settings.GoogleClientId,
+                GetGoogleClientSecret());
             if (string.IsNullOrWhiteSpace(clientId))
-                throw new InvalidOperationException("Enter your Google OAuth Client ID in Settings first.");
+                throw new InvalidOperationException("Enter a Google Desktop Client ID under Advanced: Custom Client ID first.");
 
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(_lifetimeCts.Token, ct);
-            string googleSecret = GetGoogleClientSecret();
             var token = await _oauth.AuthenticatePkceAsync(
                 GoogleCalendarClient.AuthEndpoint,
                 GoogleCalendarClient.TokenEndpoint,
                 clientId,
-                string.IsNullOrWhiteSpace(googleSecret) ? null : googleSecret,
+                googleSecret,
                 GoogleCalendarClient.Scopes,
                 linked.Token,
                 loopbackHost: "127.0.0.1",
@@ -819,9 +820,16 @@ namespace CalQuick
                 if (string.IsNullOrEmpty(tok.RefreshToken)) return null;
 
                 string tokenUrl = cal.Provider == CalendarProvider.Outlook ? OutlookCalendarClient.TokenEndpoint : GoogleCalendarClient.TokenEndpoint;
-                string clientId = cal.Provider == CalendarProvider.Outlook ? _settings.OutlookClientId.Trim() : _settings.GoogleClientId.Trim();
-                string googleSecret = cal.Provider == CalendarProvider.Google ? GetGoogleClientSecret() : string.Empty;
-                string? secret = !string.IsNullOrWhiteSpace(googleSecret) ? googleSecret : null;
+                string clientId;
+                string? secret = null;
+                if (cal.Provider == CalendarProvider.Outlook)
+                {
+                    (clientId, _) = OAuthDefaults.ResolveOutlookCredentials(_settings.OutlookClientId);
+                }
+                else
+                {
+                    (clientId, secret, _) = OAuthDefaults.ResolveGoogleCredentials(_settings.GoogleClientId, GetGoogleClientSecret());
+                }
                 string? scope = cal.Provider == CalendarProvider.Outlook ? OutlookCalendarClient.Scopes : null;
 
                 if (string.IsNullOrWhiteSpace(clientId)) return null;
