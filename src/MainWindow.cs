@@ -454,7 +454,7 @@ namespace CalQuick
             layoutGrid.Children.Add(_mainScroll);
             overlayRoot.Children.Add(layoutGrid);
 
-            // 3. Layer 10: Zero-Shift Floating Style 1 Live-Parsed Event Card Preview
+            // 3. Layer 10: Floating Style 1 Live-Parsed Event Card Preview
             _parsedCardBorder = new Border
             {
                 Visibility = Visibility.Collapsed,
@@ -471,7 +471,7 @@ namespace CalQuick
             Panel.SetZIndex(_parsedCardBorder, 10);
             overlayRoot.Children.Add(_parsedCardBorder);
 
-            // 3b. Layer 20: Zero-Shift Floating Settings Overlay Scrim & Popover Host (CamTune parity)
+            // 3b. Layer 20: Floating Settings Overlay Scrim & Popover Host (CamTune parity)
             _settingsOverlayScrim = new Border
             {
                 Visibility = Visibility.Collapsed,
@@ -1063,7 +1063,7 @@ namespace CalQuick
             topBar.Children.Add(title);
             stack.Children.Add(topBar);
 
-            // 1. Connected Calendars & Aliases Card (Zero-Shift Floating Popovers for all actions)
+            // 1. Connected Calendars & Aliases Card (Floating Popovers for all actions)
             var calCard = CreateSettingsGroupCard();
             var calStack = new StackPanel();
             var calHdrRow = new Grid { Margin = new Thickness(0, 0, 0, 6) };
@@ -2636,7 +2636,7 @@ namespace CalQuick
 
         #endregion
 
-        #region Zero-Shift Side Drawer & Locked-Height Settings
+        #region Side Drawer & Locked-Height Settings
 
         private void ToggleDrawer(bool? forceOpen = null)
         {
@@ -2815,7 +2815,7 @@ namespace CalQuick
                 Grid.SetColumn(chkBtn, 0);
                 row.Children.Add(chkBtn);
 
-                // Clickable dot color swatch trigger (opens zero-shift floating popover)
+                // Clickable dot color swatch trigger (opens floating popover)
                 var dotInner = new Ellipse
                 {
                     Width = 9,

@@ -234,7 +234,7 @@
     <nav class="toc" aria-label="Specification sections">
       <a href="#sec-1">1. Purpose &amp; Platform</a>
       <a href="#sec-2">2. Window, Resizing &amp; Header</a>
-      <a href="#sec-3">3. Zero-Shift Calendar &amp; Quick-Add</a>
+      <a href="#sec-3">3. Calendar &amp; Quick-Add</a>
       <a href="#sec-4">4. Settings &amp; Accounts</a>
       <a href="#sec-5">5. Icons, Tray &amp; Hotkeys</a>
       <a href="#sec-6">6. Design System &amp; Theme</a>
@@ -255,8 +255,8 @@
       <ol>
         <li><strong>Ultra-Compact Month Glance (~294 px tall):</strong> An always-on-top floating Month grid with color-coded event dots and an integrated 1-line Quick-Add bar that occupies minimal desktop space.</li>
         <li><strong>Multi-Account 2-Way Sync + Read-Only Holidays &amp; External <code>.ics</code> Calendars:</strong> Connect one or more <strong>Outlook.com</strong> (Microsoft Graph) and <strong>Google Calendar</strong> accounts simultaneously—plus zero-OAuth <strong>Country Public Holidays</strong> (1-click presets), <strong>External <code>.ics</code> / <code>webcal://</code> URL subscriptions</strong>, and <strong>local <code>.ics</code> file imports</strong>. Create events on a single writable calendar or <strong>multiple calendars at once</strong> (with automatic dual-dot deduplication in the Day Agenda), and delete with 4.5 s Undo.</li>
-        <li><strong>Instant Natural-Text Quick-Add + Live Preview Card:</strong> Type naturally (e.g., <code>Dentist 14:30 1h @google</code> or <code>Meeting 20mins @both</code>) to see a zero-shift floating Event Card Preview right above the input—confirming parsed date, time range, duration, and target calendars before pressing <code>Enter</code>, with 1-tap or mouse-wheel adjustment when you prefer tapping over typing.</li>
-        <li><strong>Strict Zero-Shift Layout:</strong> Opening the side-docked Day Agenda drawer, typing into Quick-Add, or switching to Settings never moves the Month grid under the user's pointer or finger (<code>DeltaX_month = 0 px</code>, <code>DeltaY = 0 px</code>).</li>
+        <li><strong>Instant Natural-Text Quick-Add + Live Preview Card:</strong> Type naturally (e.g., <code>Dentist 14:30 1h @google</code> or <code>Meeting 20mins @both</code>) to see a floating Event Card Preview right above the input—confirming parsed date, time range, duration, and target calendars before pressing <code>Enter</code>, with 1-tap or mouse-wheel adjustment when you prefer tapping over typing.</li>
+        <li><strong>Fixed-Position Layout:</strong> Opening the side-docked Day Agenda drawer, typing into Quick-Add, or switching to Settings never moves the Month grid under the user's pointer or finger (<code>DeltaX_month = 0 px</code>, <code>DeltaY = 0 px</code>).</li>
       </ol>
 
       <table>
@@ -324,7 +324,7 @@
         <li><strong>Header Layout (AudioRoute &amp; CamTune Suite Parity):</strong> Left drag region holds a <code>22×20</code> icon host rendering the embedded <code>20×20</code> <code>assets/calquick.png</code> logo with an <code>8×8</code> live status dot tucked onto its top-right corner (<code>1.5 px</code> <code>BrushCardBg</code> cutout ring, hover tooltip: <code>BrushSuccess</code> calendars OK, <code>BrushWarning</code> upcoming meeting, <code>BrushError</code> reconnect needed), followed by the <code>13 px</code> SemiBold title <code>"CalQuick"</code> (<code>CharacterEllipsis</code>), and—only when an event starts within the configured alert lead window (default <code>15 min</code>, configurable <code>5m / 10m / 15m</code> or Off)—a compact clickable amber pill (<code>"8m · Design"</code>, counting down live to <code>"Now · Design"</code>). Clicking the pill jumps straight to today in the Side Drawer to inspect that event.</li>
         <li><strong>4 Crisp Right-Aligned Header Icon Buttons (<code>32×32 DIP</code>, AudioRoute Parity):</strong> Matching AudioRoute's <code>32×32</code> touch/mouse targets (<code>CornerRadius = 8</code>, <code>14 px</code> centered icon inside a <code>24×24</code> <code>Viewbox</code> or <code>StrokeThickness = 1.45</code> so strokes stay crisp and uniform):
           <ol>
-            <li><strong>Day Agenda Drawer Toggle:</strong> Split-panel icon (opens/closes zero-shift side-docked Day Agenda Drawer; highlights in <code>BrushAccentBg</code> / <code>BrushAccent</code> when open).</li>
+            <li><strong>Day Agenda Drawer Toggle:</strong> Split-panel icon (opens/closes the side-docked Day Agenda Drawer without moving the calendar; highlights in <code>BrushAccentBg</code> / <code>BrushAccent</code> when open).</li>
             <li><strong>Always on Top Toggle:</strong> Pin icon (controls <code>Window.Topmost</code>).</li>
             <li><strong>Settings Toggle:</strong> Smooth <strong>8-tooth rounded Fluent/Lucide gear</strong> icon (replaces the older jagged polygonal cog; opens/closes locked-height Settings &amp; Accounts subview). Exact WPF <code>Geometry.Parse</code> path (<code>24×24</code>):
               <code>M12,8.8 A3.2,3.2 0 1,0 12,15.2 A3.2,3.2 0 1,0 12,8.8 Z M19.4,15 a1.65,1.65 0 0,0 .33,1.82 l.06,.06 a2,2 0 1,1 -2.83,2.83 l-.06,-.06 a1.65,1.65 0 0,0 -1.82,-.33 a1.65,1.65 0 0,0 -1,1.51 V21 a2,2 0 1,1 -4,0 v-.09 A1.65,1.65 0 0,0 9,19.4 a1.65,1.65 0 0,0 -1.82,.33 l-.06,.06 a2,2 0 1,1 -2.83,-2.83 l.06,-.06 a1.65,1.65 0 0,0 .33,-1.82 a1.65,1.65 0 0,0 -1.51,-1 H3 a2,2 0 1,1 0,-4 h.09 A1.65,1.65 0 0,0 4.6,9 a1.65,1.65 0 0,0 -.33,-1.82 l-.06,-.06 a2,2 0 1,1 2.83,-2.83 l.06,.06 a1.65,1.65 0 0,0 1.82,.33 h.01 a1.65,1.65 0 0,0 1,-1.51 V3 a2,2 0 1,1 4,0 v.09 a1.65,1.65 0 0,0 1,1.51 h.01 a1.65,1.65 0 0,0 1.82,-.33 l.06,-.06 a2,2 0 1,1 2.83,2.83 l-.06,.06 a1.65,1.65 0 0,0 -.33,1.82 v.01 a1.65,1.65 0 0,0 1.51,1 H21 a2,2 0 1,1 0,4 h-.09 a1.65,1.65 0 0,0 -1.51,1 Z</code>
@@ -338,7 +338,7 @@
 
     <!-- SECTION 3 -->
     <section id="sec-3">
-      <h2>3. Zero-Shift Main View (Month Grid, Side Agenda &amp; Quick-Add)</h2>
+      <h2>3. Main View (Month Grid, Side Agenda &amp; Quick-Add)</h2>
 
       <h3 id="sec-3-1">§3.1 Compact Month Grid</h3>
       <p>
@@ -357,7 +357,7 @@
         <li><strong>Day States:</strong> Outside-month filler days step down in size (<code>max(11.0, base - 2.0) pt</code>) and dim to <code>0.26</code> opacity; <strong>Today</strong> gets a subtle <code>BrushAccentBg</code> fill + crisp <code>1.5 px</code> <code>BrushAccent</code> outline; the <strong>Selected Day</strong> fills solid <code>BrushAccent</code> with <code>BrushAccentFg</code> Bold text and inverted dots. Clicking any in-month date selects it and opens the side-docked Day Agenda Drawer (if closed).</li>
       </ul>
 
-      <h3 id="sec-3-2">§3.2 Zero-Shift Side-Docked Day Agenda Drawer</h3>
+      <h3 id="sec-3-2">§3.2 Side-Docked Day Agenda Drawer</h3>
       <div class="note">
         <strong>Core UX Guarantee:</strong> Opening or closing the Day Agenda Drawer must <strong>never</strong> shift
         <code>_monthCard</code> on screen (<code>DeltaX_month = 0 px</code>, <code>DeltaY = 0 px</code>).
@@ -378,7 +378,7 @@
       <h3 id="sec-3-3">§3.3 Style 1 Live-Parsed Chip Quick-Add</h3>
       <p>
         Anchored permanently along the bottom of <code>_monthCard</code>, the 1-line Quick-Add bar pairs an instant
-        offline natural-text parser with a <strong>zero-shift floating Event Card Preview (Style 1)</strong> that
+        offline natural-text parser with a <strong>floating Event Card Preview (Style 1)</strong> that
         appears right above the input the moment the user types—never shifting the Month grid:
       </p>
       <ul>
@@ -469,18 +469,18 @@
         <li><strong>Top Navigation Bar:</strong> Left <code>← Back</code> button, centered <code>SETTINGS</code> micro-title, matching AudioRoute and CamTune.</li>
         <li><strong>Connected Calendars &amp; Aliases Card (Multi-Account):</strong>
           <ul>
-            <li>Supports <strong>multiple Outlook.com and Google Calendar accounts</strong> (plus an offline Local calendar on first run) as well as <strong>zero-OAuth read-only Holiday &amp; <code>.ics</code> calendars</strong>. <strong>Strict Zero-Shift Settings Rule:</strong> every action panel inside Connected Calendars (<code>+ Outlook</code>, <code>+ Google</code>, <code>+ Holidays / ICS</code>, and the 8-color dot picker) opens as a <strong>floating popover overlay with a subtle click-away scrim</strong> inside <code>_monthCard</code>'s root overlay <code>Grid</code> (identical to CamTune's Save Preset popover)—never pushing lower Settings sections downward (<code>DeltaY = 0 px</code>). Each connected calendar row provides:
+            <li>Supports <strong>multiple Outlook.com and Google Calendar accounts</strong> (plus an offline Local calendar on first run) as well as <strong>zero-OAuth read-only Holiday &amp; <code>.ics</code> calendars</strong>. <strong>Fixed-Position Settings Rule:</strong> every action panel inside Connected Calendars (<code>+ Outlook</code>, <code>+ Google</code>, <code>+ Holidays / ICS</code>, and the 8-color dot picker) opens as a <strong>floating popover overlay with a subtle click-away scrim</strong> inside <code>_monthCard</code>'s root overlay <code>Grid</code> (identical to CamTune's Save Preset popover)—never pushing lower Settings sections downward (<code>DeltaY = 0 px</code>). Each connected calendar row provides:
               <ol>
                 <li>Color-matched square visibility checkbox (show/hide events on Month grid &amp; Day Agenda).</li>
-                <li>Clickable <strong>Calendar Dot Color Swatch</strong> button — opens a compact <strong>zero-shift floating 8-color Fluent swatch popover</strong> (<code>Cyan #60CDFF</code>, <code>Azure #3B82F6</code>, <code>Mint #34D399</code>, <code>Teal #2DD4BF</code>, <code>Violet #A78BFA</code>, <code>Berry #F472B6</code>, <code>Coral #FB7185</code>, <code>Amber #FBBF24</code> — tuned for both Dark &amp; Light themes). Picking a swatch closes the popover, persists immediately, and updates the month grid dots, connected-calendar legend, agenda drawer, and Quick-Add accent live.</li>
+                <li>Clickable <strong>Calendar Dot Color Swatch</strong> button — opens a compact <strong>floating 8-color Fluent swatch popover</strong> (<code>Cyan #60CDFF</code>, <code>Azure #3B82F6</code>, <code>Mint #34D399</code>, <code>Teal #2DD4BF</code>, <code>Violet #A78BFA</code>, <code>Berry #F472B6</code>, <code>Coral #FB7185</code>, <code>Amber #FBBF24</code> — tuned for both Dark &amp; Light themes). Picking a swatch closes the popover, persists immediately, and updates the month grid dots, connected-calendar legend, agenda drawer, and Quick-Add accent live.</li>
                 <li>Account / calendar name + provider subtitle (e.g., <code>you@outlook.com · Outlook</code>, <code>Germany Public Holidays · Holidays (Read-only)</code>, <code>team.ics · ICS File (Read-only)</code>).</li>
                 <li>Compact editable <strong>Alias</strong> text box (<code>62 px</code>, <code>MaxLength = 12</code>, used on Quick-Add pill, connected-calendars legend, and <code>@alias</code> parsing) + default-target star toggle (shown on writable calendars only; lock badge on read-only Holiday/ICS rows) + disconnect <code>×</code> button.</li>
               </ol>
             </li>
-            <li><strong>Add Calendar Action Row (Zero-Shift Floating Popovers):</strong>
+            <li><strong>Add Calendar Action Row (Floating Overlay Popovers):</strong>
               <ul>
-                <li><strong><code>+ Outlook</code></strong> &amp; <strong><code>+ Google</code></strong>: Open a compact <strong>zero-shift floating Connect Account popover</strong> (pre-filled with any saved OAuth Client ID/Secret so users can edit/paste once and click <em>Sign in with Browser</em>, or connect immediately in 1 click when already configured — zero accordion expansion pushing Settings down).</li>
-                <li><strong><code>+ Holidays / ICS</code></strong>: Opens a compact <strong>zero-shift floating Holidays &amp; ICS popover</strong> powered by the unified RFC 5545 <code>.ics</code> engine (zero OAuth, zero API keys, dismiss via click-away scrim, <code>✕</code>, or <code>Esc</code>):
+                <li><strong><code>+ Outlook</code></strong> &amp; <strong><code>+ Google</code></strong>: Open a compact <strong>floating Connect Account popover</strong> (pre-filled with any saved OAuth Client ID/Secret so users can edit/paste once and click <em>Sign in with Browser</em>, or connect immediately in 1 click when already configured — no accordion expansion pushing Settings down).</li>
+                <li><strong><code>+ Holidays / ICS</code></strong>: Opens a compact <strong>floating Holidays &amp; ICS popover</strong> powered by the unified RFC 5545 <code>.ics</code> engine (zero OAuth, zero API keys, dismiss via click-away scrim, <code>✕</code>, or <code>Esc</code>):
                   <ol>
                     <li><strong>1-Click Country Public Holidays:</strong> Quick-add pills covering 200+ countries (pinned top presets: <code>Germany (DE)</code>, <code>Thailand (TH)</code>, <code>United States (US)</code>, <code>United Kingdom (GB)</code>, <code>Japan (JP)</code>, <code>Singapore (SG)</code>) backed by Google's reliable public holiday <code>.ics</code> feeds. Clicking a country immediately adds it as a read-only calendar with its own alias (e.g., <code>DE</code>, <code>TH</code>) and Fluent dot color.</li>
                     <li><strong>External <code>.ics</code> / <code>webcal://</code> URL Subscription:</strong> Paste any public or private <code>.ics</code> / <code>webcal://</code> feed URL (regional state holidays, school/team/sports schedules, Apple iCloud, or read-only Outlook/Google secret ICS links) + <code>Add URL</code>; auto-syncs in the background and caches locally.</li>
@@ -645,7 +645,7 @@
             <td><code>BrushPopoverBg</code> / <code>BrushScrimBg</code> / <code>BrushToastBg</code></td>
             <td><span class="swatch" style="background:#1A1F2C"></span><code>#FA1A1F2C</code> / <code>#8F090C12</code> / <code>#F5162A38</code></td>
             <td><span class="swatch" style="background:#FFFFFF"></span><code>#FAFFFFFF</code> / <code>#470F172A</code> / <code>#F5182230</code></td>
-            <td>Floating Style 1 Preview, zero-shift Settings overlay scrim + popovers (CamTune parity), &amp; Undo toast</td>
+            <td>Floating Style 1 Preview, Settings overlay scrim + popovers (CamTune parity), &amp; Undo toast</td>
           </tr>
         </tbody>
       </table>
@@ -763,7 +763,7 @@
           <tr><td><code>src/ThemePalette.cs</code></td><td>AudioRoute/CamTune-unified Dark/Light frozen brush palettes + <code>BrushWarning</code> + <code>BrushWeekendText</code> + 8-color Fluent calendar dot swatches + Windows 11 <code>AppsUseLightTheme</code> live sync.</td></tr>
           <tr><td><code>src/HotkeyManager.cs</code></td><td>Win32 <code>RegisterHotKey</code> lifecycle with conflict reporting for single global shortcut <code>Ctrl+Alt+K</code> (Show / Hide).</td></tr>
           <tr><td><code>src/TrayIconManager.cs</code></td><td>Embedded dual-icon cached <code>NotifyIcon</code> (<code>calquick.ico</code> + amber-badge <code>calquick-alert.ico</code>) and context menu.</td></tr>
-          <tr><td><code>src/MainWindow.cs</code></td><td>Compact Month card, zero-shift side-docked Day Agenda Drawer, Style 1 floating Quick-Add preview + 1-row duration/time picker, 2-axis WPF <code>Thumb</code> resizing, multi-monitor pixel clamping &amp; per-monitor scaling, locked-height Settings, and Undo toast state machine.</td></tr>
+          <tr><td><code>src/MainWindow.cs</code></td><td>Compact Month card, side-docked Day Agenda Drawer, Style 1 floating Quick-Add preview + 1-row duration/time picker, 2-axis WPF <code>Thumb</code> resizing, multi-monitor pixel clamping &amp; per-monitor scaling, locked-height Settings, and Undo toast state machine.</td></tr>
         </tbody>
       </table>
 
@@ -856,7 +856,7 @@
   ]
 }</pre>
 
-      <h3>§7.5 Developer Implementation Notes (Zero-Shift Overlay Layering &amp; Handoff)</h3>
+      <h3>§7.5 Developer Implementation Notes (Overlay Layering &amp; Handoff)</h3>
       <ul>
         <li><strong>Overlay Z-Order inside <code>_monthCard</code>'s root <code>Grid</code>:</strong> Keep strict layer separation so popovers never trigger layout reflow (<code>DeltaY = 0 px</code>):
           <ol>
@@ -878,7 +878,7 @@
       <h2>8. QA Verification Checklist</h2>
       <ul class="qa-list">
         <li><span class="qa-id">QA-01</span><strong>Native ARM64 &amp; x64 Single-File Builds:</strong> Published <code>CalQuick.exe</code> runs natively with zero Electron/WebView dependencies; embeds <code>assets/calquick.ico</code> as application icon; second launch focuses the existing instance.</li>
-        <li><span class="qa-id">QA-02</span><strong>Zero-Shift Side-Docked Day Agenda Drawer:</strong> Clicking any date or the header Drawer icon opens/closes the Side Drawer outward (Left when right-docked, Right when left-docked) while keeping <code>_monthCard</code> screen coordinates unchanged (<code>DeltaX_month = 0 px</code>, <code>DeltaY = 0 px</code>).</li>
+        <li><span class="qa-id">QA-02</span><strong>Side-Docked Day Agenda Drawer:</strong> Clicking any date or the header Drawer icon opens/closes the Side Drawer outward (Left when right-docked, Right when left-docked) while keeping <code>_monthCard</code> screen coordinates unchanged (<code>DeltaX_month = 0 px</code>, <code>DeltaY = 0 px</code>).</li>
         <li><span class="qa-id">QA-03</span><strong>Natural-Text Parser Accuracy:</strong> Correctly parses 24h/12h times, ranges (<code>10-11:30</code>, <code>2-3pm</code>), durations (<code>20mins</code>, <code>45m</code>, <code>1.5h</code>, <code>all day</code>), relative days (<code>tmr</code>, <code>mon</code>), quoted titles, and <code>@alias</code> / <code>@both</code> / <code>@all</code> without dropping text.</li>
         <li><span class="qa-id">QA-04</span><strong>Style 1 Floating Event Card Preview &amp; Single-Line Guarantee:</strong> Typing reveals Style 1 above the bottom bar with <code>DeltaH = 0 px</code>; Row 1 shows one compact Calendar Pill cycling <code>Outlook → Google → All</code> (or expanding an inline multi-check row for 3+ accounts); Row 2 time range never wraps onto 2 lines even with custom durations (custom badge replaces <code>⋯</code> in place); clicking time/<code>⋯</code> opens a single 5-pill duration row (<code>15m · 30m · 1h · 2h · Day</code>) + <code>4 × 2</code> time grid + <code>−15m/+15m</code> nudge.</li>
         <li><span class="qa-id">QA-05</span><strong>Multi-Account Outlook.com + Google Calendar Sync &amp; Multi-Post:</strong> Connects multiple Outlook/Google accounts via OAuth 2.0 PKCE loopback with DPAPI-encrypted tokens; selecting both calendars in Style 1 creates the event on both providers in parallel and renders one deduplicated dual-dot row in the Day Agenda; deleting/undoing acts cleanly across linked events.</li>
@@ -886,7 +886,7 @@
         <li><span class="qa-id">QA-07</span><strong>Free 2-Axis Resizing &amp; Multi-Monitor Persistence:</strong> Dragging edges/corners resizes width (<code>340–760 px</code>, default <code>380 px</code>), height (<code>260+ px</code>), and drawer width (<code>240–420 px</code>) cleanly via mouse or touch; double-clicking bottom/corner restores Auto-Fit height; physical pixel position &amp; per-monitor scale (<code>85%–160%</code>) clamp inside <code>rcWork</code> across displays.</li>
         <li><span class="qa-id">QA-08</span><strong>Suite Visual Parity, Today Mini-Tile, Weekend Tint &amp; Dot Colors:</strong> Matches AudioRoute &amp; CamTune header logo (<code>20×20</code> PNG + top-right <code>8×8</code> status dot + <code>13 px</code> title + <code>Window.Icon</code>), <code>32×32 DIP</code> AudioRoute-matched header buttons with the smooth 8-tooth rounded Fluent gear &amp; crisp <code>24×24 Viewbox</code> icon strokes, <code>380 px</code> width, live <code>Windows Dark/Light</code> tag in Appearance, Light-mode off-switch contrast (<code>#E2E7F0</code>), <code>20/5</code> card shadow, 7-day weekday-colored 2-tone Fluent Today mini-tile button, Style A Stacked Editorial Month/Year, Sat/Sun column tint (<code>BrushWeekendText</code>), clickable connected-calendars strip, and floating 8-color calendar dot swatch popover in Settings.</li>
         <li><span class="qa-id">QA-09</span><strong>Single Global Hotkey, Offline Startup &amp; Clean Shutdown:</strong> Cold start renders immediately from local <code>calquick-cache.json</code>; single global hotkey <code>Ctrl+Alt+K</code> (Show / Hide) registers cleanly with conflict toasts; Quit and Windows shutdown cancel pending syncs and dispose hotkeys &amp; tray resources cleanly.</li>
-        <li><span class="qa-id">QA-10</span><strong>Zero-Shift Settings Popovers (Holidays, External <code>.ics</code>, OAuth &amp; Dot Color Picker):</strong> Clicking <code>+ Holidays / ICS</code>, <code>+ Outlook</code>, <code>+ Google</code>, or a calendar's color dot opens a floating popover with a click-away scrim (<code>DeltaY = 0 px</code> — never shifting lower Settings cards); 1-click country holidays, <code>.ics</code>/<code>webcal://</code> URL feeds, and local <code>.ics</code> file imports work with zero OAuth, cache offline, show custom alias &amp; 8-color dots (without delete <code>×</code>), and stay excluded from Quick-Add write targets.</li>
+        <li><span class="qa-id">QA-10</span><strong>Floating Settings Popovers (Holidays, External <code>.ics</code>, OAuth &amp; Dot Color Picker):</strong> Clicking <code>+ Holidays / ICS</code>, <code>+ Outlook</code>, <code>+ Google</code>, or a calendar's color dot opens a floating popover with a click-away scrim (<code>DeltaY = 0 px</code> — never pushing lower Settings cards down); 1-click country holidays, <code>.ics</code>/<code>webcal://</code> URL feeds, and local <code>.ics</code> file imports work with zero OAuth, cache offline, show custom alias &amp; 8-color dots (without delete <code>×</code>), and stay excluded from Quick-Add write targets.</li>
       </ul>
     </section>
 
@@ -941,7 +941,7 @@
             <td><code>v1.5</code></td>
             <td>2026-12-27</td>
             <td>
-              Enforced <strong>strict zero-shift floating popovers across Settings</strong> (§4, QA-10): moved <strong><code>+ Holidays / ICS</code></strong>, <strong><code>+ Outlook</code> / <code>+ Google</code></strong> (including OAuth Client ID fields), and the <strong>8-color calendar dot picker</strong> into click-away floating overlay popovers inside <code>_monthCard</code>'s root overlay <code>Grid</code> (matching CamTune's Save Preset overlay) so opening any panel never pushes lower Settings cards downward (<code>DeltaY = 0 px</code>).
+              Enforced <strong>floating overlay popovers across Settings</strong> (§4, QA-10): moved <strong><code>+ Holidays / ICS</code></strong>, <strong><code>+ Outlook</code> / <code>+ Google</code></strong> (including OAuth Client ID fields), and the <strong>8-color calendar dot picker</strong> into click-away floating overlay popovers inside <code>_monthCard</code>'s root overlay <code>Grid</code> (matching CamTune's Save Preset overlay) so opening any panel never pushes lower Settings cards downward (<code>DeltaY = 0 px</code>).
             </td>
           </tr>
           <tr>
@@ -988,7 +988,7 @@
             <td>
               Published complete standalone v1.0 specification for <strong>CalQuick</strong> matching the
               <strong>AudioRoute</strong> &amp; <strong>CamTune</strong> Windows 11 Fluent suite: ultra-compact Option B
-              Month card (<code>368 × ~294 px</code>, §3.1), zero-shift side-docked Day Agenda Drawer with multi-calendar
+              Month card (<code>368 × ~294 px</code>, §3.1), side-docked Day Agenda Drawer with multi-calendar
               dual-dot deduplication (§3.2), Style 1 floating Live-Parsed Chip Quick-Add with deterministic offline
               natural-text parsing, multi-select calendar chips (<code>Outlook</code> / <code>Google</code> / <code>Both</code>
               and 3+ accounts), single-line custom duration badge reflection, and 1-row 5-duration + <code>4 × 2</code>

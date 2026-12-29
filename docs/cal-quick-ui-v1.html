@@ -213,10 +213,10 @@
       <div class="space-y-1.5">
         <div class="flex flex-wrap items-center gap-2">
           <h1 class="text-lg font-semibold text-[var(--foreground)]">CalQuick — Interactive UI Design (v1.8)</h1>
-          <span class="px-2 py-0.5 rounded-full text-xs font-medium bg-[var(--card)] border border-[var(--border)] text-[var(--primary)]">Zero-Shift · Outlook + Google + Holidays/ICS · AudioRoute Suite</span>
+          <span class="px-2 py-0.5 rounded-full text-xs font-medium bg-[var(--card)] border border-[var(--border)] text-[var(--primary)]">Side-Docked · Outlook + Google + Holidays/ICS · AudioRoute Suite</span>
         </div>
         <p class="text-xs text-[var(--muted-foreground)]">
-          Ultra-compact Month calendar widget with <strong class="text-[var(--foreground)]">prominent responsive day numerals (13.5–17.5 px)</strong>, a <strong class="text-[var(--foreground)]">7-day weekday-colored Today mini-tile</strong>, <strong class="text-[var(--foreground)]">Stacked Editorial Month/Year header</strong>, <strong class="text-[var(--foreground)]">Sat/Sun column tint</strong>, clickable connected calendars strip, <strong class="text-[var(--foreground)]">zero-shift side-docked Day Agenda</strong>, <strong class="text-[var(--foreground)]">Style 1 Live-Parsed Chip Quick-Add</strong>, and <strong class="text-[var(--foreground)]">zero-shift floating Settings popovers</strong>.
+          Ultra-compact Month calendar widget with <strong class="text-[var(--foreground)]">prominent responsive day numerals (13.5–17.5 px)</strong>, a <strong class="text-[var(--foreground)]">7-day weekday-colored Today mini-tile</strong>, <strong class="text-[var(--foreground)]">Stacked Editorial Month/Year header</strong>, <strong class="text-[var(--foreground)]">Sat/Sun column tint</strong>, clickable connected calendars strip, <strong class="text-[var(--foreground)]">side-docked Day Agenda</strong>, <strong class="text-[var(--foreground)]">Style 1 Live-Parsed Chip Quick-Add</strong>, and <strong class="text-[var(--foreground)]">floating Settings popovers</strong>.
         </p>
         <div class="flex flex-wrap items-center gap-2 pt-0.5">
           <a href="./cal-quick-spec-v1.html" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition">Specification v1.8 →</a>
@@ -276,7 +276,7 @@
           <div id="anchor-arena" class="w-full min-h-[325px] flex items-start py-1">
             <div id="win-shell" class="win-shell flex items-stretch gap-2" data-widget-theme="dark">
 
-              <!-- ZERO-SHIFT SIDE-DOCKED DAY AGENDA DRAWER -->
+              <!-- SIDE-DOCKED DAY AGENDA DRAWER -->
               <div id="agenda-drawer" class="win-card rounded-[14px] p-3 flex flex-col justify-between gap-2 relative select-none shrink-0" style="width:276px;">
                 <div id="drawer-resize-handle" class="resize-handle resize-handle-w" onpointerdown="startResize(event, 'drawer')" title="Drag outer edge to resize Side Drawer width"></div>
                 <div class="space-y-2 flex-1 min-h-0 flex flex-col">
@@ -341,11 +341,11 @@
                 <!-- Main Body OR Locked-Height Settings Subview -->
                 <div id="widget-body" class="widget-scroll flex-1 min-h-0 overflow-y-auto flex flex-col justify-between gap-2 pr-0.5"></div>
 
-                <!-- ZERO-SHIFT FLOATING STYLE 1 EVENT CARD PREVIEW (Anchored above Quick-Add — 0 px shift!) -->
+                <!-- FLOATING STYLE 1 EVENT CARD PREVIEW (Anchored above Quick-Add — stays in place!) -->
                 <div id="parsed-strip" class="hidden absolute left-3 right-3 bottom-[48px] z-30 rounded-[11px] shadow-2xl pop-up"
                   style="background:var(--w-popover);border:1px solid var(--w-section-border);"></div>
 
-                <!-- ZERO-SHIFT FLOATING SETTINGS POPOVER + CLICK-AWAY SCRIM (+ Outlook, + Google, + Holidays/ICS, Color Picker — 0 px shift!) -->
+                <!-- FLOATING SETTINGS POPOVER + CLICK-AWAY SCRIM (+ Outlook, + Google, + Holidays/ICS, Color Picker) -->
                 <div id="settings-overlay" class="hidden absolute inset-0 z-30 rounded-[14px] flex items-center justify-center p-3"
                   style="background:var(--w-scrim);" onclick="if(event.target===this) closeSettingsModal();"></div>
 
@@ -446,7 +446,7 @@
         </div>
         <div class="flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-3">
           <span class="font-mono font-semibold text-[var(--muted-foreground)] shrink-0">v1.5 · 2026-12-27</span>
-          <span class="text-[var(--muted-foreground)]">Converted <strong class="text-[var(--foreground)]">+ Holidays / ICS</strong>, <strong class="text-[var(--foreground)]">+ Outlook / + Google</strong> OAuth setup, and the <strong class="text-[var(--foreground)]">8-color calendar dot picker</strong> into <strong class="text-[var(--foreground)]">zero-shift floating overlay popovers</strong> with a click-away scrim (matching CamTune's Save Preset overlay) so opening any panel in Settings never pushes lower cards downward (<code>DeltaY = 0 px</code>).</span>
+          <span class="text-[var(--muted-foreground)]">Converted <strong class="text-[var(--foreground)]">+ Holidays / ICS</strong>, <strong class="text-[var(--foreground)]">+ Outlook / + Google</strong> OAuth setup, and the <strong class="text-[var(--foreground)]">8-color calendar dot picker</strong> into <strong class="text-[var(--foreground)]">floating overlay popovers</strong> with a click-away scrim (matching CamTune's Save Preset overlay) so opening any panel in Settings never pushes lower cards downward (<code>DeltaY = 0 px</code>).</span>
         </div>
         <div class="flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-3">
           <span class="font-mono font-semibold text-[var(--muted-foreground)] shrink-0">v1.4 · 2026-12-27</span>
@@ -466,7 +466,7 @@
         </div>
         <div class="flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-3">
           <span class="font-mono font-semibold text-[var(--muted-foreground)] shrink-0">v1.0 · 2026-12-26</span>
-          <span class="text-[var(--muted-foreground)]">Initial standalone interactive UI design for <strong class="text-[var(--foreground)]">CalQuick</strong> aligned with the <strong class="text-[var(--foreground)]">AudioRoute</strong> &amp; <strong class="text-[var(--foreground)]">CamTune</strong> Windows 11 Fluent suite: ultra-compact Option B Month card (~294 px tall), zero-shift side-docked Day Agenda Drawer with multi-calendar dual-dot deduplication, Style 1 floating Live-Parsed Event Card Preview with multi-select <code>Outlook</code> / <code>Google</code> / <code>Both</code> calendar chips, single-line custom duration reflection + 1-row 5-duration &amp; <code>4×2</code> time popover, Upcoming Meeting Alert Pill + amber tray badge, multi-account Settings, free 2-axis resizing, and Fluent Layered Glass icon.</span>
+          <span class="text-[var(--muted-foreground)]">Initial standalone interactive UI design for <strong class="text-[var(--foreground)]">CalQuick</strong> aligned with the <strong class="text-[var(--foreground)]">AudioRoute</strong> &amp; <strong class="text-[var(--foreground)]">CamTune</strong> Windows 11 Fluent suite: ultra-compact Option B Month card (~294 px tall), side-docked Day Agenda Drawer with multi-calendar dual-dot deduplication, Style 1 floating Live-Parsed Event Card Preview with multi-select <code>Outlook</code> / <code>Google</code> / <code>Both</code> calendar chips, single-line custom duration reflection + 1-row 5-duration &amp; <code>4×2</code> time popover, Upcoming Meeting Alert Pill + amber tray badge, multi-account Settings, free 2-axis resizing, and Fluent Layered Glass icon.</span>
         </div>
       </div>
     </footer>
@@ -536,7 +536,7 @@
       {
         id: 'side-drawer',
         tag: 'Spec §3.2',
-        title: 'Zero-Shift Side-Docked Day Agenda',
+        title: 'Side-Docked Day Agenda',
         desc: 'Clicking any date expands the Day Agenda outward to the Left (when right-docked) or Right (when left-docked) while the Month card stays 100% motionless.',
         action: () => { applyScenario('quickadd'); }
       },
@@ -564,7 +564,7 @@
       {
         id: 'holidays-ics',
         tag: 'Spec §4 · §7.2',
-        title: 'Zero-Shift Floating Popovers (Holidays / ICS / OAuth)',
+        title: 'Floating Settings Popovers (Holidays / ICS / OAuth)',
         desc: 'Clicking + Holidays/ICS, + Outlook, + Google, or any color dot opens a floating overlay popover with a click-away scrim—0 px shift to the rest of Settings.',
         action: () => { applyScenario('holidays'); }
       },
