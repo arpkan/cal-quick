@@ -294,41 +294,14 @@ namespace CalQuick
                                 && MainWindow.ComputeShouldStartMinimized(sLastHidden);
             Check(startStateOk, "StartMinimized & LastWindowVisible startup visibility logic");
 
-            // Test collision-free portable file migration (valid CalQuick files migrate; sibling app files are ignored)
-            string migDir = Path.Combine(Path.GetTempPath(), $"calquick-mig-test-{Guid.NewGuid():N}");
-            string foreignDir = Path.Combine(Path.GetTempPath(), $"calquick-foreign-test-{Guid.NewGuid():N}");
-            try
-            {
-                Directory.CreateDirectory(migDir);
-                File.WriteAllText(Path.Combine(migDir, "settings.json"), "{\"Calendars\":[],\"StartWeekOnMonday\":true}");
-                File.WriteAllText(Path.Combine(migDir, "cache.json"), "{\"Events\":[]}");
-                byte[]? validEnc = TokenVault.Protect(Encoding.UTF8.GetBytes("{}"));
-                if (validEnc != null) File.WriteAllBytes(Path.Combine(migDir, "tokens.bin"), validEnc);
-                Directory.CreateDirectory(Path.Combine(migDir, "imports"));
-                File.WriteAllText(Path.Combine(migDir, "imports", "test.ics"), "BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n");
-
-                SettingsManager.MigrateLegacyFilesInDirectory(migDir);
-                bool migOk = File.Exists(Path.Combine(migDir, "calquick-settings.json"))
-                          && File.Exists(Path.Combine(migDir, "calquick-cache.json"))
-                          && File.Exists(Path.Combine(migDir, "calquick-tokens.bin"))
-                          && File.Exists(Path.Combine(migDir, "calquick-imports", "test.ics"));
-
-                Directory.CreateDirectory(foreignDir);
-                File.WriteAllText(Path.Combine(foreignDir, "settings.json"), "{\"PinnedApps\":[],\"HiddenOutputIds\":[]}");
-                File.WriteAllText(Path.Combine(foreignDir, "cache.json"), "{\"Other\":123}");
-                File.WriteAllBytes(Path.Combine(foreignDir, "tokens.bin"), new byte[] { 1, 2, 3, 4 });
-                SettingsManager.MigrateLegacyFilesInDirectory(foreignDir);
-                bool foreignIgnored = !File.Exists(Path.Combine(foreignDir, "calquick-settings.json"))
-                                   && !File.Exists(Path.Combine(foreignDir, "calquick-cache.json"))
-                                   && !File.Exists(Path.Combine(foreignDir, "calquick-tokens.bin"));
-
-                Check(migOk && foreignIgnored, "Safe legacy migration copies verified CalQuick files and ignores sibling app files");
-            }
-            finally
-            {
-                try { if (Directory.Exists(migDir)) Directory.Delete(migDir, recursive: true); } catch { }
-                try { if (Directory.Exists(foreignDir)) Directory.Delete(foreignDir, recursive: true); } catch { }
-            }
+            // Test pure-portable collision-free storage paths (beside exe only, no %APPDATA%)
+            string exeDir = Path.GetDirectoryName(Environment.ProcessPath) ?? AppContext.BaseDirectory;
+            bool pathsOk = string.Equals(SettingsManager.ActiveDataDir, exeDir, StringComparison.OrdinalIgnoreCase)
+                        && string.Equals(Path.GetFileName(SettingsManager.ActiveSettingsPath), "calquick-settings.json", StringComparison.Ordinal)
+                        && string.Equals(Path.GetFileName(SettingsManager.ActiveCachePath), "calquick-cache.json", StringComparison.Ordinal)
+                        && string.Equals(Path.GetFileName(SettingsManager.ActiveTokenVaultPath), "calquick-tokens.bin", StringComparison.Ordinal)
+                        && string.Equals(Path.GetFileName(SettingsManager.ActiveImportsDir), "calquick-imports", StringComparison.Ordinal);
+            Check(pathsOk, "Pure-portable calquick-* storage paths resolve beside exe");
 
             string reportPath = Path.Combine(Path.GetTempPath(), "calquick-selftest.txt");
             File.WriteAllText(reportPath, sb.ToString());

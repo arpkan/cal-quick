@@ -759,7 +759,7 @@
           <tr><td><code>src/GoogleCalendarClient.cs</code></td><td>Google Calendar API v3 REST client for listing calendars, fetching expanded events, creating, and deleting events.</td></tr>
           <tr><td><code>src/IcsCalendarClient.cs</code></td><td>Zero-dependency RFC 5545 <code>.ics</code> parser, <code>webcal://</code>/<code>https://</code> fetcher, local <code>.ics</code> file importer, and curated Country Public Holiday preset catalog (200+ countries via public holiday feeds).</td></tr>
           <tr><td><code>src/CalendarSyncService.cs</code></td><td>Background 5-min sync loop, parallel multi-calendar event creation, linked-event deduplication map, upcoming-event alert evaluator, and local <code>calquick-cache.json</code> persistence.</td></tr>
-          <tr><td><code>src/SettingsManager.cs</code></td><td>Portable collision-free <code>calquick-settings.json</code>, <code>calquick-cache.json</code>, <code>calquick-tokens.bin</code>, and <code>calquick-imports\</code> next to <code>CalQuick.exe</code> (with one-time safe migration from legacy <code>settings.json</code> / <code>cache.json</code> / <code>tokens.bin</code> / <code>imports\</code> verified to belong to CalQuick + <code>%APPDATA%\CalQuick</code> read-only fallback) + Windows <code>Run</code> registry toggle.</td></tr>
+          <tr><td><code>src/SettingsManager.cs</code></td><td>Pure portable collision-free <code>calquick-settings.json</code>, <code>calquick-cache.json</code>, <code>calquick-tokens.bin</code>, and <code>calquick-imports\</code> directly beside <code>CalQuick.exe</code> (atomic writes, no <code>%APPDATA%</code> fallback) + Windows <code>Run</code> registry toggle.</td></tr>
           <tr><td><code>src/ThemePalette.cs</code></td><td>AudioRoute/CamTune-unified Dark/Light frozen brush palettes + <code>BrushWarning</code> + <code>BrushWeekendText</code> + 8-color Fluent calendar dot swatches + Windows 11 <code>AppsUseLightTheme</code> live sync.</td></tr>
           <tr><td><code>src/HotkeyManager.cs</code></td><td>Win32 <code>RegisterHotKey</code> lifecycle with conflict reporting for single global shortcut <code>Ctrl+Alt+K</code> (Show / Hide).</td></tr>
           <tr><td><code>src/TrayIconManager.cs</code></td><td>Embedded dual-icon cached <code>NotifyIcon</code> (<code>calquick.ico</code> + amber-badge <code>calquick-alert.ico</code>) and context menu.</td></tr>
@@ -911,7 +911,8 @@
               to collision-free <strong><code>calquick-settings.json</code></strong>,
               <strong><code>calquick-cache.json</code></strong>, <strong><code>calquick-tokens.bin</code></strong>,
               and <strong><code>calquick-imports\</code></strong> (matching <code>timepulse-settings.json</code> and
-              <code>snapdeck-settings.json</code>) with automatic one-time safe migration from legacy files.
+              <code>snapdeck-settings.json</code>) in pure portable mode directly beside <code>CalQuick.exe</code> (no
+              <code>%APPDATA%</code> fallback or legacy migration).
             </td>
           </tr>
           <tr>

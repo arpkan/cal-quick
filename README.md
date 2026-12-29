@@ -120,7 +120,7 @@ Grab the latest standalone binary from [**GitHub Releases**](https://github.com/
 - **`CalQuick-win-arm64.exe`** — Native Windows 11 ARM64 (Snapdragon / Copilot+ PCs)
 - **`CalQuick-win-x64.exe`** — Native Windows 11 / 10 x64 (Intel / AMD)
 
-Place `CalQuick.exe` in any writable folder and run it. Settings (`calquick-settings.json`), local cache (`calquick-cache.json`), DPAPI-encrypted OAuth tokens (`calquick-tokens.bin`), and imported `.ics` files (`calquick-imports\`) stay portable and collision-free beside the executable (with automatic safe migration from legacy files).
+Place `CalQuick.exe` in any writable folder and run it. Settings (`calquick-settings.json`), local cache (`calquick-cache.json`), DPAPI-encrypted OAuth tokens (`calquick-tokens.bin`), and imported `.ics` files (`calquick-imports\`) stay purely portable and collision-free beside the executable.
 
 ### Option 2: Build from Source
 Requires [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) on Windows:
@@ -133,7 +133,7 @@ Requires [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) on Windo
 .\build.ps1 -Arch arm64
 .\build.ps1 -Arch x64
 
-# Run the built-in 27-case self-test suite (parser, RFC 5545 .ics + UTF-8 DE/TH, DPAPI vault, sync merge, startup visibility, safe migration)
+# Run the built-in 27-case self-test suite (parser, RFC 5545 .ics + UTF-8 DE/TH, DPAPI vault, sync merge, startup visibility, portable paths)
 Start-Process .\CalQuick.exe -ArgumentList '--selftest' -Wait -PassThru
 Get-Content "$env:TEMP\calquick-selftest.txt"
 ```
@@ -168,7 +168,7 @@ cal-quick/
 │   ├── HotkeyManager.cs                    # Win32 global hotkey (Ctrl+Alt+K show/hide)
 │   ├── MainWindow.cs                       # Month card, zero-shift drawer, Quick-Add & floating Settings popovers
 │   ├── Models.cs                           # Calendar, event, draft & settings persistence models
-│   ├── SettingsManager.cs                  # Atomic portable calquick-settings.json, safe migration & Startup key
+│   ├── SettingsManager.cs                  # Atomic portable calquick-settings.json & Windows Startup key
 │   ├── ThemePalette.cs                     # AudioRoute-unified Dark/Light palettes, scrim & color swatches
 │   └── TrayIconManager.cs                  # Dual-state upcoming-alert tray icon & quick context menu
 └── docs/
