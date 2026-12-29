@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>CalQuick.Module</AssemblyName>
+    <RootNamespace>CalQuick</RootNamespace>
+    <Version>1.10.0</Version>
+    <Description>SnapDeck native widget module for CalQuick (month glance, quick-add, holidays, and day agenda sidecar).</Description>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="SnapDeck.Contracts\SnapDeck.Contracts.csproj" Private="false" ExcludeAssets="runtime" />
+    <Compile Include="src\**\*.cs" Exclude="src\App.cs" />
+    <Compile Include="module\**\*.cs" />
+    <EmbeddedResource Include="assets\calquick.ico" LogicalName="CalQuick.assets.calquick.ico" />
+    <EmbeddedResource Include="assets\calquick-alert.ico" LogicalName="CalQuick.assets.calquick-alert.ico" />
+    <EmbeddedResource Include="assets\calquick.png" LogicalName="CalQuick.assets.calquick.png" />
+  </ItemGroup>
+</Project>

@@ -31,7 +31,13 @@ namespace CalQuick
         private readonly WidgetSettings _settings;
         private readonly CalendarSyncService _sync;
         private readonly HotkeyManager _hotkeys;
-        private readonly TrayIconManager _tray;
+        private readonly TrayIconManager? _tray;
+        private readonly bool _isEmbeddedHost;
+        private Grid? _embeddedMainHost;
+        private Border? _embeddedSideHost;
+        private Border? _embeddedSettingsHost;
+
+        public event Action<int, string?, string?, bool>? EmbeddedBadgeChanged;
 
         private readonly DispatcherTimer _savePosTimer;
         private readonly DispatcherTimer _saveAliasTimer;
@@ -235,12 +241,15 @@ namespace CalQuick
 
         #endregion
 
-        public MainWindow()
+        public MainWindow() : this(isEmbeddedHost: false) { }
+
+        internal MainWindow(bool isEmbeddedHost)
         {
+            _isEmbeddedHost = isEmbeddedHost;
             _settings = SettingsManager.Load();
             _sync = new CalendarSyncService(_settings);
             _hotkeys = new HotkeyManager();
-            _tray = new TrayIconManager();
+            _tray = isEmbeddedHost ? null : new TrayIconManager();
 
             DateTime today = DateTime.Today;
             _displayYear = today.Year;
@@ -1481,41 +1490,44 @@ namespace CalQuick
                 }
             });
 
-            _tray.ToggleShowRequested += () => Dispatcher.BeginInvoke(() => { if (IsVisible) HideToTray(); else BringToFront(); });
-            _tray.QuickAddRequested += () => Dispatcher.BeginInvoke(() =>
+            if (_tray != null)
             {
-                BringToFront();
-                if (_settingsOpen) ToggleSettings(forceOpen: false);
-                _quickInputBox.Focus();
-            });
-            _tray.SyncNowRequested += () => Dispatcher.BeginInvoke(() => _ = TriggerManualSyncAsync());
-            _tray.ToggleTopmostRequested += () => Dispatcher.BeginInvoke(() => SetTopmost(!Topmost));
-            _tray.ToggleStartupRequested += () => Dispatcher.BeginInvoke(() =>
-            {
-                bool next = !SettingsManager.IsStartWithWindowsEnabled();
-                SettingsManager.SetStartWithWindows(next);
-                if (_swStartup != null) UpdateFluentSwitchVisual(_swStartup, SettingsManager.IsStartWithWindowsEnabled());
-            });
-            _tray.ToggleStartMinimizedRequested += () => Dispatcher.BeginInvoke(() =>
-            {
-                _settings.StartMinimized = !_settings.StartMinimized;
-                SettingsManager.Save(_settings);
-                if (_swStartMin != null) UpdateFluentSwitchVisual(_swStartMin, _settings.StartMinimized);
-            });
-            _tray.ResetPositionAndSizeRequested += () => Dispatcher.BeginInvoke(ResetPositionAndSize);
-            _tray.ExitRequested += () => Dispatcher.BeginInvoke(QuitApp);
+                _tray.ToggleShowRequested += () => Dispatcher.BeginInvoke(() => { if (IsVisible) HideToTray(); else BringToFront(); });
+                _tray.QuickAddRequested += () => Dispatcher.BeginInvoke(() =>
+                {
+                    BringToFront();
+                    if (_settingsOpen) ToggleSettings(forceOpen: false);
+                    _quickInputBox.Focus();
+                });
+                _tray.SyncNowRequested += () => Dispatcher.BeginInvoke(() => _ = TriggerManualSyncAsync());
+                _tray.ToggleTopmostRequested += () => Dispatcher.BeginInvoke(() => SetTopmost(!Topmost));
+                _tray.ToggleStartupRequested += () => Dispatcher.BeginInvoke(() =>
+                {
+                    bool next = !SettingsManager.IsStartWithWindowsEnabled();
+                    SettingsManager.SetStartWithWindows(next);
+                    if (_swStartup != null) UpdateFluentSwitchVisual(_swStartup, SettingsManager.IsStartWithWindowsEnabled());
+                });
+                _tray.ToggleStartMinimizedRequested += () => Dispatcher.BeginInvoke(() =>
+                {
+                    _settings.StartMinimized = !_settings.StartMinimized;
+                    SettingsManager.Save(_settings);
+                    if (_swStartMin != null) UpdateFluentSwitchVisual(_swStartMin, _settings.StartMinimized);
+                });
+                _tray.ResetPositionAndSizeRequested += () => Dispatcher.BeginInvoke(ResetPositionAndSize);
+                _tray.ExitRequested += () => Dispatcher.BeginInvoke(QuitApp);
 
-            _tray.GetTopmostState = () => Topmost;
-            _tray.GetStartupState = SettingsManager.IsStartWithWindowsEnabled;
-            _tray.GetStartMinimizedState = () => _settings.StartMinimized;
-            _tray.GetNextEventSummary = () =>
-            {
-                var vis = GetVisibleCalendarIdSet();
-                var next = _sync.GetNextEventToday(DateTime.Now, vis);
-                return next == null
-                    ? "No more events today"
-                    : $"Next: {next.StartLocal:HH:mm} {next.Title}";
-            };
+                _tray.GetTopmostState = () => Topmost;
+                _tray.GetStartupState = SettingsManager.IsStartWithWindowsEnabled;
+                _tray.GetStartMinimizedState = () => _settings.StartMinimized;
+                _tray.GetNextEventSummary = () =>
+                {
+                    var vis = GetVisibleCalendarIdSet();
+                    var next = _sync.GetNextEventToday(DateTime.Now, vis);
+                    return next == null
+                        ? "No more events today"
+                        : $"Next: {next.StartLocal:HH:mm} {next.Title}";
+                };
+            }
         }
 
         private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
@@ -1614,6 +1626,82 @@ namespace CalQuick
             Hide();
         }
 
+        internal FrameworkElement DetachEmbeddedMainView()
+        {
+            if (_embeddedMainHost != null) return _embeddedMainHost;
+
+            if (_mainViewGrid.Parent is Panel p1) p1.Children.Remove(_mainViewGrid);
+            if (_parsedCardBorder.Parent is Panel p2) p2.Children.Remove(_parsedCardBorder);
+            if (_settingsOverlayScrim.Parent is Panel p3) p3.Children.Remove(_settingsOverlayScrim);
+            if (_toastBorder.Parent is Panel p4) p4.Children.Remove(_toastBorder);
+
+            var scroll = new ScrollViewer
+            {
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                PanningMode = PanningMode.VerticalOnly,
+                Content = _mainViewGrid
+            };
+
+            _embeddedMainHost = new Grid();
+            System.Windows.Documents.TextElement.SetFontFamily(_embeddedMainHost, UiFont);
+            _embeddedMainHost.Children.Add(scroll);
+            _embeddedMainHost.Children.Add(_parsedCardBorder);
+            _embeddedMainHost.Children.Add(_settingsOverlayScrim);
+            _embeddedMainHost.Children.Add(_toastBorder);
+            ThemePalette.ApplyToResources(_embeddedMainHost.Resources, _isLightTheme);
+
+            _alertTickTimer.Start();
+            _bgSyncTimer.Start();
+            _ = _sync.SyncAllAsync();
+            RebuildMonthGrid();
+            UpdateUpcomingAlertUi();
+            return _embeddedMainHost;
+        }
+
+        internal FrameworkElement DetachEmbeddedSideDrawerView()
+        {
+            if (_embeddedSideHost != null) return _embeddedSideHost;
+
+            UIElement? child = _agendaDrawer.Child;
+            _agendaDrawer.Child = null;
+            _embeddedSideHost = new Border { Child = child };
+            ThemePalette.ApplyToResources(_embeddedSideHost.Resources, _isLightTheme);
+            RebuildDrawerContent();
+            return _embeddedSideHost;
+        }
+
+        internal FrameworkElement DetachEmbeddedSettingsView()
+        {
+            if (_embeddedSettingsHost != null) return _embeddedSettingsHost;
+
+            if (_settingsView.Parent is Panel p) p.Children.Remove(_settingsView);
+            _settingsView.Visibility = Visibility.Visible;
+
+            _embeddedSettingsHost = new Border { Child = _settingsView };
+            ThemePalette.ApplyToResources(_embeddedSettingsHost.Resources, _isLightTheme);
+            return _embeddedSettingsHost;
+        }
+
+        internal void ApplyEmbeddedTheme(bool isLight)
+        {
+            _isLightTheme = isLight;
+            ThemePalette.ApplyToResources(Resources, isLight);
+            if (_embeddedMainHost != null) ThemePalette.ApplyToResources(_embeddedMainHost.Resources, isLight);
+            if (_embeddedSideHost != null) ThemePalette.ApplyToResources(_embeddedSideHost.Resources, isLight);
+            if (_embeddedSettingsHost != null) ThemePalette.ApplyToResources(_embeddedSettingsHost.Resources, isLight);
+            ApplyThemeVisuals();
+            RebuildMonthGrid();
+            RebuildDrawerContent();
+        }
+
+        internal void DisposeEmbeddedHost()
+        {
+            _allowClose = true;
+            Cleanup();
+            try { Close(); } catch { }
+        }
+
         public void PrepareShutdown()
         {
             _allowClose = true;
@@ -1640,7 +1728,7 @@ namespace CalQuick
             SavePhysicalPosition();
             _wndSource?.RemoveHook(WndProc);
             _hotkeys.Dispose();
-            _tray.Dispose();
+            _tray?.Dispose();
             _sync.Dispose();
         }
 
@@ -2520,14 +2608,26 @@ namespace CalQuick
                 _alertPillBtn.Visibility = Visibility.Visible;
                 BindRes(_statusDot, Shape.FillProperty, "BrushWarning");
                 _statusDot.ToolTip = $"Upcoming: {alert.PillText}";
-                _tray.SetUpcomingAlert(alert.PillText);
+                _tray?.SetUpcomingAlert(alert.PillText);
+                if (_isEmbeddedHost)
+                {
+                    EmbeddedBadgeChanged?.Invoke(2, alert.PillText, $"Upcoming: {alert.PillText}", true);
+                }
             }
             else
             {
                 _alertPillBtn.Visibility = Visibility.Collapsed;
                 BindRes(_statusDot, Shape.FillProperty, hasAuthError ? "BrushError" : "BrushSuccess");
                 _statusDot.ToolTip = hasAuthError ? "One or more calendars need reconnect" : "Calendars OK";
-                _tray.SetUpcomingAlert(null);
+                _tray?.SetUpcomingAlert(null);
+                if (_isEmbeddedHost)
+                {
+                    EmbeddedBadgeChanged?.Invoke(
+                        hasAuthError ? 3 : 1,
+                        null,
+                        hasAuthError ? "Calendar needs reconnect" : "Calendars OK",
+                        hasAuthError);
+                }
             }
         }
 
