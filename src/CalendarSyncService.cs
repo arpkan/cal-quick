@@ -174,6 +174,8 @@ namespace CalQuick
                 includeGoogleOfflineParams: false);
 
             string email = await _outlook.GetAccountEmailAsync(token.AccessToken, linked.Token);
+            var repaired = await TryRepairConnectionAsync(CalendarProvider.Outlook, email, token, linked.Token);
+            if (repaired != null) return repaired;
             string id = "outlook-" + Guid.NewGuid().ToString("N").Substring(0, 8);
             if (!_vault.Set(id, token))
                 throw new InvalidOperationException("Failed to encrypt and save Outlook OAuth token.");
@@ -198,6 +200,25 @@ namespace CalQuick
             return cal;
         }
 
+        /// <summary>Signing in again with an account that "needs reconnect" repairs that calendar instead of adding a second one.</summary>
+        private async Task<ConnectedCalendar?> TryRepairConnectionAsync(
+            CalendarProvider provider, string email, OAuthTokenRecord token, CancellationToken ct)
+        {
+            var cal = FindBrokenConnection(_settings.Calendars, provider, email);
+            if (cal == null) return null;
+            if (!_vault.Set(cal.Id, token))
+                throw new InvalidOperationException($"Failed to encrypt and save {provider} OAuth token.");
+            cal.NeedsReconnect = false;
+            SettingsManager.Save(_settings);
+            await SyncAllAsync(ct);
+            return cal;
+        }
+
+        internal static ConnectedCalendar? FindBrokenConnection(
+            IEnumerable<ConnectedCalendar> calendars, CalendarProvider provider, string email) =>
+            calendars.FirstOrDefault(c => c.NeedsReconnect && c.Provider == provider &&
+                                          string.Equals(c.AccountEmail, email, StringComparison.OrdinalIgnoreCase));
+
         public async Task<ConnectedCalendar> ConnectGoogleAsync(CancellationToken ct = default)
         {
             var (clientId, googleSecret, _) = OAuthDefaults.ResolveGoogleCredentials(
@@ -218,6 +239,8 @@ namespace CalQuick
                 includeGoogleOfflineParams: true);
 
             string email = await _google.GetPrimaryEmailAsync(token.AccessToken, linked.Token);
+            var repaired = await TryRepairConnectionAsync(CalendarProvider.Google, email, token, linked.Token);
+            if (repaired != null) return repaired;
             string id = "google-" + Guid.NewGuid().ToString("N").Substring(0, 8);
             if (!_vault.Set(id, token))
                 throw new InvalidOperationException("Failed to encrypt and save Google OAuth token.");

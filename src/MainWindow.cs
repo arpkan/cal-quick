@@ -3010,7 +3010,8 @@ namespace CalQuick
         {
             if (_settingsOverlayScrim == null || _settingsOverlayHost == null) return;
             _settingsOverlayHost.Children.Clear();
-            if (!_settingsOpen || string.IsNullOrEmpty(_settingsModal))
+            // SnapDeck shows the settings view itself, so _settingsOpen stays false there
+            if ((!_settingsOpen && !_isEmbeddedHost) || string.IsNullOrEmpty(_settingsModal))
             {
                 _settingsOverlayScrim.Visibility = Visibility.Collapsed;
                 return;
@@ -3058,6 +3059,48 @@ namespace CalQuick
             card.Child = modalBody;
             _settingsOverlayHost.Children.Add(card);
             _settingsOverlayScrim.Visibility = Visibility.Visible;
+            if (_isEmbeddedHost) PlaceSettingsOverlayInView(card);
+        }
+
+        /// <summary>
+        /// In SnapDeck the overlay covers the whole settings page inside a scroll viewer, so its centre can be
+        /// off screen. Puts the card in the middle of the visible part instead.
+        /// </summary>
+        private void PlaceSettingsOverlayInView(FrameworkElement card)
+        {
+            DependencyObject? node = _embeddedSettingsHost;
+            while (node != null && node is not ScrollViewer) node = VisualTreeHelper.GetParent(node);
+            if (node is not ScrollViewer viewer) return;
+
+            _settingsOverlayHost.VerticalAlignment = VerticalAlignment.Top;
+            _settingsOverlayHost.Margin = new Thickness(0);
+            viewer.UpdateLayout();
+            double pad = _settingsOverlayScrim.Padding.Top;
+            double free = viewer.ViewportHeight - card.ActualHeight - pad * 2;
+            double top = viewer.VerticalOffset + Math.Max(0, free / 2);
+            double lowest = Math.Max(0, _embeddedSettingsHost!.ActualHeight - card.ActualHeight - pad * 2);
+            _settingsOverlayHost.Margin = new Thickness(0, Math.Min(top, lowest), 0, 0);
+        }
+
+        /// <summary>Opens each settings pop-up the way SnapDeck hosts them; returns the ones that did not appear.</summary>
+        internal static List<string> RunEmbeddedSettingsSelfTest()
+        {
+            var missing = new List<string>();
+            var window = new MainWindow(isEmbeddedHost: true);
+            try
+            {
+                window.DetachEmbeddedSettingsView();
+                foreach (string modal in new[] { "outlook", "google", "holidays" })
+                {
+                    window.OpenSettingsModal(modal);
+                    if (window._settingsOverlayScrim.Visibility != Visibility.Visible || window._settingsOverlayHost.Children.Count != 1)
+                        missing.Add(modal);
+                    window.CloseSettingsModal();
+                    if (window._settingsOverlayScrim.Visibility == Visibility.Visible) missing.Add(modal + " (close)");
+                }
+            }
+            finally { window.DisposeEmbeddedHost(); }
+            return missing;
         }
 
         private StackPanel BuildPopoverHeader(string titleText, string titleBrushKey = "BrushTextPrimary")

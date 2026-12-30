@@ -333,6 +333,30 @@ namespace CalQuick
                               && gOverrideNoSec.ClientId == "custom-g-id" && gOverrideNoSec.ClientSecret == null && !gOverrideNoSec.UsingBuiltIn;
             Check(googleOAuthOk, "OAuthDefaults Google credential resolution (never mixes built-in secret with custom Client ID)");
 
+            var broken = new ConnectedCalendar { Id = "outlook-1", Provider = CalendarProvider.Outlook, AccountEmail = "Me@example.com", NeedsReconnect = true };
+            var healthy = new ConnectedCalendar { Id = "outlook-2", Provider = CalendarProvider.Outlook, AccountEmail = "other@example.com" };
+            var sameProvider = new[] { healthy, broken };
+            Check(CalendarSyncService.FindBrokenConnection(sameProvider, CalendarProvider.Outlook, "me@example.com") == broken
+                  && CalendarSyncService.FindBrokenConnection(sameProvider, CalendarProvider.Outlook, "other@example.com") == null
+                  && CalendarSyncService.FindBrokenConnection(sameProvider, CalendarProvider.Google, "me@example.com") == null,
+                "Signing in again repairs only the broken calendar of the same account");
+
+            // Use an empty temporary data folder so the test window never reads or writes real settings
+            string testDir = Path.Combine(Path.GetTempPath(), "calquick-selftest-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(testDir);
+            List<string> missingModals;
+            try
+            {
+                SettingsManager.OverrideDataDir = testDir;
+                missingModals = MainWindow.RunEmbeddedSettingsSelfTest();
+            }
+            finally
+            {
+                SettingsManager.OverrideDataDir = null;
+                try { Directory.Delete(testDir, recursive: true); } catch { }
+            }
+            Check(missingModals.Count == 0, $"Outlook, Google and Holidays pop-ups open inside SnapDeck (missing: {string.Join(", ", missingModals)})");
+
             string reportPath = Path.Combine(Path.GetTempPath(), "calquick-selftest.txt");
             File.WriteAllText(reportPath, sb.ToString());
             return failures == 0 ? 0 : 1;

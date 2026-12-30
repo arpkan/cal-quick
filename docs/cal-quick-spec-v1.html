@@ -484,6 +484,8 @@
                     <li><strong>Official Signed Releases (Built-In Client ID Present):</strong> Clicking <code>+ Outlook</code> or <code>+ Google</code> opens a sleek, zero-form floating confirmation popover with a primary <strong><em>Sign in with Microsoft / Google</em></strong> button (or launches the browser PKCE loopback sign-in directly) — <strong>no raw Client ID or Secret inputs shown to everyday users</strong>.</li>
                     <li><strong>Collapsed <em>Advanced: Custom Client ID…</em> Toggle:</strong> Tucked cleanly at the bottom of the popover for self-hosters, enterprise admins, or source forks who want to supply their own OAuth Client ID (and optional Google Client Secret, stored in DPAPI <code>calquick-tokens.bin</code>). On local source builds compiled without CI-injected release keys, this section auto-expands with a clear one-time setup note.</li>
                     <li><strong>Read-Only / Corporate-IT Escape Hatch:</strong> Includes a friendly 1-line helper link at the footer: <em>"Work IT blocks sign-in or prefer read-only? Paste a private <code>.ics</code> link in <code>+ Holidays / ICS</code>."</em></li>
+                    <li><strong>Inside SnapDeck:</strong> every Settings popover opens in the middle of the visible part of the page, also when the page is scrolled.</li>
+                    <li><strong>Signing in again:</strong> if the same account already has a calendar marked <em>Needs reconnect</em>, that calendar is repaired. No second copy is added.</li>
                   </ul>
                 </li>
                 <li><strong><code>+ Holidays / ICS</code></strong>: Opens a compact <strong>floating Holidays &amp; ICS popover</strong> powered by the unified RFC 5545 <code>.ics</code> engine (zero OAuth, zero API keys, dismiss via click-away scrim, <code>✕</code>, or <code>Esc</code>):
@@ -930,6 +932,9 @@
               Month/Year + connected calendars legend + active <strong>1-week strip</strong> with week-by-week
               <code>‹</code>/<code>›</code> stepping and clickable cross-month days + inline <strong>Quick-Add
               appointment entry bar</strong>) and <em>Full</em> (expands to the full 6-week Month calendar grid + Quick-Add).
+              <br />Fixed <strong>Settings popovers inside SnapDeck</strong>: <code>+ Outlook</code>, <code>+ Google</code>,
+              <code>+ Holidays / ICS</code> and the color dots did nothing when clicked. Signing in again now repairs a
+              calendar that needs reconnect. Two self-tests added.
             </td>
           </tr>
           <tr>
