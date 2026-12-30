@@ -16,7 +16,7 @@ namespace CalQuick
         public int ContractApiVersion => SnapContractVersion.Current;
         public string Id => "calquick";
         public string DisplayName => "CalQuick";
-        public string Version => "1.11.0";
+        public string Version => "1.12.0";
         public string DefaultHotkey => "Ctrl+Alt+K";
         public string AccentColorHex => "#A78BFA";
         public bool SupportsSideDrawer => true;
@@ -82,6 +82,8 @@ namespace CalQuick
         public FrameworkElement? CreateSettingsView() => _hostWindow?.DetachEmbeddedSettingsView();
 
         public void ApplyTheme(bool isLight) => _hostWindow?.ApplyEmbeddedTheme(isLight);
+
+        public void SetCompactMode(bool isCompact) => _hostWindow?.SetEmbeddedCompactMode(isCompact);
 
         public void OnHeaderPillClicked() => _host?.RequestSideDrawerToggle();
 

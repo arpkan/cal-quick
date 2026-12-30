@@ -152,6 +152,8 @@ namespace CalQuick
         private UniformGrid _daysGrid = null!;
 
         // Quick-add bar & Style 1 floating card
+        private Grid _quickAddRow = null!;
+        private bool _embeddedCompactMode;
         private Border _quickInputBorder = null!;
         private TextBox _quickInputBox = null!;
         private TextBlock _quickPlaceholder = null!;
@@ -824,9 +826,10 @@ namespace CalQuick
             grid.Children.Add(_monthGridContainer);
 
             // 2. Permanent Bottom 1-Line Quick-Add Input Bar
-            var quickRow = new Grid();
-            quickRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            quickRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            _quickAddRow = new Grid();
+            _quickAddRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            _quickAddRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var quickRow = _quickAddRow;
 
             _quickInputBorder = new Border
             {
@@ -1680,6 +1683,18 @@ namespace CalQuick
             return _embeddedMainHost;
         }
 
+        internal void SetEmbeddedCompactMode(bool isCompact)
+        {
+            if (!_isEmbeddedHost) return;
+            if (_embeddedCompactMode == isCompact) return;
+            _embeddedCompactMode = isCompact;
+            if (_quickAddRow != null)
+                _quickAddRow.Visibility = Visibility.Visible;
+            if (_monthGridContainer != null)
+                _monthGridContainer.Margin = new Thickness(0, 0, 0, 8);
+            RebuildMonthGrid();
+        }
+
         internal FrameworkElement DetachEmbeddedSideDrawerView()
         {
             if (_embeddedSideHost != null) return _embeddedSideHost;
@@ -1775,11 +1790,20 @@ namespace CalQuick
 
         private void StepMonth(int delta)
         {
-            var dt = new DateTime(_displayYear, _displayMonth, 1).AddMonths(delta);
-            _displayYear = dt.Year;
-            _displayMonth = dt.Month;
-            int maxDay = DateTime.DaysInMonth(_displayYear, _displayMonth);
-            _selectedDate = new DateTime(_displayYear, _displayMonth, Math.Min(_selectedDate.Day, maxDay));
+            if (_embeddedCompactMode)
+            {
+                _selectedDate = _selectedDate.AddDays(delta * 7);
+                _displayYear = _selectedDate.Year;
+                _displayMonth = _selectedDate.Month;
+            }
+            else
+            {
+                var dt = new DateTime(_displayYear, _displayMonth, 1).AddMonths(delta);
+                _displayYear = dt.Year;
+                _displayMonth = dt.Month;
+                int maxDay = DateTime.DaysInMonth(_displayYear, _displayMonth);
+                _selectedDate = new DateTime(_displayYear, _displayMonth, Math.Min(_selectedDate.Day, maxDay));
+            }
             RebuildMonthGrid();
             RebuildDrawerContent();
             UpdateQuickPlaceholder();
@@ -1925,6 +1949,16 @@ namespace CalQuick
             while (cells.Count % 7 != 0)
                 cells.Add((new DateTime(nextMonth.Year, nextMonth.Month, tailDay++), true));
 
+            // Compact mode (SnapDeck All Docked): show only the 1-week strip containing the selected/today date
+            if (_embeddedCompactMode && cells.Count >= 7)
+            {
+                int anchorIdx = cells.FindIndex(c => c.Date.Date == _selectedDate.Date);
+                if (anchorIdx < 0) anchorIdx = cells.FindIndex(c => c.Date.Date == today.Date);
+                if (anchorIdx < 0) anchorIdx = 0;
+                int weekStart = (anchorIdx / 7) * 7;
+                cells = cells.Skip(weekStart).Take(7).ToList();
+            }
+
             // Prominent responsive day numbers: 13.5 pt SemiBold (14 pt Bold Today/Selected) at 380xAuto,
             // scaling smoothly up to 17.5 pt as the card is widened or stretched taller.
             double widthBoost = Math.Max(0.0, (_settings.WidthDip - 380.0) / 55.0);
@@ -1973,8 +2007,8 @@ namespace CalQuick
                 var btn = CreateRoundedButton(stack, cornerRadius: 6, padding: new Thickness(0));
                 btn.Height = cellH;
                 btn.Margin = new Thickness(1);
-                btn.Opacity = cell.Outside ? 0.26 : 1.0;
-                btn.IsEnabled = !cell.Outside;
+                btn.Opacity = cell.Outside ? (_embeddedCompactMode ? 0.55 : 0.26) : 1.0;
+                btn.IsEnabled = _embeddedCompactMode || !cell.Outside;
 
                 if (isSel)
                 {
@@ -1999,6 +2033,11 @@ namespace CalQuick
                 btn.Click += (_, _) =>
                 {
                     _selectedDate = captured;
+                    if (_embeddedCompactMode)
+                    {
+                        _displayYear = captured.Year;
+                        _displayMonth = captured.Month;
+                    }
                     if (!_drawerOpen) ToggleDrawer(forceOpen: true);
                     RebuildMonthGrid();
                     RebuildDrawerContent();
