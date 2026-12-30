@@ -36,7 +36,7 @@ Built as a design-matched sibling app to [**AudioRoute**](https://github.com/arp
     <td align="center" width="50%">
       <img src="assets/calquick-holidays.png" alt="CalQuick Floating Holidays & ICS Popover" width="320" />
       <br />
-      <sub><strong>Floating Overlay Popovers (v1.5)</strong> — 1-click Country Public Holidays, external <code>.ics</code> / <code>webcal://</code> URLs, and offline local <code>.ics</code> file imports without pushing Settings down</sub>
+      <sub><strong>Floating Overlay Popovers</strong> — 1-click Country Public Holidays, external <code>.ics</code> / <code>webcal://</code> URLs, and offline local <code>.ics</code> file imports without pushing Settings down</sub>
     </td>
   </tr>
   <tr>
@@ -135,16 +135,29 @@ Requires [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) on Windo
 .\build.ps1 -Arch arm64
 .\build.ps1 -Arch x64
 
-# Run the built-in 27-case self-test suite (parser, RFC 5545 .ics + UTF-8 DE/TH, DPAPI vault, sync merge, startup visibility, portable paths)
-Start-Process .\CalQuick.exe -ArgumentList '--selftest' -Wait -PassThru
+# Run the built-in self-test suite (parser, RFC 5545 .ics + UTF-8 DE/TH, DPAPI vault, sync merge, startup visibility, portable paths)
+Start-Process .\dist\CalQuick-win-x64.exe -ArgumentList '--selftest' -Wait -PassThru
 Get-Content "$env:TEMP\calquick-selftest.txt"
 ```
+
+### Option 3: Run It Inside SnapDeck
+[**SnapDeck**](https://github.com/arpkan/snap-deck) hosts the whole suite in one edge rail and drawer. Click **`+`** on its rail and install CalQuick from the Module Catalog, or drop `CalQuick.Module.dll` from the [latest release](https://github.com/arpkan/cal-quick/releases/latest) into SnapDeck's `modules\` folder.
 
 ### Connecting Calendars & Holidays
 Open **Settings → Connected Calendars**:
 - **Public Holidays & External `.ics` (Zero OAuth):** Click **`+ Holidays / ICS`** to add 1-click country public holidays, subscribe to any `https://` or `webcal://` `.ics` feed, or import a local `.ics` file offline.
-- **Outlook.com (Personal):** Click **`+ Outlook`** and enter your Microsoft Entra / Azure Client ID (*Personal Microsoft accounts only*, Mobile & desktop platform redirect URI `http://localhost`, delegated permissions `offline_access`, `Calendars.ReadWrite`, `User.Read`).
-- **Google Calendar:** Click **`+ Google`** and enter your **Desktop app** OAuth 2.0 Client ID from Google Cloud Console (plus optional Client Secret, encrypted at rest via Windows DPAPI).
+- **Outlook.com (Personal):** Click **`+ Outlook`** and sign in with your Microsoft account in the browser. No setup needed in official releases from v1.12.0 on.
+- **Google Calendar:** Click **`+ Google`** and sign in with your Google account in the browser. No setup needed in official releases from v1.12.0 on.
+
+<details>
+<summary><strong>Building from source, using an older release, or prefer your own app registration?</strong></summary>
+
+Local builds and older releases may have no built-in sign-in keys. Open *Advanced: Custom Client ID* in the same popover and paste your own:
+
+- **Outlook:** a Microsoft Entra / Azure Client ID (*Personal Microsoft accounts only*, Mobile & desktop platform redirect URI `http://localhost`, delegated permissions `offline_access`, `Calendars.ReadWrite`, `User.Read`).
+- **Google:** a **Desktop app** OAuth 2.0 Client ID from Google Cloud Console, plus its Client Secret if you have one (encrypted at rest via Windows DPAPI).
+
+</details>
 
 > **Quick Controls:** Press **`Ctrl+Alt+K`** anywhere to show/hide CalQuick, **`Ctrl +` / `Ctrl -` / `Ctrl 0`** to scale per monitor, **scroll wheel** over the month header to step months, **click** the colored weekday tile to jump to Today, or **double-click** the bottom/corner resize grip to reset height to Auto-fit.
 
@@ -155,11 +168,13 @@ Open **Settings → Connected Calendars**:
 ```text
 cal-quick/
 ├── CalQuick.csproj                         # .NET 8 WPF multi-RID project (win-arm64; win-x64)
+├── CalQuick.Module.csproj                 # Same source, built as a SnapDeck module
+├── module/                                # CalQuickSnapModule.cs: adapter for SnapDeck
 ├── build.ps1                               # Native ARM64 / x64 single-file build script
 ├── .github/workflows/build-and-release.yml # Automated CI build, --selftest & GitHub Release + SHA-256
 ├── assets/                                 # Fluent Layered Glass app/tray icons & preview screenshots
 ├── src/
-│   ├── App.cs                              # Single-instance mutex, wakeup event & 27-case --selftest
+│   ├── App.cs                              # Single-instance mutex, wakeup event & --selftest
 │   ├── CalendarSyncService.cs              # 2-way sync, deduplication, pending merge & upcoming alerts
 │   ├── GoogleCalendarClient.cs             # Google Calendar API v3 paginated REST client
 │   ├── OutlookCalendarClient.cs            # Microsoft Graph paginated REST client (Outlook.com)
@@ -174,13 +189,15 @@ cal-quick/
 │   ├── ThemePalette.cs                     # AudioRoute-unified Dark/Light palettes, scrim & color swatches
 │   └── TrayIconManager.cs                  # Dual-state upcoming-alert tray icon & quick context menu
 └── docs/
-    ├── cal-quick-spec-v1.html              # Full architecture & UX specification (v1.9)
-    └── cal-quick-ui-v1.html                # Interactive browser-based UI prototype (v1.8)
+    ├── cal-quick-spec-v1.html              # Full architecture & UX specification
+    └── cal-quick-ui-v1.html                # Interactive browser-based UI prototype
 ```
 
 ### Companion Apps
+- [**SnapDeck**](https://github.com/arpkan/snap-deck) (`Ctrl+Alt+D`) — Host app that shows all four widgets together in one edge rail and drawer, with pop-out windows and saved dashboard layouts.
 - [**AudioRoute**](https://github.com/arpkan/audio-route) — Sibling Windows 11 floating widget for 1-tap system audio switching and isolated per-app speaker & mic routing.
 - [**CamTune**](https://github.com/arpkan/cam-tune) — Sibling Windows 11 floating widget for live webcam control (focus, exposure, white balance, presets, auto-restore, and side-docked live preview).
+- [**TimePulse**](https://github.com/arpkan/time-pulse) (`Ctrl+Alt+T`) — Sibling floating widget with 3 world clocks, live weather, and a color-scaled visual timer.
 
 ---
 
