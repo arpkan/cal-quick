@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CalQuick — Specification v1.11</title>
+  <title>CalQuick — Specification v1.12</title>
   <style>
     :root {
       color-scheme: dark light;
@@ -220,9 +220,9 @@
 <body>
   <div class="container">
     <header>
-      <h1>CalQuick — Specification v1.11</h1>
+      <h1>CalQuick — Specification v1.12</h1>
       <div class="badges">
-        <span class="badge success"><strong>Status:</strong> Implemented &amp; QA-Verified (v1.11 · App v1.12.0)</span>
+        <span class="badge success"><strong>Status:</strong> Implemented &amp; QA-Verified (v1.12 · App v1.12.1)</span>
         <span class="badge accent"><strong>Target:</strong> Windows 11 Native ARM64 &amp; x64</span>
         <span class="badge"><strong>Stack:</strong> C# + WPF (.NET 8)</span>
         <span class="badge"><strong>Design Family:</strong> AudioRoute &amp; CamTune Suite</span>
@@ -484,6 +484,8 @@
                     <li><strong>Official Signed Releases (Built-In Client ID Present):</strong> Clicking <code>+ Outlook</code> or <code>+ Google</code> opens a sleek, zero-form floating confirmation popover with a primary <strong><em>Sign in with Microsoft / Google</em></strong> button (or launches the browser PKCE loopback sign-in directly) — <strong>no raw Client ID or Secret inputs shown to everyday users</strong>.</li>
                     <li><strong>Collapsed <em>Advanced: Custom Client ID…</em> Toggle:</strong> Tucked cleanly at the bottom of the popover for self-hosters, enterprise admins, or source forks who want to supply their own OAuth Client ID (and optional Google Client Secret, stored in DPAPI <code>calquick-tokens.bin</code>). On local source builds compiled without CI-injected release keys, this section auto-expands with a clear one-time setup note.</li>
                     <li><strong>Read-Only / Corporate-IT Escape Hatch:</strong> Includes a friendly 1-line helper link at the footer: <em>"Work IT blocks sign-in or prefer read-only? Paste a private <code>.ics</code> link in <code>+ Holidays / ICS</code>."</em></li>
+                    <li><strong>Calendar box left empty (Google):</strong> no calendar is added. The browser page and an 8-second toast ask the user to click <code>+ Google</code> again and tick the calendar box.</li>
+                    <li><strong>Privacy policy link:</strong> shown under the intro text of both sign-in popovers. Opens <code>https://calquick.snap365.co/privacy/</code> in the browser.</li>
                     <li><strong>Inside SnapDeck:</strong> every Settings popover opens in the middle of the visible part of the page, also when the page is scrolled.</li>
                     <li><strong>Signing in again:</strong> if the same account already has a calendar marked <em>Needs reconnect</em>, that calendar is repaired. No second copy is added.</li>
                   </ul>
@@ -718,7 +720,7 @@
       <ul>
         <li><strong>Public-Release OAuth Defaults &amp; CI Injection (RFC 8252, v1.10):</strong> Following the standard open-source native desktop pattern (RFC 8252), official GitHub Actions release builds inject the publisher's public desktop OAuth constants at compile time via MSBuild properties / build secrets (<code>CALQUICK_OUTLOOK_CLIENT_ID</code>, <code>CALQUICK_GOOGLE_CLIENT_ID</code>, <code>CALQUICK_GOOGLE_CLIENT_SECRET</code> → <code>OAuthDefaults.cs</code>), while tracked git source keeps empty defaults so forks never collide with the official app registration. At runtime, effective credentials resolve strictly in order: <strong>user custom override</strong> (non-empty value in <code>calquick-settings.json</code> / DPAPI vault) → <strong>built-in release default</strong>. Because CalQuick uses only Microsoft public-client PKCE (no secret) and Google's narrow <em>Sensitive</em> Calendar scopes (<code>calendar.events</code> + <code>calendar.calendarlist.readonly</code>—not Restricted Gmail/Drive scopes), both providers remain 100% free with zero CASA audit requirement.</li>
         <li><strong>Microsoft Outlook.com Personal Accounts (Microsoft Graph):</strong> Targets free personal Microsoft accounts (<code>@outlook.com</code>, <code>@hotmail.com</code>, <code>@live.com</code>) via authority <code>https://login.microsoftonline.com/consumers/oauth2/v2.0</code> (or <code>/common/oauth2/v2.0</code> if also supporting work/school accounts) using pure public-client PKCE (no client secret required, redirect URI <code>http://localhost</code>). Scopes: <code>offline_access Calendars.ReadWrite User.Read</code>. Endpoints: <code>GET /me/calendarView</code> (range window: prev month → +2 months), <code>POST /me/calendars/{id}/events</code>, <code>DELETE /me/events/{id}</code>.</li>
-        <li><strong>Google Calendar API v3:</strong> Authority <code>https://accounts.google.com/o/oauth2/v2/auth</code> + token endpoint <code>https://oauth2.googleapis.com/token</code>, scopes <code>https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.calendarlist.readonly</code>, endpoints <code>GET /calendars/{id}/events</code> (<code>singleEvents=true</code>), <code>POST /calendars/{id}/events</code>, <code>DELETE /calendars/{id}/events/{eventId}</code>.</li>
+        <li><strong>Google Calendar API v3:</strong> Authority <code>https://accounts.google.com/o/oauth2/v2/auth</code> + token endpoint <code>https://oauth2.googleapis.com/token</code>, scopes <code>https://www.googleapis.com/auth/calendar.events.owned https://www.googleapis.com/auth/userinfo.email</code> (the narrowest that work; only the <code>primary</code> calendar is used), endpoints <code>GET /oauth2/v2/userinfo</code> (account email), <code>GET /calendars/{id}/events</code> (<code>singleEvents=true</code>), <code>POST /calendars/{id}/events</code>, <code>DELETE /calendars/{id}/events/{eventId}</code>.</li>
         <li><strong>Token Vault Security:</strong> Never store plaintext OAuth access or refresh tokens in <code>calquick-settings.json</code>. Serialize token records into <code>calquick-tokens.bin</code> encrypted with Win32 DPAPI P/Invoke (<code>crypt32.dll</code> <code>CryptProtectData</code> / <code>CryptUnprotectData</code>, CurrentUser scope, zero third-party NuGet dependencies). Refresh access tokens automatically 5 minutes before expiry; if a refresh token is revoked, mark that account with an inline <em>"Reconnect"</em> badge and red header status dot without crashing.</li>
         <li><strong>Unified <code>.ics</code> (iCalendar) Engine — Holidays, External URLs &amp; Local Files (Zero OAuth):</strong> A single lightweight RFC 5545 parser (<code>IcsCalendarClient.cs</code>, zero third-party dependencies) handles all three read-only sources:
           <ul>
@@ -922,6 +924,17 @@
           </tr>
         </thead>
         <tbody>
+          <tr>
+            <td><code>v1.12</code></td>
+            <td>2026-12-31</td>
+            <td>
+              Prepared for <strong>Google OAuth verification</strong> (App <code>v1.12.1</code>, §7.2): Google sign-in now asks
+              only for events on calendars the user owns and for the account's email address, instead of events on all
+              calendars and the calendar list. Existing connections keep working. Added a <strong>Privacy policy</strong>
+              link to the Outlook and Google sign-in popovers. If the calendar box on Google's page is left empty, CalQuick now
+              says so instead of adding a calendar without events. Two self-tests added.
+            </td>
+          </tr>
           <tr>
             <td><code>v1.11</code></td>
             <td>2026-12-30</td>

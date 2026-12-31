@@ -3277,6 +3277,33 @@ namespace CalQuick
             return stack;
         }
 
+        private const string PrivacyPolicyUrl = "https://calquick.snap365.co/privacy/";
+
+        private Button BuildPrivacyPolicyLink()
+        {
+            var lbl = new TextBlock
+            {
+                Text = "Privacy policy",
+                FontFamily = UiFont,
+                FontSize = 10.5,
+                FontWeight = FontWeights.SemiBold,
+                TextDecorations = TextDecorations.Underline
+            };
+            BindRes(lbl, TextBlock.ForegroundProperty, "BrushAccent");
+            var btn = CreateRoundedButton(lbl, 4, new Thickness(2, 1, 2, 1));
+            btn.Background = Brushes.Transparent;
+            btn.BorderBrush = Brushes.Transparent;
+            btn.HorizontalAlignment = HorizontalAlignment.Left;
+            btn.Margin = new Thickness(-3, 0, 0, 6);
+            btn.ToolTip = PrivacyPolicyUrl;
+            btn.Click += (_, _) =>
+            {
+                try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(PrivacyPolicyUrl) { UseShellExecute = true }); }
+                catch (Exception ex) { ShowToast(ex.Message); }
+            };
+            return btn;
+        }
+
         private UIElement BuildOAuthConnectPopoverContent(CalendarProvider provider)
         {
             bool isOutlook = provider == CalendarProvider.Outlook;
@@ -3304,6 +3331,7 @@ namespace CalQuick
             };
             BindRes(introText, TextBlock.ForegroundProperty, "BrushTextSecondary");
             stack.Children.Add(introText);
+            stack.Children.Add(BuildPrivacyPolicyLink());
 
             // Advanced: Custom Client ID collapsible panel (collapsed on official builds unless overridden; auto-expanded on unconfigured local builds)
             bool advancedExpanded = !hasBuiltIn || hasCustomOverride;
@@ -3607,7 +3635,8 @@ namespace CalQuick
             }
             catch (Exception ex)
             {
-                ShowToast(ex.Message);
+                // Longer than usual: the user is just coming back from the browser
+                ShowToast(ex.Message, plainToastMs: 8000);
             }
         }
 
@@ -4085,7 +4114,7 @@ namespace CalQuick
             }
         }
 
-        private void ShowToast(string message, (bool IsAdd, CalendarEvent Event)? undoPayload = null)
+        private void ShowToast(string message, (bool IsAdd, CalendarEvent Event)? undoPayload = null, int plainToastMs = 2300)
         {
             if (_isEmbeddedHost && EmbeddedToastRequested != null)
             {
@@ -4096,7 +4125,7 @@ namespace CalQuick
                     message,
                     undo ? "Undo" : null,
                     undoCb,
-                    undo ? 4500 : 2300);
+                    undo ? 4500 : plainToastMs);
                 return;
             }
             _toastText.Text = message;
@@ -4106,7 +4135,7 @@ namespace CalQuick
             _toastBorder.IsHitTestVisible = hasUndo;
             _toastBorder.Visibility = Visibility.Visible;
             _toastTimer.Stop();
-            _toastTimer.Interval = TimeSpan.FromMilliseconds(hasUndo ? 4500 : 2300);
+            _toastTimer.Interval = TimeSpan.FromMilliseconds(hasUndo ? 4500 : plainToastMs);
             _toastTimer.Start();
         }
 

@@ -17,7 +17,11 @@ namespace CalQuick
     {
         public const string AuthEndpoint = "https://accounts.google.com/o/oauth2/v2/auth";
         public const string TokenEndpoint = "https://oauth2.googleapis.com/token";
-        public const string Scopes = "https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.calendarlist.readonly";
+        // Narrowest scopes that work: events on calendars the user owns, plus the email address shown in Settings.
+        // Google verifies this exact list, so any change here needs a new OAuth verification.
+        public const string EventsScope = "https://www.googleapis.com/auth/calendar.events.owned";
+        public const string Scopes = EventsScope + " https://www.googleapis.com/auth/userinfo.email";
+        public const string EventsScopeMissingMessage = "CalQuick can't see your calendar yet. Click + Google again and tick the calendar box.";
 
         private readonly HttpClient _http;
 
@@ -26,15 +30,15 @@ namespace CalQuick
             _http = http;
         }
 
-        public async Task<string> GetPrimaryEmailAsync(string accessToken, CancellationToken ct)
+        public async Task<string> GetAccountEmailAsync(string accessToken, CancellationToken ct)
         {
-            using var req = new HttpRequestMessage(HttpMethod.Get, "https://www.googleapis.com/calendar/v3/users/me/calendarList/primary");
+            using var req = new HttpRequestMessage(HttpMethod.Get, "https://www.googleapis.com/oauth2/v2/userinfo");
             req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
             using var resp = await _http.SendAsync(req, ct);
             if (!resp.IsSuccessStatusCode) return "gmail.com";
             using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync(ct));
-            if (doc.RootElement.TryGetProperty("id", out var idEl) && !string.IsNullOrWhiteSpace(idEl.GetString()))
-                return idEl.GetString()!;
+            if (doc.RootElement.TryGetProperty("email", out var emailEl) && !string.IsNullOrWhiteSpace(emailEl.GetString()))
+                return emailEl.GetString()!;
             return "gmail.com";
         }
 

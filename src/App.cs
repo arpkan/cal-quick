@@ -333,6 +333,16 @@ namespace CalQuick
                               && gOverrideNoSec.ClientId == "custom-g-id" && gOverrideNoSec.ClientSecret == null && !gOverrideNoSec.UsingBuiltIn;
             Check(googleOAuthOk, "OAuthDefaults Google credential resolution (never mixes built-in secret with custom Client ID)");
 
+            Check(GoogleCalendarClient.Scopes == "https://www.googleapis.com/auth/calendar.events.owned https://www.googleapis.com/auth/userinfo.email",
+                "Google sign-in asks only for owned-calendar events and the email address");
+            const string emailOnly = "email https://www.googleapis.com/auth/userinfo.email openid";
+            Check(OAuthLoopbackService.IsRequiredScopeMissing(emailOnly, GoogleCalendarClient.EventsScope)
+                  && OAuthLoopbackService.IsRequiredScopeMissing(emailOnly + " " + GoogleCalendarClient.EventsScope + ".readonly", GoogleCalendarClient.EventsScope)
+                  && !OAuthLoopbackService.IsRequiredScopeMissing(emailOnly + " " + GoogleCalendarClient.EventsScope, GoogleCalendarClient.EventsScope)
+                  && !OAuthLoopbackService.IsRequiredScopeMissing(null, GoogleCalendarClient.EventsScope)
+                  && !OAuthLoopbackService.IsRequiredScopeMissing(emailOnly, null),
+                "Google sign-in without the calendar box ticked is detected");
+
             var broken = new ConnectedCalendar { Id = "outlook-1", Provider = CalendarProvider.Outlook, AccountEmail = "Me@example.com", NeedsReconnect = true };
             var healthy = new ConnectedCalendar { Id = "outlook-2", Provider = CalendarProvider.Outlook, AccountEmail = "other@example.com" };
             var sameProvider = new[] { healthy, broken };

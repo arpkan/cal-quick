@@ -236,9 +236,11 @@ namespace CalQuick
                 GoogleCalendarClient.Scopes,
                 linked.Token,
                 loopbackHost: "127.0.0.1",
-                includeGoogleOfflineParams: true);
+                includeGoogleOfflineParams: true,
+                requiredScope: GoogleCalendarClient.EventsScope,
+                requiredScopeMissingMessage: GoogleCalendarClient.EventsScopeMissingMessage);
 
-            string email = await _google.GetPrimaryEmailAsync(token.AccessToken, linked.Token);
+            string email = await _google.GetAccountEmailAsync(token.AccessToken, linked.Token);
             var repaired = await TryRepairConnectionAsync(CalendarProvider.Google, email, token, linked.Token);
             if (repaired != null) return repaired;
             string id = "google-" + Guid.NewGuid().ToString("N").Substring(0, 8);

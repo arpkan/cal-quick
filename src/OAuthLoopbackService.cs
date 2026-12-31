@@ -34,7 +34,9 @@ namespace CalQuick
             string scope,
             CancellationToken ct,
             string loopbackHost = "localhost",
-            bool includeGoogleOfflineParams = false)
+            bool includeGoogleOfflineParams = false,
+            string? requiredScope = null,
+            string? requiredScopeMissingMessage = null)
         {
             int port = GetAvailableLoopbackPort();
             string host = string.IsNullOrWhiteSpace(loopbackHost) ? "localhost" : loopbackHost.Trim();
@@ -64,6 +66,7 @@ namespace CalQuick
             string? authCode = null;
             string? error = null;
             bool ok = false;
+            bool scopeMissing = false;
 
             using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
             timeoutCts.CancelAfter(TimeSpan.FromMinutes(3));
@@ -93,9 +96,16 @@ namespace CalQuick
                     authCode = ctx.Request.QueryString["code"];
 
                     ok = string.IsNullOrEmpty(error) && !string.IsNullOrEmpty(authCode) && returnedState == stateToken;
+                    if (ok && IsRequiredScopeMissing(ctx.Request.QueryString["scope"], requiredScope))
+                    {
+                        // The user signed in but left the permission box empty, so the connection would be useless
+                        ok = false;
+                        scopeMissing = true;
+                        error = requiredScopeMissingMessage ?? "A required permission was not granted.";
+                    }
                     string html = ok
                         ? "<!DOCTYPE html><html><body style='font-family:Segoe UI,sans-serif;background:#111520;color:#eef1f7;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;'><div style='text-align:center;padding:28px 36px;border-radius:14px;background:#191d28;border:1px solid #2e374b;'><h2 style='color:#60cdff;margin:0 0 8px;'>Connected to CalQuick</h2><p style='margin:0;color:#9aa3b5;'>You can close this browser tab and return to CalQuick.</p></div></body></html>"
-                        : $"<!DOCTYPE html><html><body style='font-family:Segoe UI,sans-serif;background:#111520;color:#eef1f7;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;'><div style='text-align:center;padding:28px 36px;border-radius:14px;background:#191d28;border:1px solid #f87171;'><h2 style='color:#f87171;margin:0 0 8px;'>Sign-in Cancelled</h2><p style='margin:0;color:#9aa3b5;'>{WebUtility.HtmlEncode(error ?? "Authorization failed.")}</p></div></body></html>";
+                        : $"<!DOCTYPE html><html><body style='font-family:Segoe UI,sans-serif;background:#111520;color:#eef1f7;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;'><div style='text-align:center;padding:28px 36px;border-radius:14px;background:#191d28;border:1px solid #f87171;'><h2 style='color:#f87171;margin:0 0 8px;'>{(scopeMissing ? "Calendar Access Missing" : "Sign-in Cancelled")}</h2><p style='margin:0;color:#9aa3b5;'>{WebUtility.HtmlEncode(error ?? "Authorization failed.")}</p></div></body></html>";
 
                     byte[] buf = Encoding.UTF8.GetBytes(html);
                     ctx.Response.ContentType = "text/html; charset=utf-8";
@@ -110,6 +120,8 @@ namespace CalQuick
                 try { listener.Stop(); } catch { }
             }
 
+            if (scopeMissing)
+                throw new OAuthAuthException(error!);
             if (!ok || string.IsNullOrEmpty(authCode))
                 throw new OAuthAuthException($"OAuth sign-in failed: {error ?? "invalid state"}");
 
@@ -126,6 +138,15 @@ namespace CalQuick
 
             return await ExchangeTokenAsync(tokenEndpoint, form, existingRefreshToken: null, ct);
         }
+
+        /// <summary>
+        /// True when the provider lists the granted scopes and the required one is not among them.
+        /// Providers that send no list are trusted, because they grant all scopes or none.
+        /// </summary>
+        internal static bool IsRequiredScopeMissing(string? grantedScopes, string? requiredScope) =>
+            !string.IsNullOrWhiteSpace(requiredScope)
+            && !string.IsNullOrWhiteSpace(grantedScopes)
+            && Array.IndexOf(grantedScopes.Split(' ', StringSplitOptions.RemoveEmptyEntries), requiredScope) < 0;
 
         public async Task<OAuthTokenRecord> RefreshTokenAsync(
             string tokenEndpoint,

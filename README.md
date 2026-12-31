@@ -147,7 +147,7 @@ Get-Content "$env:TEMP\calquick-selftest.txt"
 Open **Settings → Connected Calendars**:
 - **Public Holidays & External `.ics` (Zero OAuth):** Click **`+ Holidays / ICS`** to add 1-click country public holidays, subscribe to any `https://` or `webcal://` `.ics` feed, or import a local `.ics` file offline.
 - **Outlook.com (Personal):** Click **`+ Outlook`** and sign in with your Microsoft account in the browser. No setup needed in official releases from v1.12.0 on.
-- **Google Calendar:** Click **`+ Google`** and sign in with your Google account in the browser. No setup needed in official releases from v1.12.0 on.
+- **Google Calendar:** Click **`+ Google`** and sign in with your Google account in the browser. No setup needed in official releases from v1.12.0 on. Tick the calendar box on Google's page, or CalQuick can't see your events. See the [privacy policy](https://calquick.snap365.co/privacy/) for what CalQuick does with your data.
 
 <details>
 <summary><strong>Building from source, using an older release, or prefer your own app registration?</strong></summary>
