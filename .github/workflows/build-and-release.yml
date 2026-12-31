@@ -10,6 +10,8 @@ on:
 
 permissions:
   contents: write
+  id-token: write
+  attestations: write
 
 jobs:
   build:
@@ -54,6 +56,16 @@ jobs:
         with:
           name: CalQuick-binaries
           path: |
+            dist/CalQuick-win-arm64.exe
+            dist/CalQuick-win-x64.exe
+            dist/CalQuick.Module.dll
+            dist/SHA256SUMS.txt
+
+      - name: Attest build provenance
+        if: github.event_name != 'pull_request'
+        uses: actions/attest@v4
+        with:
+          subject-path: |
             dist/CalQuick-win-arm64.exe
             dist/CalQuick-win-x64.exe
             dist/CalQuick.Module.dll
