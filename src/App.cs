@@ -787,7 +787,7 @@ namespace CalQuick
             // Use an empty temporary data folder so the test window never reads or writes real settings
             string testDir = Path.Combine(Path.GetTempPath(), "calquick-selftest-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(testDir);
-            List<string> missingModals, unnamed, picker, pickerCompact, dayClicks, dayClicksCompact;
+            List<string> missingModals, unnamed, picker, pickerCompact, dayClicks, dayClicksCompact, weekScroll;
             try
             {
                 SettingsManager.OverrideDataDir = testDir;
@@ -798,6 +798,7 @@ namespace CalQuick
                 pickerCompact = MainWindow.RunMonthPickerSelfTest(compact: true);
                 dayClicks = MainWindow.RunDayClickSelfTest(compact: false);
                 dayClicksCompact = MainWindow.RunDayClickSelfTest(compact: true);
+                weekScroll = MainWindow.RunWeekScrollSelfTest();
             }
             finally
             {
@@ -811,6 +812,10 @@ namespace CalQuick
             Check(pickerCompact.Count == 0, $"Month and year pickers in PopDeck's compact view (wrong: {string.Join("; ", pickerCompact)})");
             Check(dayClicks.Count == 0, $"A second click on a day or the today tile closes the agenda (wrong: {string.Join("; ", dayClicks)})");
             Check(dayClicksCompact.Count == 0, $"The same in PopDeck's compact view (wrong: {string.Join("; ", dayClicksCompact)})");
+            Check(MainWindow.WeekStart(new DateTime(2027, 1, 3), true) == new DateTime(2026, 12, 28) && MainWindow.WeekStart(new DateTime(2027, 1, 3), false) == new DateTime(2027, 1, 3)
+                  && MainWindow.MainMonth(new DateTime(2026, 12, 14), 5) == new DateTime(2026, 12, 1) && MainWindow.MainMonth(new DateTime(2026, 12, 21), 5) == new DateTime(2027, 1, 1),
+                "Weeks that cross a year start on the right day and get the right month name");
+            Check(weekScroll.Count == 0, $"The days scroll week by week with the wheel or a finger (wrong: {string.Join("; ", weekScroll)})");
 
             string reportPath = Path.Combine(Path.GetTempPath(), "calquick-selftest.txt");
             File.WriteAllText(reportPath, sb.ToString());

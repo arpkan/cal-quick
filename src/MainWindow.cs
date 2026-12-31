@@ -36,6 +36,7 @@ namespace CalQuick
         private readonly TrayIconManager? _tray;
         private readonly bool _isEmbeddedHost;
         private Grid? _embeddedMainHost;
+        private ScrollViewer? _embeddedMainScroll;
         private Border? _embeddedSideHost;
         private Grid? _embeddedSettingsHost;
 
@@ -106,6 +107,14 @@ namespace CalQuick
         private int _displayYear;
         private int _displayMonth;
         private DateTime _selectedDate;
+
+        // Scrolling by weeks: the first day shown, or null while a whole month is shown
+        private DateTime? _scrollTop;
+        private int _shownRows;
+        private int _wheelRest;
+        private double _dragRest, _dragTotal, _dragY;
+        private int _dragFinger = -1;
+        private long _boardMovedAt;
 
         // Style 1 Quick-Add state
         private int? _overrideStartMin;
@@ -844,7 +853,8 @@ namespace CalQuick
             Grid.SetRow(navHost, 0);
             monthStack.Children.Add(navHost);
 
-            _daysGrid = new UniformGrid { Columns = 7 };
+            _daysGrid = new UniformGrid { Columns = 7, Background = Brushes.Transparent }; // the gaps between days scroll too
+            SetUpWeekScrolling();
             Grid.SetRow(_daysGrid, 1);
             monthStack.Children.Add(_daysGrid);
 
@@ -1630,8 +1640,7 @@ namespace CalQuick
                 if (_selectedDate.Date == prevToday)
                 {
                     _selectedDate = nowToday;
-                    _displayYear = nowToday.Year;
-                    _displayMonth = nowToday.Month;
+                    if (_scrollTop == null) ShowWholeMonth(nowToday); // do not move weeks someone is looking at
                 }
                 RebuildMonthGrid();
                 RebuildDrawerContent();
@@ -1713,6 +1722,9 @@ namespace CalQuick
                 Content = _mainViewGrid
             };
 
+            _embeddedMainScroll = scroll;
+            PassScrollingToHostBoard(scroll);
+
             _embeddedMainHost = new Grid();
             System.Windows.Documents.TextElement.SetFontFamily(_embeddedMainHost, UiFont);
             _embeddedMainHost.Children.Add(scroll);
@@ -1734,6 +1746,7 @@ namespace CalQuick
             if (_embeddedCompactMode == isCompact) return;
             ClosePicker();
             _embeddedCompactMode = isCompact;
+            ShowWholeMonth(_selectedDate); // compact shows the week of the selected day
             if (_quickAddRow != null)
                 _quickAddRow.Visibility = Visibility.Visible;
             if (_monthGridContainer != null)
@@ -1838,9 +1851,10 @@ namespace CalQuick
         {
             if (_embeddedCompactMode)
             {
-                _selectedDate = _selectedDate.AddDays(delta * 7);
-                _displayYear = _selectedDate.Year;
-                _displayMonth = _selectedDate.Month;
+                // From the week on screen, which can be another one than the selected day's
+                int weekday = (_selectedDate.Date - WeekStart(_selectedDate, _settings.StartWeekOnMonday)).Days;
+                _selectedDate = FirstShownDay.AddDays(weekday + delta * 7);
+                ShowWholeMonth(_selectedDate);
             }
             else
             {
@@ -1856,9 +1870,185 @@ namespace CalQuick
         /// <summary>Shows a month and keeps the selected day number, or the month's last day if it is shorter.</summary>
         private void SetShownMonth(int year, int month)
         {
-            _displayYear = year;
-            _displayMonth = month;
+            ShowWholeMonth(new DateTime(year, month, 1));
             _selectedDate = new DateTime(year, month, Math.Min(_selectedDate.Day, DateTime.DaysInMonth(year, month)));
+        }
+
+        /// <summary>Shows the month of a day from its first week and ends scrolling by weeks.</summary>
+        private void ShowWholeMonth(DateTime day)
+        {
+            _displayYear = day.Year;
+            _displayMonth = day.Month;
+            _scrollTop = null;
+            _wheelRest = 0;
+        }
+
+        /// <summary>The first day of the week a day is in.</summary>
+        internal static DateTime WeekStart(DateTime day, bool startOnMonday) =>
+            day.Date.AddDays(-(startOnMonday ? ((int)day.DayOfWeek + 6) % 7 : (int)day.DayOfWeek));
+
+        /// <summary>The month with the most days in these weeks; the earlier one if two have the same.</summary>
+        internal static DateTime MainMonth(DateTime top, int rows) =>
+            Enumerable.Range(0, rows * 7).Select(i => top.AddDays(i)).GroupBy(d => new DateTime(d.Year, d.Month, 1))
+                .OrderByDescending(g => g.Count()).ThenBy(g => g.Key).First().Key;
+
+        /// <summary>The first day on screen, also when it belongs to the month before.</summary>
+        private DateTime FirstShownDay => _scrollTop
+            ?? WeekStart(_embeddedCompactMode ? _selectedDate : new DateTime(_displayYear, _displayMonth, 1), _settings.StartWeekOnMonday);
+
+        private bool IsDayShown(DateTime day) =>
+            !_embeddedCompactMode && day.Date >= FirstShownDay && day.Date < FirstShownDay.AddDays(_shownRows * 7);
+
+        /// <summary>Moves the days by whole weeks. The number of rows, the selected day and the agenda stay as they are.</summary>
+        private void ScrollWeeks(int weeks)
+        {
+            if (weeks == 0 || _shownRows == 0) return;
+            DateTime first = FirstShownDay;
+            if (first.Year < FirstPickYear || first.Year > LastPickYear) return;
+            DateTime top = first.AddDays(weeks * 7);
+            if (top < new DateTime(FirstPickYear, 1, 1) || top.AddDays(_shownRows * 7) > new DateTime(LastPickYear, 12, 31)) return;
+            _scrollTop = top;
+            DateTime month = MainMonth(top, _shownRows);
+            _displayYear = month.Year;
+            _displayMonth = month.Month;
+            RebuildMonthGrid();
+        }
+
+        private bool CanScrollWeeks => _picker == HeaderPicker.None;
+
+        private ScrollViewer OwnScroll => _embeddedMainScroll ?? _mainScroll;
+
+        /// <summary>PopDeck's All Docked board, which scrolls as a whole; null in every other place.</summary>
+        private ScrollViewer? HostBoard()
+        {
+            if (_embeddedMainHost == null) return null;
+            for (DependencyObject? el = VisualTreeHelper.GetParent(_embeddedMainHost); el != null; el = VisualTreeHelper.GetParent(el))
+                if (el is ScrollViewer board) return board;
+            return null;
+        }
+
+        private static bool CanMove(ScrollViewer sv, bool down) =>
+            down ? sv.VerticalOffset < sv.ScrollableHeight - 0.5 : sv.VerticalOffset > 0.5;
+
+        /// <summary>
+        /// The wheel, a touchpad or a finger moves the days week by week. In a card too small to show everything,
+        /// the card itself scrolls to its end first, so the Quick-Add row can always be reached.
+        /// </summary>
+        private void SetUpWeekScrolling()
+        {
+            _daysGrid.PreviewMouseWheel += (_, e) =>
+            {
+                if (!CanScrollWeeks || CanMove(OwnScroll, down: e.Delta < 0)) return;
+                // The board is being scrolled and the days only passed under the pointer: let it go on
+                if (Environment.TickCount64 - _boardMovedAt < BoardScrollPauseMs) return;
+                e.Handled = true;
+                if (Math.Sign(e.Delta) != Math.Sign(_wheelRest)) _wheelRest = 0;
+                _wheelRest += e.Delta; // touchpads send many small steps
+                int notches = _wheelRest / Mouse.MouseWheelDeltaForOneLine;
+                _wheelRest -= notches * Mouse.MouseWheelDeltaForOneLine;
+                ScrollWeeks(-notches);
+            };
+
+            DisableTouchGestures(_daysGrid);
+            _daysGrid.PreviewTouchDown += (_, e) =>
+            {
+                if (_daysGrid.AreAnyTouchesCaptured) return; // one finger drags
+                _daysGrid.IsManipulationEnabled = CanScrollWeeks;
+                _dragFinger = _daysGrid.IsManipulationEnabled ? e.TouchDevice.Id : -1;
+                _dragY = e.GetTouchPoint(OwnScroll).Position.Y;
+                _dragRest = _dragTotal = 0;
+            };
+            // The finger's own position is used, because a quick swipe can end before WPF reports any manipulation
+            void Follow(TouchEventArgs e)
+            {
+                if (e.TouchDevice.Id != _dragFinger) return;
+                double y = e.GetTouchPoint(OwnScroll).Position.Y;
+                DragWeeks(y - _dragY);
+                _dragY = y;
+            }
+            _daysGrid.PreviewTouchMove += (_, e) => Follow(e);
+            _daysGrid.PreviewTouchUp += (_, e) => { Follow(e); if (e.TouchDevice.Id == _dragFinger) _dragFinger = -1; };
+            _daysGrid.ManipulationStarting += (_, e) =>
+            {
+                e.ManipulationContainer = OwnScroll;
+                e.Mode = ManipulationModes.TranslateY;
+                e.Handled = true;
+            };
+            _daysGrid.ManipulationDelta += (_, e) =>
+            {
+                e.Handled = true;
+                if (e.IsInertial) DragWeeks(e.DeltaManipulation.Translation.Y);
+            };
+            _daysGrid.ManipulationInertiaStarting += (_, e) =>
+            {
+                e.Handled = true;
+                if (_dragTotal < TapSlopDip)
+                {
+                    e.Cancel(); // a tap: only a cancelled touch becomes a click on the day
+                    return;
+                }
+                double speed = Math.Clamp(e.InitialVelocities.LinearVelocity.Y, -MaxFlickSpeed, MaxFlickSpeed);
+                e.TranslationBehavior.InitialVelocity = new Vector(0, speed);
+                e.TranslationBehavior.DesiredDeceleration = 0.003;
+            };
+        }
+
+        private const double MaxFlickSpeed = 1.0; // DIP per ms: the hardest flick goes on for about 5 weeks
+        private const double TapSlopDip = 10;
+
+        /// <summary>Each row the finger moves is one week, so the finger stays on the same day.</summary>
+        private void DragWeeks(double dy)
+        {
+            bool wasTap = _dragTotal < TapSlopDip;
+            _dragTotal = Math.Max(_dragTotal, Math.Abs(_dragRest + dy));
+            _dragRest += dy;
+            if (wasTap && _dragTotal < TapSlopDip) return;
+
+            var card = OwnScroll;
+            if (CanMove(card, down: _dragRest < 0))
+            {
+                double offset = Math.Clamp(card.VerticalOffset - _dragRest, 0, card.ScrollableHeight);
+                _dragRest += offset - card.VerticalOffset;
+                card.ScrollToVerticalOffset(offset);
+                card.UpdateLayout();
+                if (CanMove(card, down: _dragRest < 0)) return;
+            }
+            double rowHeight = _daysGrid.ActualHeight / (_shownRows + 1); // one more for the weekday names
+            if (rowHeight < 1) return;
+            int rows = (int)Math.Truncate(_dragRest / rowHeight);
+            _dragRest -= rows * rowHeight;
+            ScrollWeeks(-rows);
+        }
+
+        private const int BoardScrollPauseMs = 400;
+
+        /// <summary>
+        /// A scroll area keeps the wheel and the finger even with nothing to scroll. On PopDeck's board they are passed on,
+        /// so the board also moves with the pointer on this card. Only the days keep them.
+        /// </summary>
+        private void PassScrollingToHostBoard(ScrollViewer own)
+        {
+            _mainViewGrid.MouseWheel += (_, e) =>
+            {
+                if (e.Handled || CanMove(own, down: e.Delta < 0) || HostBoard() is not { } board) return;
+                e.Handled = true;
+                board.RaiseEvent(new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta) { RoutedEvent = MouseWheelEvent, Source = own });
+            };
+            ScrollViewer? watched = null;
+            void OnBoardScrolled(object sender, ScrollChangedEventArgs e)
+            {
+                if (ReferenceEquals(e.OriginalSource, sender) && e.VerticalChange != 0) _boardMovedAt = Environment.TickCount64;
+            }
+            void Watch(ScrollViewer? board)
+            {
+                if (watched != null) watched.ScrollChanged -= OnBoardScrolled;
+                watched = board;
+                if (watched != null) watched.ScrollChanged += OnBoardScrolled;
+            }
+            own.Loaded += (_, _) => Watch(HostBoard());
+            own.Unloaded += (_, _) => Watch(null);
+            own.PreviewTouchDown += (_, _) =>
+                own.PanningMode = own.ScrollableHeight < 0.5 && HostBoard() != null ? PanningMode.None : PanningMode.VerticalOnly;
         }
 
         private enum HeaderPicker { None, Months, Years }
@@ -2065,11 +2255,7 @@ namespace CalQuick
             }
 
             _selectedDate = day;
-            if (_embeddedCompactMode)
-            {
-                _displayYear = day.Year;
-                _displayMonth = day.Month;
-            }
+            if (_embeddedCompactMode) ShowWholeMonth(day);
             if (!_drawerOpen) ToggleDrawer(forceOpen: true);
             RebuildMonthGrid();
             RebuildDrawerContent();
@@ -2083,7 +2269,7 @@ namespace CalQuick
             DateTime today = DateTime.Today;
             if (IsDoubleClickOnDay(today)) return;
             bool showsToday = _selectedDate.Date == today && _displayYear == today.Year && _displayMonth == today.Month
-                && _picker == HeaderPicker.None && !_settingsOpen;
+                && _scrollTop == null && _picker == HeaderPicker.None && !_settingsOpen;
             if (IsAgendaOpen && showsToday) ToggleDrawer(forceOpen: false);
             else JumpToTodayAndOpenDrawer();
         }
@@ -2092,8 +2278,7 @@ namespace CalQuick
         {
             ClosePicker();
             DateTime today = DateTime.Today;
-            _displayYear = today.Year;
-            _displayMonth = today.Month;
+            ShowWholeMonth(today);
             _selectedDate = today;
             if (_settingsOpen) ToggleSettings(forceOpen: false);
             if (!_drawerOpen) ToggleDrawer(forceOpen: true);
@@ -2196,6 +2381,7 @@ namespace CalQuick
             RebuildMonthCalendarsLegend();
             LoadShownMonth();
             bool keepFocus = _daysGrid.IsKeyboardFocusWithin; // the clicked day is about to be redrawn
+            int focusIndex = keepFocus && Keyboard.FocusedElement is UIElement focused ? _daysGrid.Children.IndexOf(focused) : -1;
             _daysGrid.Children.Clear();
 
             string[] headers = _settings.StartWeekOnMonday
@@ -2220,33 +2406,13 @@ namespace CalQuick
                 _daysGrid.Children.Add(tb);
             }
 
-            DateTime firstOfMonth = new DateTime(_displayYear, _displayMonth, 1);
-            int firstDow = (int)firstOfMonth.DayOfWeek;
-            int lead = _settings.StartWeekOnMonday ? ((firstDow + 6) % 7) : firstDow;
-            int daysInMonth = DateTime.DaysInMonth(_displayYear, _displayMonth);
-            DateTime prevMonth = firstOfMonth.AddMonths(-1);
-            int prevDays = DateTime.DaysInMonth(prevMonth.Year, prevMonth.Month);
             DateTime today = DateTime.Today;
-
-            var cells = new List<(DateTime Date, bool Outside)>();
-            for (int i = lead - 1; i >= 0; i--)
-                cells.Add((new DateTime(prevMonth.Year, prevMonth.Month, prevDays - i), true));
-            for (int d = 1; d <= daysInMonth; d++)
-                cells.Add((new DateTime(_displayYear, _displayMonth, d), false));
-            DateTime nextMonth = firstOfMonth.AddMonths(1);
-            int tailDay = 1;
-            while (cells.Count % 7 != 0)
-                cells.Add((new DateTime(nextMonth.Year, nextMonth.Month, tailDay++), true));
-
-            // Compact mode (PopDeck All Docked): show only the 1-week strip containing the selected/today date
-            if (_embeddedCompactMode && cells.Count >= 7)
-            {
-                int anchorIdx = cells.FindIndex(c => c.Date.Date == _selectedDate.Date);
-                if (anchorIdx < 0) anchorIdx = cells.FindIndex(c => c.Date.Date == today.Date);
-                if (anchorIdx < 0) anchorIdx = 0;
-                int weekStart = (anchorIdx / 7) * 7;
-                cells = cells.Skip(weekStart).Take(7).ToList();
-            }
+            DateTime top = FirstShownDay;
+            if (_embeddedCompactMode) _shownRows = 1; // PopDeck's compact card
+            else if (_scrollTop == null)
+                _shownRows = ((new DateTime(_displayYear, _displayMonth, 1) - top).Days + DateTime.DaysInMonth(_displayYear, _displayMonth) + 6) / 7;
+            var cells = Enumerable.Range(0, _shownRows * 7).Select(i => top.AddDays(i))
+                .Select(d => (Date: d, Outside: d.Month != _displayMonth)).ToList();
 
             // Prominent responsive day numbers: 13.5 pt SemiBold (14 pt Bold Today/Selected) at 380xAuto,
             // scaling smoothly up to 17.5 pt as the card is widened or stretched taller.
@@ -2257,22 +2423,21 @@ namespace CalQuick
             double respBoost = Math.Min(4.0, Math.Max(widthBoost, heightBoost));
             double baseNumSize = Math.Round(13.5 + respBoost, 1);
             double highlightNumSize = Math.Round(baseNumSize + 0.5, 1);
-            double outsideNumSize = Math.Round(Math.Max(11.0, baseNumSize - 2.0), 1);
             double cellH = Math.Round(29.0 + respBoost * 2.4);
 
             foreach (var cell in cells)
             {
-                bool isSel = !cell.Outside && cell.Date == _selectedDate.Date;
-                bool isToday = !cell.Outside && cell.Date == today;
+                bool isSel = cell.Date == _selectedDate.Date;
+                bool isToday = cell.Date == today;
                 bool isWeekend = cell.Date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday;
-                var dots = cell.Outside ? new List<string>() : _sync.GetDotColorsForDate(cell.Date, _settings.Calendars);
+                var dots = _sync.GetDotColorsForDate(cell.Date, _settings.Calendars);
 
                 var stack = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
                 var num = new TextBlock
                 {
                     Text = cell.Date.Day.ToString(CultureInfo.InvariantCulture),
                     FontFamily = UiFont,
-                    FontSize = cell.Outside ? outsideNumSize : ((isSel || isToday) ? highlightNumSize : baseNumSize),
+                    FontSize = isSel || isToday ? highlightNumSize : baseNumSize,
                     FontWeight = (isSel || isToday) ? FontWeights.Bold : (cell.Outside ? FontWeights.Medium : FontWeights.SemiBold),
                     HorizontalAlignment = HorizontalAlignment.Center
                 };
@@ -2296,8 +2461,7 @@ namespace CalQuick
                 var btn = CreateRoundedButton(stack, cornerRadius: 6, padding: new Thickness(0));
                 btn.Height = cellH;
                 btn.Margin = new Thickness(1);
-                btn.Opacity = cell.Outside ? (_embeddedCompactMode ? 0.55 : 0.26) : 1.0;
-                btn.IsEnabled = _embeddedCompactMode || !cell.Outside;
+                btn.Opacity = cell.Outside && !isSel ? 0.8 : 1.0;
 
                 ApplyCellState(btn, isSel, isToday);
 
@@ -2313,6 +2477,9 @@ namespace CalQuick
                 _daysGrid.Children.Add(btn);
                 if (isSel && keepFocus) btn.Focus();
             }
+            // The selected day was scrolled away: stay in the same place of the grid
+            if (keepFocus && !_daysGrid.IsKeyboardFocusWithin && focusIndex >= 0 && focusIndex < _daysGrid.Children.Count)
+                _daysGrid.Children[focusIndex].Focus();
         }
 
         private void RebuildDrawerContent()
@@ -2894,8 +3061,7 @@ namespace CalQuick
             var created = await _sync.CreateEventAsync(draft);
 
             ClosePicker();
-            _displayYear = draft.TargetDate.Year;
-            _displayMonth = draft.TargetDate.Month;
+            if (!IsDayShown(draft.TargetDate)) ShowWholeMonth(draft.TargetDate);
             _selectedDate = draft.TargetDate;
             if (!_drawerOpen) ToggleDrawer(forceOpen: true);
 
@@ -3565,6 +3731,171 @@ namespace CalQuick
                 Press(window._todayTileBtn);
                 Expect(true, today, "from another month the today tile only goes back");
                 if (window._displayYear != today.Year) wrong.Add("the today tile shows this month");
+            }
+            finally
+            {
+                host.Close();
+                window.DisposeEmbeddedHost();
+            }
+            return wrong;
+        }
+
+        /// <summary>Scrolls the days week by week: alone, in a card that is too small, and on a board like PopDeck's.</summary>
+        internal static List<string> RunWeekScrollSelfTest()
+        {
+            var wrong = new List<string>();
+            var window = new MainWindow(isEmbeddedHost: true);
+            var main = window.DetachEmbeddedMainView();
+            var agenda = window.DetachEmbeddedSideDrawerView();
+            agenda.Visibility = Visibility.Collapsed;
+            var place = new Border { Width = 380, Child = main, VerticalAlignment = VerticalAlignment.Top };
+            var tall = new StackPanel { Children = { new Border { Height = 900 } } };
+            var board = new ScrollViewer { Height = 480, Content = tall, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+            var host = new Window
+            {
+                Width = 900, Height = 520, Left = -20000, Top = -20000, WindowStartupLocation = WindowStartupLocation.Manual,
+                ShowActivated = false, ShowInTaskbar = false, WindowStyle = WindowStyle.None,
+                Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { place, agenda, board } }
+            };
+            window.EmbeddedSideDrawerToggleRequested += () =>
+                agenda.Visibility = agenda.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+            void Expect(bool ok, string what) { if (!ok) wrong.Add(what); }
+            List<Button> Days() => window._daysGrid.Children.OfType<Button>().ToList();
+            Button Day(DateTime day) => Days().First(b =>
+                AutomationProperties.GetName(b).StartsWith(day.ToString("dddd, MMMM d, yyyy", CultureInfo.InvariantCulture), StringComparison.Ordinal));
+            void Wheel(int delta)
+            {
+                var day = Days()[8];
+                var e = new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, delta) { RoutedEvent = PreviewMouseWheelEvent };
+                day.RaiseEvent(e);
+                if (!e.Handled) day.RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, delta) { RoutedEvent = MouseWheelEvent });
+                host.UpdateLayout();
+            }
+            void Press(Button btn)
+            {
+                window._lastDayClick = (DateTime.MinValue, 0);
+                btn.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+                host.UpdateLayout();
+            }
+            void Show(DateTime day)
+            {
+                window._selectedDate = day;
+                window.ShowWholeMonth(day);
+                window.RebuildMonthGrid();
+                host.UpdateLayout();
+            }
+            try
+            {
+                window._settings.StartWeekOnMonday = true;
+                host.Show();
+                DateTime dec31 = new(2026, 12, 31), first = new(2026, 11, 30);
+                Show(dec31);
+                double height = window._monthGridContainer.ActualHeight;
+                bool Looks(DateTime top, string month, int year) =>
+                    window.FirstShownDay == top && Days().Count == 35 && window._monthTitleText.Text == month && window._displayYear == year
+                    && window._selectedDate == dec31 && Math.Abs(window._monthGridContainer.ActualHeight - height) < 0.5;
+                Expect(Looks(first, "December", 2026) && height > 100, "a whole month to start with");
+                Expect(Days().All(b => b.IsEnabled) && Day(first).Opacity is > 0.7 and < 0.9 && Day(dec31).Opacity == 1, "days of the next month are dimmer but can be clicked");
+
+                Wheel(-120);
+                Expect(Looks(first.AddDays(7), "December", 2026), "one notch down is one week");
+                Wheel(-240);
+                Expect(Looks(first.AddDays(21), "January", 2027), "the month with the most days gives the name");
+                Expect(!agenda.IsVisible, "scrolling does not open the agenda");
+                Wheel(120);
+                Expect(Looks(first.AddDays(14), "December", 2026), "one notch up is one week back"); // 18 days of December, 17 of January
+                Wheel(-30); Wheel(-30); Wheel(-30);
+                Expect(window.FirstShownDay == first.AddDays(14), "a small touchpad step waits");
+                Wheel(-30);
+                Expect(window.FirstShownDay == first.AddDays(21), "small touchpad steps add up");
+
+                Press(Day(new DateTime(2026, 12, 30)));
+                Expect(agenda.IsVisible && window._selectedDate == new DateTime(2026, 12, 30) && window.FirstShownDay == first.AddDays(21), "clicking a dimmer day opens it and moves nothing");
+                Press(Day(new DateTime(2026, 12, 30)));
+                Expect(!agenda.IsVisible, "the same day again closes the agenda");
+                Press(window._nextBtn);
+                Expect(window._scrollTop == null && window._displayMonth == 2 && window._displayYear == 2027, "the arrows show a whole month");
+                Wheel(-120);
+                Press(window._monthTitleBtn);
+                Press(window._pickerGrid.Children.OfType<NamedButton>().First());
+                Expect(window._scrollTop == null && window._displayMonth == 1, "the month picker shows a whole month");
+
+                window.JumpToTodayAndOpenDrawer();
+                host.UpdateLayout();
+                Wheel(-120);
+                Press(window._todayTileBtn);
+                Expect(window._scrollTop == null && agenda.IsVisible && window._displayMonth == DateTime.Today.Month, "the today tile goes back first and keeps the agenda open");
+                Press(window._todayTileBtn);
+                Expect(!agenda.IsVisible, "then it closes the agenda");
+
+                Show(dec31);
+                double row = window._daysGrid.ActualHeight / 6;
+                window._dragRest = window._dragTotal = 0;
+                window.DragWeeks(-6);
+                Expect(window.FirstShownDay == first && window._dragTotal < TapSlopDip, "a trembling finger is a tap");
+                window.DragWeeks(-row);
+                Expect(Looks(first.AddDays(7), "December", 2026), "a finger moves one week per row");
+                window.DragWeeks(-row * 2);
+                window.DragWeeks(row * 4 + 8); // 6 of them undo the start
+                Expect(Looks(first.AddDays(-7), "December", 2026), "dragging back");
+
+                Show(new DateTime(LastPickYear, 12, 1));
+                Wheel(-120 * 9);
+                Expect(window.FirstShownDay.Year == LastPickYear, "scrolling stops at the last year");
+
+                Show(dec31);
+                place.Height = main.ActualHeight - 60;
+                host.UpdateLayout();
+                Wheel(-120);
+                Expect(CanMove(window.OwnScroll, down: false), "the wheel moves a small card");
+                Wheel(-120);
+                Expect(window.FirstShownDay == first && !CanMove(window.OwnScroll, down: true), "a small card first scrolls to its end");
+                Wheel(-120);
+                Expect(window.FirstShownDay == first.AddDays(7), "and then by weeks");
+                Show(dec31);
+                window.OwnScroll.ScrollToTop();
+                host.UpdateLayout();
+                window._dragRest = window._dragTotal = 0;
+                window.DragWeeks(-60 - row - 2);
+                Expect(window.FirstShownDay == first.AddDays(7) && !CanMove(window.OwnScroll, down: true), "the same with a finger");
+                place.Height = double.NaN;
+
+                place.Child = null;
+                tall.Children.Insert(0, main);
+                foreach (bool compact in new[] { false, true })
+                {
+                    window.SetEmbeddedCompactMode(compact);
+                    Show(dec31);
+                    board.ScrollToTop();
+                    host.UpdateLayout();
+                    string where = compact ? " (compact board)" : " (board)";
+                    DateTime top = window.FirstShownDay;
+                    window._boardMovedAt = 0;
+                    var day = Days()[compact ? 0 : 8];
+                    void Turn(UIElement on)
+                    {
+                        var e = new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, -120) { RoutedEvent = PreviewMouseWheelEvent };
+                        on.RaiseEvent(e);
+                        if (!e.Handled) on.RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, -120) { RoutedEvent = MouseWheelEvent });
+                        host.UpdateLayout();
+                    }
+                    Turn(day);
+                    Expect(window.FirstShownDay == top.AddDays(7) && window._selectedDate == dec31 && board.VerticalOffset < 1, "the wheel over the days moves the weeks" + where);
+                    Expect(Days().Count == (compact ? 7 : 35), "the number of weeks stays the same" + where);
+                    window._dragRest = window._dragTotal = 0;
+                    window.DragWeeks(-window._daysGrid.ActualHeight / (window._shownRows + 1) - 1);
+                    Expect(window.FirstShownDay == top.AddDays(14), "a finger moves one week per row" + where);
+                    Turn(window._quickAddRow);
+                    Expect(board.VerticalOffset > 1 && window.FirstShownDay == top.AddDays(14), "beside the days the wheel moves the board" + where);
+                    double offset = board.VerticalOffset;
+                    window._boardMovedAt = Environment.TickCount64;
+                    Turn(Days()[0]);
+                    Expect(board.VerticalOffset > offset && window.FirstShownDay == top.AddDays(14), "a moving board does not stop at the days" + where);
+                    Press(window._nextBtn);
+                    Expect(window._scrollTop == null && (compact ? window._selectedDate == dec31.AddDays(21) : window._displayMonth == 1 && window._displayYear == 2027),
+                        "the arrows go on from what is shown" + where);
+                }
+                Expect(Days().Count == 7, "compact shows one week");
             }
             finally
             {

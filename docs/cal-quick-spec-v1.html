@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CalQuick — Specification v1.17</title>
+  <title>CalQuick — Specification v1.18</title>
   <style>
     :root {
       color-scheme: dark light;
@@ -220,9 +220,9 @@
 <body>
   <div class="container">
     <header>
-      <h1>CalQuick — Specification v1.17</h1>
+      <h1>CalQuick — Specification v1.18</h1>
       <div class="badges">
-        <span class="badge success"><strong>Status:</strong> Implemented &amp; QA-Verified (v1.17 · App v1.16.1)</span>
+        <span class="badge success"><strong>Status:</strong> Implemented &amp; QA-Verified (v1.18 · App v1.17.0)</span>
         <span class="badge accent"><strong>Target:</strong> Windows 11 Native ARM64 &amp; x64</span>
         <span class="badge"><strong>Stack:</strong> C# + WPF (.NET 8)</span>
         <span class="badge"><strong>Design Family:</strong> AudioRoute &amp; CamTune Suite</span>
@@ -357,7 +357,8 @@
         </li>
         <li><strong>7-Column Calendar Grid, Prominent Responsive Numerals &amp; Weekend Column Tint (v1.8):</strong> Respects the <em>Start Week on Monday</em> setting (<code>MO–SU</code> default, or <code>SU–SA</code>) with uppercase <code>9.5 pt</code> SemiBold weekday headers (opacity <code>0.82</code> weekend / <code>0.58</code> weekday) so day numbers take visual priority. In-month weekday dates render in high-contrast <code>BrushDayInk</code> (<code>#FFFFFF</code> Dark / <code>#0F172A</code> Light) at <strong><code>13.5 pt</code> SemiBold</strong> (<code>14.0 pt</code> Bold on Today &amp; Selected), while Saturday/Sunday dates tint with <code>BrushWeekendText</code> (<code>#A5B4FC</code> Dark / <code>#6366F1</code> Light). Day cells default to <code>29 DIP</code> tall with up to 3 color-coded <code>4.5×4.5</code> event dots directly underneath. Widening or stretching the card smoothly scales numerals up to <code>17.5 pt</code> (<code>respBoost = min(4.0, max((width - 380) / 55, (customHeight - 310) / 45))</code>) and cell height proportionally (<code>29 + respBoost × 2.4 DIP</code>).</li>
         <li><strong>Day Clicks (v1.17):</strong> A click on a day selects it and opens the agenda; another day keeps the agenda open. A second click on the shown day closes it, and the day stays selected. The today tile does the same once today is shown; from another day, month or the pickers it only goes back to today. A double-click counts as one click. The upcoming-event pill always opens the agenda.</li>
-        <li><strong>Day States:</strong> Outside-month filler days step down in size (<code>max(11.0, base - 2.0) pt</code>) and dim to <code>0.26</code> opacity; <strong>Today</strong> gets a subtle <code>BrushAccentBg</code> fill + crisp <code>1.5 px</code> <code>BrushAccent</code> outline; the <strong>Selected Day</strong> fills solid <code>BrushAccent</code> with <code>BrushAccentFg</code> Bold text and inverted dots. Clicking any in-month date selects it and opens the side-docked Day Agenda Drawer (if closed).</li>
+        <li><strong>Scrolling by Weeks (v1.18):</strong> One wheel notch over the days moves them by one week, so the end of one month and the start of the next can be on screen together. Small touchpad steps add up to a notch. A finger moves one week per row and a quick flick goes on for a few weeks; a tap (less than <code>10 DIP</code> of movement) is still a click. The number of rows stays the same, so nothing else moves. The title shows the month with the most days on screen. The selected day and the agenda stay as they are. The arrows and pickers show a whole month again, and the today tile goes back to today. In a card too small to show everything, the card scrolls to its end first. On PopDeck's All Docked board this works on the full card and on the compact one-week card; everywhere else on the card, the wheel and the finger move the board. While the board is moving, it does not stop when the days pass under the pointer (<code>400 ms</code> pause). On the compact card the arrows go on from the week on screen.</li>
+        <li><strong>Day States:</strong> Days of the neighbouring months use <code>BrushTextSecondary</code> at <code>0.8</code> opacity in the normal size, show their event dots and can be clicked without the month changing (v1.18); <strong>Today</strong> gets a subtle <code>BrushAccentBg</code> fill + crisp <code>1.5 px</code> <code>BrushAccent</code> outline; the <strong>Selected Day</strong> fills solid <code>BrushAccent</code> with <code>BrushAccentFg</code> Bold text and inverted dots. Clicking any date selects it and opens the side-docked Day Agenda Drawer (if closed).</li>
       </ul>
 
       <h3 id="sec-3-2">§3.2 Side-Docked Day Agenda Drawer</h3>
@@ -956,6 +957,15 @@
           </tr>
         </thead>
         <tbody>
+          <tr>
+            <td><code>v1.18</code></td>
+            <td>2026-12-31</td>
+            <td>
+              <strong>Scroll week by week</strong> (App <code>v1.17.0</code>). The wheel, a touchpad or a finger over the days moves
+              them by weeks, and days of the neighbouring months can be read and clicked (§3.1). This also works on PopDeck's All
+              Docked board, and beside the days the wheel now moves the board. Two self-tests added.
+            </td>
+          </tr>
           <tr>
             <td><code>v1.17</code></td>
             <td>2026-12-31</td>

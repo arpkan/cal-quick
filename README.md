@@ -201,7 +201,7 @@ Local builds and older releases may have no built-in sign-in keys. Open *Advance
 
 **Not possible yet:** changing an event. Delete it and add it again, or change it in Outlook or Google Calendar.
 
-> **Quick Controls:** Press **`Ctrl+Alt+K`** anywhere to show/hide CalQuick, **`Ctrl +` / `Ctrl -` / `Ctrl 0`** to scale per monitor, **scroll wheel** over the month header to step months, **click** the month name to pick a month or year, **click** the colored weekday tile to jump to Today, or **double-click** the bottom/corner resize grip to reset height to Auto-fit.
+> **Quick Controls:** Press **`Ctrl+Alt+K`** anywhere to show/hide CalQuick, **`Ctrl +` / `Ctrl -` / `Ctrl 0`** to scale per monitor, **scroll wheel** over the month header to step months, **scroll or drag with a finger** over the days to move week by week, **click** the month name to pick a month or year, **click** the colored weekday tile to jump to Today, or **double-click** the bottom/corner resize grip to reset height to Auto-fit.
 
 ---
 

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CalQuick — UI Design v1.9</title>
+  <title>CalQuick — UI Design v1.10</title>
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   <style>
     :root {
@@ -212,14 +212,14 @@
     <header class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-[var(--border)]">
       <div class="space-y-1.5">
         <div class="flex flex-wrap items-center gap-2">
-          <h1 class="text-lg font-semibold text-[var(--foreground)]">CalQuick — Interactive UI Design (v1.9)</h1>
+          <h1 class="text-lg font-semibold text-[var(--foreground)]">CalQuick — Interactive UI Design (v1.10)</h1>
           <span class="px-2 py-0.5 rounded-full text-xs font-medium bg-[var(--card)] border border-[var(--border)] text-[var(--primary)]">Side-Docked · Outlook + Google + Holidays/ICS · AudioRoute Suite</span>
         </div>
         <p class="text-xs text-[var(--muted-foreground)]">
           Ultra-compact Month calendar widget with <strong class="text-[var(--foreground)]">prominent responsive day numerals (13.5–17.5 px)</strong>, a <strong class="text-[var(--foreground)]">7-day weekday-colored Today mini-tile</strong>, <strong class="text-[var(--foreground)]">Stacked Editorial Month/Year header</strong>, <strong class="text-[var(--foreground)]">Sat/Sun column tint</strong>, clickable connected calendars strip, <strong class="text-[var(--foreground)]">side-docked Day Agenda</strong>, <strong class="text-[var(--foreground)]">Style 1 Live-Parsed Chip Quick-Add</strong>, and <strong class="text-[var(--foreground)]">floating Settings popovers</strong>.
         </p>
         <div class="flex flex-wrap items-center gap-2 pt-0.5">
-          <a href="./cal-quick-spec-v1.html" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition">Specification v1.17 →</a>
+          <a href="./cal-quick-spec-v1.html" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition">Specification v1.18 →</a>
           <span class="text-xs text-[var(--muted-foreground)]">·</span>
           <span class="text-xs text-[var(--muted-foreground)]">Try typing <code>Dentist 14:30 45m @both</code>, clicking the <code>SAT 26</code> tile, or picking dot colors in Settings!</span>
         </div>
@@ -429,9 +429,13 @@
     <footer class="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-2.5">
       <div class="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border)]">
         <h2 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Document Change Log</h2>
-        <span class="text-xs text-[var(--muted-foreground)]">Current: v1.9</span>
+        <span class="text-xs text-[var(--muted-foreground)]">Current: v1.10</span>
       </div>
       <div class="space-y-2 text-xs">
+        <div class="flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-3">
+          <span class="font-mono font-semibold text-[var(--primary)] shrink-0">v1.10 · 2026-12-31</span>
+          <span class="text-[var(--muted-foreground)]">Synced with Spec v1.18 and App v1.17.0: <strong class="text-[var(--foreground)]">scroll week by week</strong> over the days with the wheel, a touchpad or a finger, and click days of the neighbouring months.</span>
+        </div>
         <div class="flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-3">
           <span class="font-mono font-semibold text-[var(--primary)] shrink-0">v1.9 · 2026-12-31</span>
           <span class="text-[var(--muted-foreground)]">Synced with Spec v1.17 and App v1.16.1: <strong class="text-[var(--foreground)]">month and year pickers</strong> behind the month name, a <strong class="text-[var(--foreground)]">second click</strong> on a day or the today tile closes the agenda, dates can be typed in English, <strong class="text-[var(--foreground)]">Thai and German</strong> in the app (this demo reads English only), and the sign-in window has one <strong class="text-[var(--foreground)]">Sign in</strong> button, with the Client ID under Advanced and a link to the privacy policy.</span>
@@ -923,6 +927,7 @@
       if (!state.events[key]) state.events[key] = [];
       state.events[key].push(ev);
       sortDay(key);
+      if (!isShown(new Date(p.year, p.month, p.day))) state.weekTop = null;
       state.year = p.year; state.month = p.month; state.selectedDay = p.day;
       state.drawerOpen = true;
       clearDraft();
@@ -1002,19 +1007,67 @@
     const yearPageStart = y => y - ((y - 2020) % 12 + 12) % 12;
     function clickMonthTitle() {
       if (state.picker === 'months') { state.pickerPage = yearPageStart(state.pickerYear); state.picker = 'years'; }
-      else { if (!state.picker) state.pickerYear = state.year; state.picker = 'months'; }
+      else { if (!state.picker) state.pickerYear = shownMonth().getFullYear(); state.picker = 'months'; }
       render();
     }
     function pickYear(y) { state.pickerYear = y; state.picker = 'months'; render(); }
-    function pickMonth(m) { state.picker = ''; stepMonth((state.pickerYear - state.year) * 12 + m - state.month); }
+    function pickMonth(m) { state.picker = ''; const s = shownMonth(); stepMonth((state.pickerYear - s.getFullYear()) * 12 + m - s.getMonth()); }
     function stepHeader(delta) {
       if (state.picker === 'months') { state.pickerYear += delta; render(); }
       else if (state.picker === 'years') { state.pickerPage += delta * 12; render(); }
       else stepMonth(delta);
     }
 
+    // Scrolling by weeks: weekTop is the first day shown, or null while a whole month is shown
+    function firstShown() {
+      if (state.weekTop) return state.weekTop;
+      const dow = new Date(state.year, state.month, 1).getDay();
+      return new Date(state.year, state.month, 1 - (state.startMonday ? (dow + 6) % 7 : dow));
+    }
+    function shownRows() {
+      if (state.weekTop) return state.weekRows;
+      const first = firstShown(), end = new Date(state.year, state.month + 1, 1);
+      return Math.ceil(Math.round((end - first) / 864e5) / 7);
+    }
+    const plusDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+    function isShown(d) { return d >= firstShown() && d < plusDays(firstShown(), shownRows() * 7); }
+    function shownMonth() { // the month with the most days on screen
+      const count = {};
+      if (!state.weekTop) return new Date(state.year, state.month, 1);
+      for (let i = 0; i < state.weekRows * 7; i++) { const d = plusDays(state.weekTop, i), k = d.getFullYear() * 12 + d.getMonth(); count[k] = (count[k] || 0) + 1; }
+      const best = Object.keys(count).map(Number).sort((a, b) => count[b] - count[a] || a - b)[0];
+      return new Date(Math.floor(best / 12), best % 12, 1);
+    }
+    function scrollWeeks(n) {
+      if (!n) return;
+      const rows = shownRows(), top = plusDays(firstShown(), n * 7);
+      state.weekRows = rows; state.weekTop = top;
+      render();
+    }
+    let wheelRest = 0, weekDrag = null;
+    function wheelWeeks(e) {
+      e.preventDefault();
+      if (Math.sign(e.deltaY) !== Math.sign(wheelRest)) wheelRest = 0;
+      wheelRest += e.deltaMode ? e.deltaY * 33 : e.deltaY;
+      const n = Math.trunc(wheelRest / 100);
+      wheelRest -= n * 100;
+      scrollWeeks(n);
+    }
+    function dragWeeks(e) {
+      if (e.pointerType !== 'touch') return;
+      weekDrag = { id: e.pointerId, y: e.clientY, row: e.currentTarget.getBoundingClientRect().height / (shownRows() + 1) };
+    }
+    window.addEventListener('pointermove', e => {
+      if (!weekDrag || e.pointerId !== weekDrag.id) return;
+      const n = Math.trunc((e.clientY - weekDrag.y) / weekDrag.row);
+      if (n) { weekDrag.y += n * weekDrag.row; scrollWeeks(-n); }
+    });
+    ['pointerup', 'pointercancel'].forEach(t => window.addEventListener(t, () => { weekDrag = null; }));
+
     function stepMonth(delta) {
-      const target = new Date(state.year, state.month + delta, 1), m = target.getMonth(), y = target.getFullYear();
+      const from = shownMonth();
+      state.weekTop = null;
+      const target = new Date(from.getFullYear(), from.getMonth() + delta, 1), m = target.getMonth(), y = target.getFullYear();
       state.month = m; state.year = y;
       const maxD = new Date(y, m + 1, 0).getDate();
       if (state.selectedDay > maxD) state.selectedDay = maxD;
@@ -1022,13 +1075,13 @@
     }
 
     function clickTodayTile() {
-      const showsToday = !state.picker && state.view === 'main' && state.year === state.todayYear && state.month === state.todayMonth && state.selectedDay === state.todayDay;
+      const showsToday = !state.weekTop && !state.picker && state.view === 'main' && state.year === state.todayYear && state.month === state.todayMonth && state.selectedDay === state.todayDay;
       state.drawerOpen = !(state.drawerOpen && showsToday);
       jumpToday();
     }
 
     function jumpToday() {
-      state.picker = '';
+      state.picker = ''; state.weekTop = null;
       state.year = state.todayYear; state.month = state.todayMonth; state.selectedDay = state.todayDay;
       render();
     }
@@ -1038,9 +1091,14 @@
       showToast('Design Sync starts in 8 min (Outlook)');
     }
 
-    function selectDay(day) {
-      state.drawerOpen = !(state.drawerOpen && state.selectedDay === day); // the same day again closes the agenda
-      state.selectedDay = day;
+    function selectDay(y, m, day) {
+      const same = state.year === y && state.month === m && state.selectedDay === day;
+      state.drawerOpen = !(state.drawerOpen && same); // the same day again closes the agenda
+      if (!state.weekTop && (state.year !== y || state.month !== m)) { // a day of the next month: nothing moves
+        const rows = shownRows(), top = firstShown();
+        state.weekRows = rows; state.weekTop = top;
+      }
+      state.year = y; state.month = m; state.selectedDay = day;
       render();
     }
 
@@ -1414,15 +1472,11 @@
 
     function renderMainView() {
       const weekdays = state.startMonday ? ['Mo','Tu','We','Th','Fr','Sa','Su'] : ['Su','Mo','Tu','We','Th','Fr','Sa'];
-      const firstDow = new Date(state.year, state.month, 1).getDay();
-      const lead = state.startMonday ? ((firstDow + 6) % 7) : firstDow;
-      const daysInMonth = new Date(state.year, state.month + 1, 0).getDate();
-      const prevDays = new Date(state.year, state.month, 0).getDate();
-
-      const cells = [];
-      for (let i = lead - 1; i >= 0; i--) cells.push({ day: prevDays - i, outside: true });
-      for (let d = 1; d <= daysInMonth; d++) cells.push({ day: d, outside: false });
-      while (cells.length % 7 !== 0) cells.push({ day: cells.length - lead - daysInMonth + 1, outside: true });
+      const shown = shownMonth();
+      const cells = Array.from({ length: shownRows() * 7 }, (_, i) => {
+        const d = plusDays(firstShown(), i);
+        return { year: d.getFullYear(), month: d.getMonth(), day: d.getDate(), dow: d.getDay(), outside: d.getMonth() !== shown.getMonth() };
+      });
 
       const visIds = visibleCalIds();
 
@@ -1432,7 +1486,6 @@
       const respBoost = Math.min(4.0, Math.max(widthBoost, heightBoost));
       const baseNumPx = Number((13.5 + respBoost).toFixed(1));
       const highlightNumPx = Number((baseNumPx + 0.5).toFixed(1));
-      const outsideNumPx = Number(Math.max(11, baseNumPx - 2).toFixed(1));
       const cellPx = Math.round(29 + respBoost * 2.4);
 
       const todayDowIdx = new Date(state.todayYear, state.todayMonth, state.todayDay).getDay();
@@ -1454,8 +1507,8 @@
                 <button onclick="stepHeader(-1)" title="Previous" class="btn-semantic w-5 h-5 rounded flex items-center justify-center cursor-pointer" style="color:var(--w-muted);">${SVG.chevL}</button>
                 <button onclick="clickMonthTitle()" title="${state.picker === 'years' ? 'Back to months' : state.picker ? 'Pick a year' : 'Pick a month or year'}"
                   class="btn-semantic flex flex-col items-center justify-center leading-none rounded-[6px] h-[30px] min-w-[82px] px-0.5 cursor-pointer">
-                  <span class="text-[13.5px] font-bold tracking-tight" style="color:var(--w-text);">${state.picker === 'years' ? `${state.pickerPage}–${state.pickerPage + 11}` : state.picker ? state.pickerYear : MONTHS[state.month]}</span>
-                  <span class="text-[9.5px] font-semibold tabular-nums mt-0.5" style="color:var(--w-muted);${state.picker ? '' : 'letter-spacing:0.14em;'}">${state.picker === 'years' ? 'Pick a year' : state.picker ? 'Pick a month' : state.year}</span>
+                  <span class="text-[13.5px] font-bold tracking-tight" style="color:var(--w-text);">${state.picker === 'years' ? `${state.pickerPage}–${state.pickerPage + 11}` : state.picker ? state.pickerYear : MONTHS[shown.getMonth()]}</span>
+                  <span class="text-[9.5px] font-semibold tabular-nums mt-0.5" style="color:var(--w-muted);${state.picker ? '' : 'letter-spacing:0.14em;'}">${state.picker === 'years' ? 'Pick a year' : state.picker ? 'Pick a month' : shown.getFullYear()}</span>
                 </button>
                 <button onclick="stepHeader(1)" title="Next" class="btn-semantic w-5 h-5 rounded flex items-center justify-center cursor-pointer" style="color:var(--w-muted);">${SVG.chevR}</button>
               </div>
@@ -1476,21 +1529,21 @@
           <div class="absolute inset-0 grid grid-cols-3 grid-rows-4 gap-0.5 text-center" onwheel="event.preventDefault();stepHeader(event.deltaY>0?1:-1);">
             ${Array.from({ length: 12 }, (_, i) => {
               const years = state.picker === 'years', v = years ? state.pickerPage + i : i;
-              const isSel = years ? v === state.pickerYear : state.pickerYear === state.year && v === state.month;
+              const isSel = years ? v === state.pickerYear : state.pickerYear === shown.getFullYear() && v === shown.getMonth();
               const isNow = years ? v === state.todayYear : state.pickerYear === state.todayYear && v === state.todayMonth;
               return `<button onclick="${years ? 'pickYear' : 'pickMonth'}(${v})" class="btn-semantic rounded-md cursor-pointer text-[13.5px] tabular-nums ${isSel || isNow ? 'font-bold' : 'font-semibold'}"
                 style="background:${isSel ? 'var(--w-accent)' : isNow ? 'var(--w-accent-bg)' : 'transparent'};color:${isSel ? 'var(--w-accent-fg)' : 'var(--w-day-ink)'};border:${isNow && !isSel ? '1.5px solid var(--w-accent)' : '1px solid transparent'};">${years ? v : MONTHS[v].slice(0, 3)}</button>`;
             }).join('')}
           </div>` : ''}
-          <div class="grid grid-cols-7 gap-0.5 text-center" style="visibility:${state.picker ? 'hidden' : 'visible'};">
+          <div class="grid grid-cols-7 gap-0.5 text-center" onwheel="wheelWeeks(event)" onpointerdown="dragWeeks(event)" style="touch-action:none;visibility:${state.picker ? 'hidden' : 'visible'};">
             ${weekdays.map(w => {
               const isWknd = w === 'Sa' || w === 'Su';
               const hdrOp = isWknd ? '0.82' : '0.58';
               return `<div class="font-semibold uppercase tracking-wider pb-0.5" style="color:${isWknd ? 'var(--w-weekend)' : 'var(--w-muted)'};opacity:${hdrOp};font-size:9.5px;">${w}</div>`;
             }).join('')}
             ${cells.map(c => {
-              const k = dateKey(state.year, state.month, c.day);
-              const evs = !c.outside ? (state.events[k] || []) : [];
+              const k = dateKey(c.year, c.month, c.day);
+              const evs = state.events[k] || [];
               const dotColors = [];
               evs.forEach(ev => ev.calIds.forEach(cid => {
                 if (visIds.has(cid)) {
@@ -1498,18 +1551,17 @@
                   if (!dotColors.includes(col) && dotColors.length < 3) dotColors.push(col);
                 }
               }));
-              const isSel = !c.outside && c.day === state.selectedDay;
-              const isToday = !c.outside && state.year === state.todayYear && state.month === state.todayMonth && c.day === state.todayDay;
-              const dow = new Date(state.year, state.month, c.day).getDay();
-              const isWknd = !c.outside && (dow === 0 || dow === 6);
+              const isSel = c.year === state.year && c.month === state.month && c.day === state.selectedDay;
+              const isToday = c.year === state.todayYear && c.month === state.todayMonth && c.day === state.todayDay;
+              const isWknd = !c.outside && (c.dow === 0 || c.dow === 6);
               const bg = isSel ? 'var(--w-accent)' : (isToday ? 'var(--w-accent-bg)' : 'transparent');
               const fg = isSel ? 'var(--w-accent-fg)' : (c.outside ? 'var(--w-muted)' : (isWknd ? 'var(--w-weekend)' : 'var(--w-day-ink)'));
               const bd = isToday && !isSel ? '1.5px solid var(--w-accent)' : '1px solid transparent';
               const weightCls = (isSel || isToday) ? 'font-bold' : 'font-semibold';
-              const fontPx = c.outside ? outsideNumPx : ((isSel || isToday) ? highlightNumPx : baseNumPx);
-              const op = c.outside ? '0.26' : '1';
+              const fontPx = (isSel || isToday) ? highlightNumPx : baseNumPx;
+              const op = c.outside && !isSel ? '0.8' : '1';
               return `
-                <button ${c.outside ? 'disabled' : `onclick="selectDay(${c.day})"`}
+                <button onclick="selectDay(${c.year}, ${c.month}, ${c.day})"
                   class="rounded-md flex flex-col items-center justify-center cursor-pointer transition ${weightCls}"
                   style="height:${cellPx}px;background:${bg};color:${fg};border:${bd};opacity:${op};font-size:${fontPx}px;">
                   <span class="leading-none tabular-nums">${c.day}</span>
