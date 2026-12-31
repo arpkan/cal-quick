@@ -788,7 +788,7 @@ namespace CalQuick
                 SettingsManager.OverrideDataDir = null;
                 try { Directory.Delete(testDir, recursive: true); } catch { }
             }
-            Check(missingModals.Count == 0, $"Outlook, Google and Holidays pop-ups open inside SnapDeck (missing: {string.Join(", ", missingModals)})");
+            Check(missingModals.Count == 0, $"Outlook, Google and Holidays pop-ups open inside PopDeck (missing: {string.Join(", ", missingModals)})");
 
             Check(unnamed.Count == 0, $"Screen readers can name every button and text box (missing: {string.Join(", ", unnamed)})");
 

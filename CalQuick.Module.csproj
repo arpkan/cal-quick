@@ -7,10 +7,10 @@
     <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
-    <AssemblyName>CalQuick.Module</AssemblyName>
+    <AssemblyName>CalQuick.PopDeck</AssemblyName>
     <RootNamespace>CalQuick</RootNamespace>
-    <Version>1.14.0</Version>
-    <Description>SnapDeck native widget module for CalQuick (month glance, quick-add, holidays, and day agenda sidecar).</Description>
+    <Version>1.15.0</Version>
+    <Description>PopDeck native widget module for CalQuick (month glance, quick-add, holidays, and day agenda sidecar).</Description>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
 
@@ -21,7 +21,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="SnapDeck.Contracts\SnapDeck.Contracts.csproj" Private="false" ExcludeAssets="runtime" />
+    <ProjectReference Include="PopDeck.Contracts\PopDeck.Contracts.csproj" Private="false" ExcludeAssets="runtime" />
     <Compile Include="src\**\*.cs" Exclude="src\App.cs" />
     <Compile Include="module\**\*.cs" />
     <EmbeddedResource Include="assets\calquick.ico" LogicalName="CalQuick.assets.calquick.ico" />

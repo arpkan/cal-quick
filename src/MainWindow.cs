@@ -1335,7 +1335,7 @@ namespace CalQuick
             {
                 var hostNote = new TextBlock
                 {
-                    Text = "Window behavior, appearance, hotkeys, and UI size are managed in SnapDeck Settings.",
+                    Text = "Window behavior, appearance, hotkeys, and UI size are managed in PopDeck Settings.",
                     FontFamily = UiFont,
                     FontSize = 10.5,
                     TextWrapping = TextWrapping.Wrap,
@@ -1972,7 +1972,7 @@ namespace CalQuick
             while (cells.Count % 7 != 0)
                 cells.Add((new DateTime(nextMonth.Year, nextMonth.Month, tailDay++), true));
 
-            // Compact mode (SnapDeck All Docked): show only the 1-week strip containing the selected/today date
+            // Compact mode (PopDeck All Docked): show only the 1-week strip containing the selected/today date
             if (_embeddedCompactMode && cells.Count >= 7)
             {
                 int anchorIdx = cells.FindIndex(c => c.Date.Date == _selectedDate.Date);
@@ -3088,7 +3088,7 @@ namespace CalQuick
         {
             if (_settingsOverlayScrim == null || _settingsOverlayHost == null) return;
             _settingsOverlayHost.Children.Clear();
-            // SnapDeck shows the settings view itself, so _settingsOpen stays false there
+            // PopDeck shows the settings view itself, so _settingsOpen stays false there
             if ((!_settingsOpen && !_isEmbeddedHost) || string.IsNullOrEmpty(_settingsModal))
             {
                 _settingsOverlayScrim.Visibility = Visibility.Collapsed;
@@ -3141,7 +3141,7 @@ namespace CalQuick
         }
 
         /// <summary>
-        /// In SnapDeck the overlay covers the whole settings page inside a scroll viewer, so its centre can be
+        /// In PopDeck the overlay covers the whole settings page inside a scroll viewer, so its centre can be
         /// off screen. Puts the card in the middle of the visible part instead.
         /// </summary>
         private void PlaceSettingsOverlayInView(FrameworkElement card)
@@ -3160,7 +3160,7 @@ namespace CalQuick
             _settingsOverlayHost.Margin = new Thickness(0, Math.Min(top, lowest), 0, 0);
         }
 
-        /// <summary>Opens each settings pop-up the way SnapDeck hosts them; returns the ones that did not appear.</summary>
+        /// <summary>Opens each settings pop-up the way PopDeck hosts them; returns the ones that did not appear.</summary>
         internal static List<string> RunEmbeddedSettingsSelfTest()
         {
             var missing = new List<string>();

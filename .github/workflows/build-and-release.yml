@@ -47,7 +47,7 @@ jobs:
       - name: Generate SHA-256 checksums
         shell: pwsh
         run: |
-          Get-FileHash dist\CalQuick-win-arm64.exe, dist\CalQuick-win-x64.exe, dist\CalQuick.Module.dll -Algorithm SHA256 |
+          Get-FileHash dist\CalQuick-win-arm64.exe, dist\CalQuick-win-x64.exe, dist\CalQuick.PopDeck.dll -Algorithm SHA256 |
             ForEach-Object { "{0}  {1}" -f $_.Hash.ToLower(), (Split-Path $_.Path -Leaf) } |
             Set-Content dist\SHA256SUMS.txt -Encoding ASCII
 
@@ -58,7 +58,7 @@ jobs:
           path: |
             dist/CalQuick-win-arm64.exe
             dist/CalQuick-win-x64.exe
-            dist/CalQuick.Module.dll
+            dist/CalQuick.PopDeck.dll
             dist/SHA256SUMS.txt
 
       - name: Attest build provenance
@@ -68,7 +68,7 @@ jobs:
           subject-path: |
             dist/CalQuick-win-arm64.exe
             dist/CalQuick-win-x64.exe
-            dist/CalQuick.Module.dll
+            dist/CalQuick.PopDeck.dll
             dist/SHA256SUMS.txt
 
       - name: Publish GitHub Release
@@ -79,5 +79,5 @@ jobs:
           files: |
             dist/CalQuick-win-arm64.exe
             dist/CalQuick-win-x64.exe
-            dist/CalQuick.Module.dll
+            dist/CalQuick.PopDeck.dll
             dist/SHA256SUMS.txt

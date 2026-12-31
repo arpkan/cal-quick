@@ -60,7 +60,7 @@ namespace CalQuick
         private const int CurrentIcsVersion = 2; // 2: repeating events
         private const int DaysBack = 45, DaysAhead = 95;
 
-        /// <summary>Longer than the Undo message stays on screen (4.5 s), in CalQuick and in SnapDeck.</summary>
+        /// <summary>Longer than the Undo message stays on screen (4.5 s), in CalQuick and in PopDeck.</summary>
         internal static readonly TimeSpan UndoWindow = TimeSpan.FromSeconds(7);
 
         /// <summary>Self-tests replace the call to Google or Outlook.</summary>

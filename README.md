@@ -180,8 +180,8 @@ Start-Process .\dist\CalQuick-win-x64.exe -ArgumentList '--selftest' -Wait -Pass
 Get-Content "$env:TEMP\calquick-selftest.txt"
 ```
 
-### Option 3: Run It Inside SnapDeck
-[**SnapDeck**](https://github.com/arpkan/snap-deck) hosts the whole suite in one edge rail and drawer. Click **`+`** on its rail and install CalQuick from the Module Catalog, or drop `CalQuick.Module.dll` from the [latest release](https://github.com/arpkan/cal-quick/releases/latest) into SnapDeck's `modules\` folder.
+### Option 3: Run It Inside PopDeck
+[**PopDeck**](https://github.com/arpkan/pop-deck) hosts the whole suite in one edge rail and drawer. Click **`+`** on its rail and install CalQuick from the Module Catalog, or drop `CalQuick.PopDeck.dll` from the [latest release](https://github.com/arpkan/cal-quick/releases/latest) into PopDeck's `modules\` folder.
 
 ### Connecting Calendars & Holidays
 Open **Settings → Connected Calendars**:
@@ -210,8 +210,8 @@ Local builds and older releases may have no built-in sign-in keys. Open *Advance
 ```text
 cal-quick/
 ├── CalQuick.csproj                         # .NET 8 WPF multi-RID project (win-arm64; win-x64)
-├── CalQuick.Module.csproj                 # Same source, built as a SnapDeck module
-├── module/                                # CalQuickSnapModule.cs: adapter for SnapDeck
+├── CalQuick.Module.csproj                 # Same source, built as a PopDeck module
+├── module/                                # CalQuickPopModule.cs: adapter for PopDeck
 ├── build.ps1                               # Native ARM64 / x64 single-file build script
 ├── .github/workflows/build-and-release.yml # Automated CI build, --selftest & GitHub Release + SHA-256
 ├── assets/                                 # Fluent Layered Glass app/tray icons & preview screenshots
@@ -236,7 +236,7 @@ cal-quick/
 ```
 
 ### Companion Apps
-- [**SnapDeck**](https://github.com/arpkan/snap-deck) (`Ctrl+Alt+D`) — Host app that shows all four widgets together in one edge rail and drawer, with pop-out windows and saved dashboard layouts.
+- [**PopDeck**](https://github.com/arpkan/pop-deck) (`Ctrl+Alt+D`) — Host app that shows all four widgets together in one edge rail and drawer, with pop-out windows and saved dashboard layouts.
 - [**AudioRoute**](https://github.com/arpkan/audio-route) — Sibling Windows 11 floating widget for 1-tap system audio switching and isolated per-app speaker & mic routing.
 - [**CamTune**](https://github.com/arpkan/cam-tune) — Sibling Windows 11 floating widget for live webcam control (focus, exposure, white balance, presets, auto-restore, and side-docked live preview).
 - [**TimePulse**](https://github.com/arpkan/time-pulse) (`Ctrl+Alt+T`) — Sibling floating widget with 3 world clocks, live weather, and a color-scaled visual timer.

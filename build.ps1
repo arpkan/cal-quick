@@ -50,17 +50,17 @@ foreach ($rid in $targets) {
     }
 }
 
-# Build SnapDeck native plugin module (CalQuick.Module.dll)
+# Build PopDeck native plugin module (CalQuick.PopDeck.dll)
 $moduleProj = Join-Path $PSScriptRoot "CalQuick.Module.csproj"
 if (Test-Path $moduleProj) {
-    Write-Host "Building SnapDeck module CalQuick.Module.dll ..."
+    Write-Host "Building PopDeck module CalQuick.PopDeck.dll ..."
     $modOut = Join-Path $PSScriptRoot "bin\module-release"
     & $dotnet build $moduleProj -c Release -o $modOut
     if ($LASTEXITCODE -ne 0) {
         throw "dotnet build (CalQuick.Module) failed with exit code $LASTEXITCODE"
     }
-    $builtMod = Join-Path $modOut "CalQuick.Module.dll"
-    $distMod = Join-Path $distDir "CalQuick.Module.dll"
+    $builtMod = Join-Path $modOut "CalQuick.PopDeck.dll"
+    $distMod = Join-Path $distDir "CalQuick.PopDeck.dll"
     Copy-Item $builtMod $distMod -Force
-    Write-Host "Built SnapDeck module:       $distMod"
+    Write-Host "Built PopDeck module:       $distMod"
 }

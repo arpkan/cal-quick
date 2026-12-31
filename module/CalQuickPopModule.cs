@@ -3,20 +3,20 @@ using System.Reflection;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using SnapDeck.Contracts;
+using PopDeck.Contracts;
 
 namespace CalQuick
 {
-    public sealed class CalQuickSnapModule : ISnapWidgetModule
+    public sealed class CalQuickPopModule : IPopWidgetModule
     {
         private MainWindow? _hostWindow;
-        private ISnapHostContext? _host;
+        private IPopHostContext? _host;
         private bool _disposed;
 
-        public int ContractApiVersion => SnapContractVersion.Current;
+        public int ContractApiVersion => PopContractVersion.Current;
         public string Id => "calquick";
         public string DisplayName => "CalQuick";
-        public string Version => "1.14.0";
+        public string Version => "1.15.0";
         public string DefaultHotkey => "Ctrl+Alt+K";
         public string AccentColorHex => "#A78BFA";
         public bool SupportsSideDrawer => true;
@@ -43,7 +43,7 @@ namespace CalQuick
             }
         }
 
-        public void Initialize(ISnapHostContext host)
+        public void Initialize(IPopHostContext host)
         {
             _host = host;
             SettingsManager.OverrideDataDir = host.ActiveDataDir;

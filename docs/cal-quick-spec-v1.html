@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CalQuick — Specification v1.14</title>
+  <title>CalQuick — Specification v1.15</title>
   <style>
     :root {
       color-scheme: dark light;
@@ -220,9 +220,9 @@
 <body>
   <div class="container">
     <header>
-      <h1>CalQuick — Specification v1.14</h1>
+      <h1>CalQuick — Specification v1.15</h1>
       <div class="badges">
-        <span class="badge success"><strong>Status:</strong> Implemented &amp; QA-Verified (v1.14 · App v1.14.0)</span>
+        <span class="badge success"><strong>Status:</strong> Implemented &amp; QA-Verified (v1.15 · App v1.15.0)</span>
         <span class="badge accent"><strong>Target:</strong> Windows 11 Native ARM64 &amp; x64</span>
         <span class="badge"><strong>Stack:</strong> C# + WPF (.NET 8)</span>
         <span class="badge"><strong>Design Family:</strong> AudioRoute &amp; CamTune Suite</span>
@@ -507,7 +507,7 @@
                     <li><strong>Read-Only / Corporate-IT Escape Hatch:</strong> Includes a friendly 1-line helper link at the footer: <em>"Work or school account, or read-only? Paste a calendar link in <code>+ Holidays / ICS</code>."</em></li>
                     <li><strong>Calendar box left empty (Google):</strong> no calendar is added. The browser page and an 8-second toast ask the user to click <code>+ Google</code> again and tick the calendar box.</li>
                     <li><strong>Privacy policy link:</strong> shown under the intro text of both sign-in popovers. Opens <code>https://calquick.snap365.co/privacy/</code> in the browser.</li>
-                    <li><strong>Inside SnapDeck:</strong> every Settings popover opens in the middle of the visible part of the page, also when the page is scrolled.</li>
+                    <li><strong>Inside PopDeck:</strong> every Settings popover opens in the middle of the visible part of the page, also when the page is scrolled.</li>
                     <li><strong>Signing in again:</strong> if the same account already has a calendar marked <em>Needs reconnect</em>, that calendar is repaired. No second copy is added.</li>
                   </ul>
                 </li>
@@ -797,13 +797,13 @@
           <tr><td><code>src/ThemePalette.cs</code></td><td>AudioRoute/CamTune-unified Dark/Light frozen brush palettes + <code>BrushWarning</code> + <code>BrushWeekendText</code> + 8-color Fluent calendar dot swatches + Windows 11 <code>AppsUseLightTheme</code> live sync.</td></tr>
           <tr><td><code>src/HotkeyManager.cs</code></td><td>Win32 <code>RegisterHotKey</code> lifecycle with conflict reporting for single global shortcut <code>Ctrl+Alt+K</code> (Show / Hide).</td></tr>
           <tr><td><code>src/TrayIconManager.cs</code></td><td>Embedded dual-icon cached <code>NotifyIcon</code> (<code>calquick.ico</code> + amber-badge <code>calquick-alert.ico</code>) and context menu.</td></tr>
-          <tr><td><code>src/MainWindow.cs</code></td><td>Compact Month card, side-docked Day Agenda Drawer, Style 1 floating Quick-Add preview + 1-row duration/time picker, 2-axis WPF <code>Thumb</code> resizing, multi-monitor pixel clamping &amp; per-monitor scaling, locked-height Settings, Undo toast state machine, and embedded SnapDeck <code>SetCompactMode(bool)</code> support.</td></tr>
+          <tr><td><code>src/MainWindow.cs</code></td><td>Compact Month card, side-docked Day Agenda Drawer, Style 1 floating Quick-Add preview + 1-row duration/time picker, 2-axis WPF <code>Thumb</code> resizing, multi-monitor pixel clamping &amp; per-monitor scaling, locked-height Settings, Undo toast state machine, and embedded PopDeck <code>SetCompactMode(bool)</code> support.</td></tr>
         </tbody>
       </table>
 
-      <h3>§7.3a SnapDeck Module Compact Mode (<code>ISnapWidgetModule.SetCompactMode(bool isCompact)</code>)</h3>
+      <h3>§7.3a PopDeck Module Compact Mode (<code>IPopWidgetModule.SetCompactMode(bool isCompact)</code>)</h3>
       <p>
-        When hosted inside <strong>SnapDeck</strong>'s <code>⊞ All Docked</code> dashboard, CalQuick implements
+        When hosted inside <strong>PopDeck</strong>'s <code>⊞ All Docked</code> dashboard, CalQuick implements
         <code>SetCompactMode(bool isCompact)</code> in-place via simple WPF <code>Visibility.Collapsed</code> toggling
         (no second UI tree; standalone mode always runs Full):
       </p>
@@ -948,6 +948,13 @@
         </thead>
         <tbody>
           <tr>
+            <td><code>v1.15</code></td>
+            <td>2026-12-31</td>
+            <td>
+              <strong>SnapDeck is now called PopDeck</strong> (App <code>v1.15.0</code>). The widget file is now <code>CalQuick.PopDeck.dll</code> instead of <code>CalQuick.Module.dll</code>, and needs PopDeck 2.0 or later. CalQuick itself works as before.
+            </td>
+          </tr>
+          <tr>
             <td><code>v1.14</code></td>
             <td>2026-12-31</td>
             <td>
@@ -983,13 +990,13 @@
             <td><code>v1.11</code></td>
             <td>2026-12-30</td>
             <td>
-              Added <strong>SnapDeck Embedded Compact Mode</strong> (App <code>v1.12.0</code>, §7.3a): implemented
-              <code>ISnapWidgetModule.SetCompactMode(bool isCompact)</code> inside CalQuick so SnapDeck's
+              Added <strong>PopDeck Embedded Compact Mode</strong> (App <code>v1.12.0</code>, §7.3a): implemented
+              <code>IPopWidgetModule.SetCompactMode(bool isCompact)</code> inside CalQuick so PopDeck's
               <code>⊞ All Docked</code> dashboard toggles each card cleanly between <em>Compact</em> (Today tile +
               Month/Year + connected calendars legend + active <strong>1-week strip</strong> with week-by-week
               <code>‹</code>/<code>›</code> stepping and clickable cross-month days + inline <strong>Quick-Add
               appointment entry bar</strong>) and <em>Full</em> (expands to the full 6-week Month calendar grid + Quick-Add).
-              <br />Fixed <strong>Settings popovers inside SnapDeck</strong>: <code>+ Outlook</code>, <code>+ Google</code>,
+              <br />Fixed <strong>Settings popovers inside PopDeck</strong>: <code>+ Outlook</code>, <code>+ Google</code>,
               <code>+ Holidays / ICS</code> and the color dots did nothing when clicked. Signing in again now repairs a
               calendar that needs reconnect. Two self-tests added.
             </td>
@@ -1010,12 +1017,12 @@
             <td><code>v1.9</code></td>
             <td>2026-12-29</td>
             <td>
-              Standardized all portable storage filenames across the 5-app SnapDeck suite (§7.1–§7.4, QA-09): renamed
+              Standardized all portable storage filenames across the 5-app PopDeck suite (§7.1–§7.4, QA-09): renamed
               <code>settings.json</code>, <code>cache.json</code>, <code>tokens.bin</code>, and <code>imports\</code>
               to collision-free <strong><code>calquick-settings.json</code></strong>,
               <strong><code>calquick-cache.json</code></strong>, <strong><code>calquick-tokens.bin</code></strong>,
               and <strong><code>calquick-imports\</code></strong> (matching <code>timepulse-settings.json</code> and
-              <code>snapdeck-settings.json</code>) in pure portable mode directly beside <code>CalQuick.exe</code> (no
+              <code>popdeck-settings.json</code>) in pure portable mode directly beside <code>CalQuick.exe</code> (no
               <code>%APPDATA%</code> fallback or legacy migration).
             </td>
           </tr>

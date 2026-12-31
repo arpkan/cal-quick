@@ -4,12 +4,12 @@ Official CalQuick release binaries are currently **unsigned**. Free code signing
 
 ## 1. Scope & Artifact Verification
 
-This policy applies to **CalQuick**, an open-source Windows 11 Month calendar, natural-text quick-add, and calendar sync desktop utility (part of the [SnapDeck](https://github.com/arpkan/snap-deck) suite).
+This policy applies to **CalQuick**, an open-source Windows 11 Month calendar, natural-text quick-add, and calendar sync desktop utility (part of the [PopDeck](https://github.com/arpkan/pop-deck) suite).
 
-- **Release artifacts:** Official tagged release builds (`v*.*.*`) produced automatically by public GitHub Actions CI workflows from this repository (`CalQuick-win-arm64.exe`, `CalQuick-win-x64.exe`, `CalQuick.Module.dll`, and `SHA256SUMS.txt`).
+- **Release artifacts:** Official tagged release builds (`v*.*.*`) produced automatically by public GitHub Actions CI workflows from this repository (`CalQuick-win-arm64.exe`, `CalQuick-win-x64.exe`, `CalQuick.PopDeck.dll`, and `SHA256SUMS.txt`).
 - **Digital signatures & SmartScreen:** Release binaries are not yet Authenticode-signed, so Windows SmartScreen may display an *"Unknown publisher"* warning on first launch (*More info → Run anyway*).
 - **Integrity & provenance verification:** Every tagged release from v1.12.0 on includes:
-  - `SHA256SUMS.txt` generated directly in GitHub Actions for checksum verification (also enforced by SnapDeck's in-app module updater).
+  - `SHA256SUMS.txt` generated directly in GitHub Actions for checksum verification (also enforced by PopDeck's in-app module updater).
   - Signed [GitHub Artifact Attestations](https://docs.github.com/en/actions/security-guides/using-artifact-attestations-to-establish-provenance-for-builds) (SLSA build provenance via `actions/attest`), verifiable with the GitHub CLI:
     ```bash
     gh attestation verify CalQuick-win-x64.exe --repo arpkan/cal-quick
