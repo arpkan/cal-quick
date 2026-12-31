@@ -23,9 +23,9 @@
 <table>
 <thead><tr><th>Data</th><th>What CalQuick does with it</th></tr></thead>
 <tbody>
-<tr><td>Events in your main Google calendar</td><td>Reads events from about 45 days ago to 95 days ahead. It uses each event's title, start, end, status and ID to show your month, your day and your next meeting.</td></tr>
+<tr><td>Events in your main Google calendar</td><td>Reads events from about 45 days ago to 95 days ahead. If you open a month outside that range, CalQuick also reads events around that month, up to about five years away. It uses each event's title, start, end, status and ID to show your month, your day and your next meeting.</td></tr>
 <tr><td>Events you add</td><td>Creates the event in your main Google calendar, with the title and time you chose.</td></tr>
-<tr><td>Events you delete</td><td>Deletes the event from your main Google calendar. If a connected Outlook.com calendar has an event with the same title and start time, CalQuick shows them as one and deletes both. If you click Undo, CalQuick adds the event again with the same title and time.</td></tr>
+<tr><td>Events you delete</td><td>Deletes the event from your main Google calendar. If a connected Outlook.com calendar has an event with the same title and start time, CalQuick shows them as one and deletes both. CalQuick waits a few seconds before it deletes, so if you click Undo in time, nothing changes at Google. If the event can't be deleted right away, for example because you are offline, CalQuick tries again later.</td></tr>
 <tr><td>Your email address</td><td>Shows which Google account is connected.</td></tr>
 <tr><td>Google access keys (tokens)</td><td>Keep you signed in, so you don't have to sign in every time.</td></tr>
 </tbody>
@@ -36,7 +36,7 @@
 <h2>Where your data is stored</h2>
 <p>Everything is stored on your PC, in the same folder as CalQuick. If you use CalQuick inside SnapDeck, it is in the folder SnapDeck uses for CalQuick, which is normally SnapDeck's own folder.</p>
 <ul>
-<li><code>calquick-cache.json</code> holds the event titles, times and IDs, so you can see your calendar offline.</li>
+<li><code>calquick-cache.json</code> holds the event titles, times and IDs, so you can see your calendar offline. It also holds deletes that are still waiting to be sent.</li>
 <li><code>calquick-settings.json</code> holds your settings and the email address of each connected account.</li>
 <li><code>calquick-tokens.bin</code> holds the access keys. This file is encrypted by Windows for your Windows user account.</li>
 </ul>

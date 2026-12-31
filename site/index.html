@@ -5,6 +5,17 @@
 <meta name="viewport" content="width=device-width">
 <title>CalQuick</title>
 <meta name="description" content="CalQuick is a free calendar widget for Windows. See your month, add events by typing, and use it with Outlook.com, Google Calendar, public holidays or on its own.">
+<link rel="canonical" href="https://calquick.snap365.co/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CalQuick">
+<meta property="og:title" content="CalQuick: a small calendar for your Windows desktop">
+<meta property="og:description" content="Free and open source. See your month, add events by typing, and use it with Outlook.com, Google Calendar, public holidays or on its own.">
+<meta property="og:url" content="https://calquick.snap365.co/">
+<meta property="og:image" content="https://calquick.snap365.co/img/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="CalQuick showing a month next to a list of the day's events">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="img/calquick.png">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -19,11 +30,11 @@
 <div class="split">
 <div>
 <h1>A small calendar that stays on your Windows desktop</h1>
-<p>CalQuick shows your month and your day in one small window. Type "Dentist 14:30 1h" to add an event. Use it on its own, or connect the calendars you already have.</p>
-<p><a class="btn" href="https://github.com/arpkan/cal-quick/releases/latest">Download CalQuick for Windows</a></p>
-<p class="small">Free and open source. No CalQuick account needed.</p>
+<p>CalQuick shows your month and your day in one small window. Type "Dentist 15 Jan 3pm" to add an event. Use it on its own, or connect the calendars you already have.</p>
+<p><a class="btn" href="https://github.com/arpkan/cal-quick/releases/latest/download/CalQuick-win-x64.exe">Download CalQuick for Windows</a></p>
+<p class="small">Free and open source. No CalQuick account needed. Windows on Arm? <a href="https://github.com/arpkan/cal-quick/releases/latest/download/CalQuick-win-arm64.exe">Get the Arm version</a>. <a href="#get">Windows shows a warning?</a></p>
 </div>
-<img src="img/calquick-agenda.png" width="1344" height="692" alt="CalQuick showing December 2026 next to a list of the selected day's events">
+<img src="img/calquick-agenda.png" width="1368" height="716" alt="CalQuick showing December 2026 next to a list of the selected day's events">
 </div>
 </div></header>
 
@@ -34,18 +45,19 @@
 <ul>
 <li><strong>Shows your month.</strong> Coloured dots mark the days that have events.</li>
 <li><strong>Shows your day.</strong> Click a date to see its events in a side panel.</li>
-<li><strong>Adds events as you type.</strong> CalQuick works out the date, time and length, and shows you a preview before you save.</li>
-<li><strong>Deletes events.</strong> An Undo button appears right after.</li>
+<li><strong>Adds events as you type.</strong> CalQuick works out the date, time and length, and shows you a preview before you save. Try "Lunch tomorrow at noon", "Movie tonight at 9" or "Trip 5-7 Jan".</li>
+<li><strong>Deletes events.</strong> An Undo button appears right after, and brings the event back unchanged.</li>
 <li><strong>Warns you before a meeting.</strong> The next event appears at the top 5, 10 or 15 minutes before it starts.</li>
+<li><strong>Uses your Windows settings</strong> for 12-hour or 24-hour times.</li>
 <li><strong>Adds public holidays</strong> and other calendars from <code>.ics</code> links or files.</li>
 </ul>
 <p>Press <strong>Ctrl+Alt+K</strong> to show or hide it.</p>
 </div>
-<img class="shot" src="img/calquick-quickadd.png" width="776" height="692" loading="lazy" alt="Typing Dentist 14:30 1h in CalQuick, with a preview of the event above the text box">
+<img class="shot" src="img/calquick-quickadd.png" width="800" height="716" loading="lazy" alt="Typing Dentist 14:30 1h @both in CalQuick, with a preview above the text box that will add the event to both calendars">
 </div></section>
 
 <section class="band line" id="calendars"><div class="in split even">
-<img class="shot" src="img/calquick-settings.png" width="776" height="916" loading="lazy" alt="CalQuick settings with connected Outlook, Google and holiday calendars">
+<img class="shot" src="img/calquick-settings.png" width="800" height="920" loading="lazy" alt="CalQuick settings with connected Outlook, Google and holiday calendars">
 <div>
 <h2>See all your calendars in one place</h2>
 <ul>
@@ -56,6 +68,11 @@
 <li><strong>Other calendars:</strong> add any <code>.ics</code> link or file to view its events.</li>
 </ul>
 <p>Connect as many as you like, or none. Each one gets its own colour, and you can add one event to several calendars at once.</p>
+<h3>What it can't do yet</h3>
+<ul>
+<li><strong>Change an event.</strong> Delete it and add it again, or change it in Outlook or Google Calendar.</li>
+<li><strong>Sign in to work or school Outlook accounts.</strong> You can still view one if your organization lets you share it as an <code>.ics</code> link.</li>
+</ul>
 </div>
 </div></section>
 
@@ -74,18 +91,25 @@
 <li><strong>To delete an event</strong> when you click its × button or undo adding it.</li>
 <li><strong>To show which account is connected,</strong> using your email address.</li>
 </ul>
+<h3>If Google shows a warning</h3>
+<p>Google has not reviewed CalQuick yet, so its page says "Google hasn't verified this app". You can stop there, and use CalQuick without Google. If you want to go on:</p>
+<ol>
+<li>Click <strong>Advanced</strong>, then <strong>Go to CalQuick</strong>.</li>
+<li>Tick the box for your calendar, then click <strong>Continue</strong>.</li>
+</ol>
 </div>
 </div></section>
 
-<section class="band line"><div class="in split even" style="align-items:start">
+<section class="band line" id="get"><div class="in split even" style="align-items:start">
 <div>
 <h2>Get CalQuick</h2>
 <ol>
-<li>Open the <a href="https://github.com/arpkan/cal-quick/releases/latest">download page</a>.</li>
-<li>Choose <code>CalQuick-win-x64.exe</code> for most PCs, or <code>CalQuick-win-arm64.exe</code> for Windows on Arm.</li>
+<li><a href="https://github.com/arpkan/cal-quick/releases/latest/download/CalQuick-win-x64.exe">Download CalQuick</a>, or the <a href="https://github.com/arpkan/cal-quick/releases/latest/download/CalQuick-win-arm64.exe">version for Windows on Arm</a>.</li>
 <li>Put the file in its own folder and open it. There is nothing to install.</li>
 </ol>
-<p class="small">The download is not code-signed yet, so Windows may show an "Unknown publisher" message. The download page includes checksums so you can check the file.</p>
+<h3>If Windows shows a warning</h3>
+<p>Windows may say "Windows protected your PC", because the file is not code-signed yet. To open it, click <strong>More info</strong>, then <strong>Run anyway</strong>.</p>
+<p class="small">You can first check that the file is the original: the <a href="https://github.com/arpkan/cal-quick/releases/latest">download page</a> lists a checksum for each file.</p>
 </div>
 <div>
 <h2>Also works in SnapDeck</h2>
