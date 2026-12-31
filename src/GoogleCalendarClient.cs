@@ -59,7 +59,7 @@ namespace CalQuick
                 $"&singleEvents=true&orderBy=startTime&maxResults=250";
 
             string? pageToken = null;
-            for (int page = 0; page < 10; page++)
+            for (int page = 0; page < 40; page++)
             {
                 string url = string.IsNullOrEmpty(pageToken)
                     ? baseUrl

@@ -53,14 +53,34 @@ namespace CalQuick
         public int? StartMinutes { get; init; } // null when IsAllDay
         public int DurationMinutes { get; init; } = 30; // 0 when IsAllDay
         public bool IsAllDay => DurationMinutes == 0;
+        public int AllDayDays { get; init; } = 1; // "Jan 5-7" is one all-day event over 3 days
         public bool IsGuessedTime { get; init; }
         public List<string> TargetCalendarIds { get; init; } = new List<string>();
+    }
+
+    /// <summary>
+    /// An event deleted in CalQuick but not yet at Google or Outlook: either Undo is still possible,
+    /// or the provider could not be reached and the delete is tried again at the next sync.
+    /// </summary>
+    public sealed class PendingDelete
+    {
+        public CalendarEvent Event { get; set; } = new CalendarEvent();
+        public DateTime DeletedUtc { get; set; }
+    }
+
+    public enum SyncState { Synced, Offline, SignInNeeded, Busy }
+
+    public sealed record SyncResult(SyncState State, IReadOnlyList<string> Calendars)
+    {
+        public SyncResult(SyncState state) : this(state, Array.Empty<string>()) { }
     }
 
     public sealed class CachedCalendarData
     {
         public DateTime? LastSyncedUtc { get; set; }
         public List<CalendarEvent> Events { get; set; } = new List<CalendarEvent>();
+        public List<PendingDelete> PendingDeletes { get; set; } = new List<PendingDelete>();
+        public int IcsVersion { get; set; } // raised when .ics files must be read again after an update
     }
 
     public sealed class WidgetSettings

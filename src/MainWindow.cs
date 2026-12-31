@@ -6,6 +6,8 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Data;
@@ -59,6 +61,7 @@ namespace CalQuick
         private bool _isResizing;
         private bool _aliasDirty;
         private DateTime _lastKnownToday = DateTime.Today;
+        private DateTime _lastShownMonth;
 
         private bool _isLightTheme;
         private bool _settingsOpen;
@@ -524,7 +527,9 @@ namespace CalQuick
                 FontFamily = UiFont,
                 FontSize = 11.5,
                 FontWeight = FontWeights.Medium,
+                TextWrapping = TextWrapping.Wrap,
                 TextTrimming = TextTrimming.CharacterEllipsis,
+                MaxHeight = 48,
                 VerticalAlignment = VerticalAlignment.Center
             };
             BindRes(_toastText, TextBlock.ForegroundProperty, "BrushToastText");
@@ -751,6 +756,7 @@ namespace CalQuick
             _todayTileBtn.VerticalAlignment = VerticalAlignment.Center;
             BindRes(_todayTileBtn, Control.BackgroundProperty, "BrushControlBg");
             _todayTileBtn.ToolTip = "Jump to Today";
+            AutomationProperties.SetName(_todayTileBtn, "Jump to Today");
             _todayTileBtn.Click += (_, _) => JumpToTodayAndOpenDrawer();
             Grid.SetColumn(_todayTileBtn, 0);
             navHost.Children.Add(_todayTileBtn);
@@ -884,6 +890,7 @@ namespace CalQuick
                     Keyboard.ClearFocus();
                 }
             };
+            AutomationProperties.SetName(_quickInputBox, "Quick add");
             Grid.SetColumn(_quickInputBox, 0);
             inpGrid.Children.Add(_quickInputBox);
 
@@ -976,6 +983,7 @@ namespace CalQuick
             var closeBtn = CreateRoundedButton(closeLbl, cornerRadius: 6, padding: new Thickness(5, 2, 5, 2));
             closeBtn.Background = Brushes.Transparent;
             closeBtn.BorderBrush = Brushes.Transparent;
+            closeBtn.ToolTip = "Close the day list";
             closeBtn.Click += (_, _) => ToggleDrawer(forceOpen: false);
             Grid.SetColumn(closeBtn, 1);
             hdr.Children.Add(closeBtn);
@@ -1126,7 +1134,7 @@ namespace CalQuick
             var swCard = CreateSettingsGroupCard();
             var swStack = new StackPanel();
 
-            _swAlert = BuildFluentSwitchRow("Upcoming Meeting Alert", "Amber header pill & tray badge", _settings.UpcomingAlertEnabled, on =>
+            _swAlert = BuildFluentSwitchRow("Upcoming Meeting Alert", "At the top of CalQuick and on the tray icon", _settings.UpcomingAlertEnabled, on =>
             {
                 _settings.UpcomingAlertEnabled = on;
                 SettingsManager.Save(_settings);
@@ -1508,6 +1516,8 @@ namespace CalQuick
                 UpdateUpcomingAlertUi();
             });
 
+            _sync.DeleteFailed += message => Dispatcher.BeginInvoke(() => ShowToast(message, plainToastMs: 6000));
+
             _hotkeys.HotkeyPressed += id => Dispatcher.BeginInvoke(() =>
             {
                 if (id == HotkeyManager.HotkeyToggleShow)
@@ -1551,7 +1561,7 @@ namespace CalQuick
                     var next = _sync.GetNextEventToday(DateTime.Now, vis);
                     return next == null
                         ? "No more events today"
-                        : $"Next: {next.StartLocal:HH:mm} {next.Title}";
+                        : $"Next: {NaturalTimeParser.FormatTime(next.StartLocal)} {next.Title}";
                 };
             }
         }
@@ -1897,16 +1907,29 @@ namespace CalQuick
                 btn.BorderBrush = Brushes.Transparent;
                 btn.Opacity = cal.Visible ? 1.0 : 0.42;
                 btn.ToolTip = cal.Visible ? $"{cal.Alias} ({cal.AccountEmail}) · Click to hide" : $"{cal.Alias} (hidden) · Click to show";
+                AutomationProperties.SetName(btn, $"Show {cal.Alias} calendar");
+                btn.IsOn = cal.Visible;
                 var capturedCal = cal;
                 btn.Click += (_, _) => ToggleCalendarVisibility(capturedCal, rebuildSettings: false);
                 _monthCalendarsLegend.Children.Add(btn);
             }
         }
 
+        /// <summary>Google and Outlook events further away are loaded when their month is opened.</summary>
+        private void LoadShownMonth()
+        {
+            var month = new DateTime(_displayYear, _displayMonth, 1);
+            if (month == _lastShownMonth) return;
+            _lastShownMonth = month;
+            if (_backgroundServicesStarted || _embeddedMainHost != null) _ = _sync.EnsureMonthLoadedAsync(month);
+        }
+
         private void RebuildMonthGrid()
         {
             UpdateTodayHeroHeader();
             RebuildMonthCalendarsLegend();
+            LoadShownMonth();
+            bool keepFocus = _daysGrid.IsKeyboardFocusWithin; // the clicked day is about to be redrawn
             _daysGrid.Children.Clear();
 
             string[] headers = _settings.StartWeekOnMonday
@@ -2029,6 +2052,12 @@ namespace CalQuick
                     btn.BorderBrush = Brushes.Transparent;
                 }
 
+                int eventCount = dots.Count == 0 ? 0 : _sync.GetEventsForDate(cell.Date, GetVisibleCalendarIdSet()).Count;
+                AutomationProperties.SetName(btn, cell.Date.ToString("dddd, MMMM d, yyyy", CultureInfo.InvariantCulture)
+                    + (isToday ? ", today" : string.Empty)
+                    + (isSel ? ", selected" : string.Empty)
+                    + (eventCount == 0 ? string.Empty : eventCount == 1 ? ", 1 event" : $", {eventCount} events"));
+
                 DateTime captured = cell.Date;
                 btn.Click += (_, _) =>
                 {
@@ -2046,6 +2075,7 @@ namespace CalQuick
                 };
 
                 _daysGrid.Children.Add(btn);
+                if (isSel && keepFocus) btn.Focus();
             }
         }
 
@@ -2138,7 +2168,7 @@ namespace CalQuick
 
             string timeText = ev.IsAllDay
                 ? "All day"
-                : $"{ev.StartLocal:HH:mm}–{ev.EndLocal:HH:mm} · {NaturalTimeParser.FormatDuration(ev.DurationMinutes)}";
+                : $"{NaturalTimeParser.FormatTimeRange((int)ev.StartLocal.TimeOfDay.TotalMinutes, (int)ev.EndLocal.TimeOfDay.TotalMinutes)} · {NaturalTimeParser.FormatDuration(ev.DurationMinutes)}";
             var sub = new TextBlock { Text = timeText, FontFamily = UiFont, FontSize = 10.5 };
             Typography.SetNumeralAlignment(sub, FontNumeralAlignment.Tabular);
             BindRes(sub, TextBlock.ForegroundProperty, "BrushTextSecondary");
@@ -2149,7 +2179,7 @@ namespace CalQuick
 
             if (isReadOnlyEv)
             {
-                string tagText = visibleEvCals[0].Provider == CalendarProvider.Holidays ? "Holiday" : "ICS";
+                string tagText = visibleEvCals[0].Provider == CalendarProvider.Holidays ? "Holiday" : "Read-only";
                 var roTag = new Border
                 {
                     CornerRadius = new CornerRadius(5),
@@ -2171,7 +2201,8 @@ namespace CalQuick
                 var delBtn = CreateRoundedButton(delLbl, cornerRadius: 5, padding: new Thickness(5, 1, 5, 1));
                 delBtn.Background = Brushes.Transparent;
                 delBtn.BorderBrush = Brushes.Transparent;
-                delBtn.ToolTip = ev.CalendarIds.Count > 1 ? "Delete from all linked calendars" : "Delete event";
+                AutomationProperties.SetName(delBtn, $"Delete {ev.Title}");
+                delBtn.ToolTip = ev.CalendarIds.Count > 1 ? "Delete from all its calendars" : "Delete event";
                 var captured = ev;
                 delBtn.Click += (_, _) => _ = DeleteEventWithUndoAsync(captured);
                 Grid.SetColumn(delBtn, 2);
@@ -2185,7 +2216,7 @@ namespace CalQuick
         private void UpdateQuickPlaceholder()
         {
             if (_quickPlaceholder == null) return;
-            _quickPlaceholder.Text = $"Quick add {_selectedDate:MMM d}: Dentist 14:30 1h…";
+            _quickPlaceholder.Text = $"Quick add {_selectedDate:MMM d}: Dentist {(NaturalTimeParser.Use24Hour ? "14:30" : "2:30pm")} 1h…";
         }
 
         private void OnQuickInputChanged()
@@ -2319,8 +2350,8 @@ namespace CalQuick
             calPillBtn.Background = isMulti ? (Brush)FindResource("BrushControlBg") : firstTint;
             calPillBtn.BorderBrush = isMulti ? (Brush)FindResource("BrushAccent") : firstBrush;
             calPillBtn.ToolTip = writableCals.Count == 2
-                ? "Click to cycle: Calendar 1 → Calendar 2 → All (read-only Holidays/ICS skipped)"
-                : "Click to choose writable target calendars";
+                ? "Click to switch: first calendar, second calendar, both"
+                : "Click to choose calendars";
             calPillBtn.Click += (_, _) => OnCalendarPillClick();
             Grid.SetColumn(calPillBtn, 1);
             row1.Children.Add(calPillBtn);
@@ -2370,7 +2401,7 @@ namespace CalQuick
             metaLeft.Children.Add(CreateVectorIcon(GeoCal, 11, "BrushTextSecondary", 1.8));
             var dateTb = new TextBlock
             {
-                Text = draft.TargetDate.ToString("MMM d", CultureInfo.InvariantCulture),
+                Text = FormatDraftDate(draft),
                 FontFamily = UiFont,
                 FontSize = 11.5,
                 Margin = new Thickness(4, 0, 6, 0),
@@ -2385,7 +2416,7 @@ namespace CalQuick
 
             string timeStr = draft.IsAllDay
                 ? "All day"
-                : $"{NaturalTimeParser.FormatMinutes(draft.StartMinutes ?? 540)}–{NaturalTimeParser.FormatMinutes((draft.StartMinutes ?? 540) + draft.DurationMinutes)}";
+                : NaturalTimeParser.FormatTimeRange(draft.StartMinutes ?? 540, (draft.StartMinutes ?? 540) + draft.DurationMinutes);
 
             var timeStack = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             var clkIcon = CreateVectorIcon(GeoClock, 11, "BrushAccent", 1.8);
@@ -2407,7 +2438,7 @@ namespace CalQuick
             var timeBtn = CreateRoundedButton(timeStack, 6, new Thickness(6, 2, 6, 2));
             timeBtn.Background = draft.IsGuessedTime ? Brushes.Transparent : firstTint;
             timeBtn.BorderBrush = draft.IsGuessedTime ? firstBrush : Brushes.Transparent;
-            timeBtn.ToolTip = "Click for duration & start-time picker · Scroll wheel ±15m";
+            timeBtn.ToolTip = "Click to change · Scroll to move by 15 minutes";
             timeBtn.Click += (_, _) => { _timePickerOpen = !_timePickerOpen; if (_timePickerOpen) _calPickerOpen = false; RebuildParsedStrip(); };
             timeBtn.PreviewMouseWheel += (_, e) => { NudgeStartTime(e.Delta > 0 ? 15 : -15); e.Handled = true; };
             metaLeft.Children.Add(timeBtn);
@@ -2447,7 +2478,7 @@ namespace CalQuick
             var slot4Btn = CreateRoundedButton(slot4Lbl, 4, new Thickness(isCustomDur ? 5 : 4, 2, isCustomDur ? 5 : 4, 2));
             slot4Btn.Background = isCustomDur ? firstTint : Brushes.Transparent;
             slot4Btn.BorderBrush = Brushes.Transparent;
-            slot4Btn.ToolTip = "Duration & Quick Start Time picker";
+            slot4Btn.ToolTip = "More lengths and start times";
             slot4Btn.Click += (_, _) => { _timePickerOpen = !_timePickerOpen; if (_timePickerOpen) _calPickerOpen = false; RebuildParsedStrip(); };
             durRow.Children.Add(slot4Btn);
 
@@ -2549,6 +2580,21 @@ namespace CalQuick
             _parsedCardBorder.Visibility = Visibility.Visible;
         }
 
+        /// <summary>"Jan 5", "Jan 5–7", "Jan 30–Feb 2", with the year when it is not this year or the next few months.</summary>
+        private static string FormatDraftDate(ParsedScheduleDraft draft)
+        {
+            DateTime from = draft.TargetDate;
+            string text = from.ToString("MMM d", CultureInfo.InvariantCulture);
+            DateTime to = from;
+            if (draft.IsAllDay && draft.AllDayDays > 1)
+            {
+                to = from.AddDays(draft.AllDayDays - 1);
+                text += "–" + to.ToString(to.Month == from.Month ? "%d" : "MMM d", CultureInfo.InvariantCulture);
+            }
+            bool farAway = Math.Abs((from - DateTime.Today).TotalDays) > 180 && from.Year != DateTime.Today.Year;
+            return farAway ? $"{text}, {to.Year}" : text;
+        }
+
         private List<ConnectedCalendar> GetWritableCalendars() =>
             _settings.Calendars.Where(c => !c.IsReadOnly).ToList();
 
@@ -2620,16 +2666,25 @@ namespace CalQuick
             UpdateQuickPlaceholder();
             UpdateUpcomingAlertUi();
 
-            string targetSummary = string.Join(" + ", created.CalendarIds.Select(id =>
-                _settings.Calendars.FirstOrDefault(c => string.Equals(c.Id, id, StringComparison.OrdinalIgnoreCase))?.Alias ?? "Cal"));
-            ShowToast($"Added \"{created.Title}\" → {targetSummary}", undoPayload: (true, created));
+            var targets = created.CalendarIds
+                .Select(id => _settings.Calendars.FirstOrDefault(c => string.Equals(c.Id, id, StringComparison.OrdinalIgnoreCase)))
+                .OfType<ConnectedCalendar>().ToList();
+            var notSaved = targets
+                .Where(c => c.Provider != CalendarProvider.Local && !created.RemoteEventIds.ContainsKey(c.Id))
+                .Select(c => c.Alias).ToList();
+            ShowToast(notSaved.Count > 0
+                    ? $"\"{created.Title}\" is only on this PC. Couldn't reach {string.Join(" and ", notSaved)}."
+                    : $"Added \"{created.Title}\" → {string.Join(" + ", targets.Select(c => c.Alias))}",
+                undoPayload: (true, created));
         }
 
         private async Task DeleteEventWithUndoAsync(CalendarEvent ev)
         {
-            await _sync.DeleteEventAsync(ev);
+            // Google and Outlook are told only after the Undo message is gone
+            Task sending = _sync.DeleteEventAsync(ev, CalendarSyncService.UndoWindow);
             UpdateUpcomingAlertUi();
             ShowToast($"Deleted \"{ev.Title}\"", undoPayload: (false, ev));
+            await sending;
         }
 
         private async Task UndoLastActionAsync()
@@ -2647,16 +2702,32 @@ namespace CalQuick
             }
             else
             {
-                await _sync.RestoreEventAsync(ev);
-                ShowToast($"Restored \"{ev.Title}\"");
+                if (_sync.TryUndoDelete(ev))
+                {
+                    ShowToast($"Restored \"{ev.Title}\"");
+                }
+                else
+                {
+                    var failed = await _sync.RestoreEventAsync(ev);
+                    ShowToast(failed.Count > 0
+                        ? $"\"{ev.Title}\" is only on this PC. Couldn't reach {string.Join(" and ", failed)}."
+                        : $"Added \"{ev.Title}\" again with its title and time only", plainToastMs: 5000);
+                }
             }
             UpdateUpcomingAlertUi();
         }
 
         private async Task TriggerManualSyncAsync()
         {
-            await _sync.SyncAllAsync(forceIcsRefresh: true);
-            ShowToast("Calendars synced");
+            var result = await _sync.SyncAllAsync(forceIcsRefresh: true);
+            string names = string.Join(" and ", result.Calendars);
+            switch (result.State)
+            {
+                case SyncState.Synced: ShowToast("Calendars synced"); break;
+                case SyncState.Busy: ShowToast("Already syncing…"); break;
+                case SyncState.SignInNeeded: ShowToast($"Sign in to {names} again in Settings", plainToastMs: 5000); break;
+                default: ShowToast($"Couldn't reach {names}. Showing the last saved events.", plainToastMs: 5000); break;
+            }
         }
 
         private void UpdateUpcomingAlertUi()
@@ -2684,14 +2755,14 @@ namespace CalQuick
             {
                 _alertPillBtn.Visibility = Visibility.Collapsed;
                 BindRes(_statusDot, Shape.FillProperty, hasAuthError ? "BrushError" : "BrushSuccess");
-                _statusDot.ToolTip = hasAuthError ? "One or more calendars need reconnect" : "Calendars OK";
+                _statusDot.ToolTip = hasAuthError ? "Sign in to a calendar again in Settings" : "Calendars OK";
                 _tray?.SetUpcomingAlert(null);
                 if (_isEmbeddedHost)
                 {
                     EmbeddedBadgeChanged?.Invoke(
                         hasAuthError ? 3 : 1,
                         null,
-                        hasAuthError ? "Calendar needs reconnect" : "Calendars OK",
+                        hasAuthError ? "Sign in to a calendar again" : "Calendars OK",
                         hasAuthError);
                 }
             }
@@ -2848,14 +2919,14 @@ namespace CalQuick
 
         private static string FormatProviderSubtitle(ConnectedCalendar cal)
         {
-            if (cal.NeedsReconnect) return $"{cal.Provider} · Needs reconnect";
+            if (cal.NeedsReconnect) return $"{cal.Provider} · Sign in again";
             return cal.Provider switch
             {
-                CalendarProvider.Holidays => "Holidays · Read-only",
-                CalendarProvider.IcsUrl => "ICS URL · Read-only",
-                CalendarProvider.IcsFile => "ICS File · Read-only",
-                CalendarProvider.Local => "Local · Offline",
-                _ => $"{cal.Provider} · OAuth PKCE"
+                CalendarProvider.Holidays => "Public holidays · Read-only",
+                CalendarProvider.IcsUrl => "Calendar link · Read-only",
+                CalendarProvider.IcsFile => "Calendar file · Read-only",
+                CalendarProvider.Local => "Only on this PC",
+                _ => $"{cal.Provider} · Connected"
             };
         }
 
@@ -2881,6 +2952,8 @@ namespace CalQuick
                 chkBtn.Margin = new Thickness(0, 0, 5, 0);
                 chkBtn.Background = cal.Visible ? calBrush : Brushes.Transparent;
                 chkBtn.BorderBrush = cal.Visible ? calBrush : (Brush)FindResource("BrushCardBorder");
+                AutomationProperties.SetName(chkBtn, $"Show {cal.Alias} calendar");
+                chkBtn.IsOn = cal.Visible;
                 chkBtn.ToolTip = cal.Visible ? "Hide calendar" : "Show calendar";
                 string cid = cal.Id;
                 chkBtn.Click += (_, _) => ToggleCalendarVisibility(cal, rebuildSettings: true);
@@ -2903,6 +2976,7 @@ namespace CalQuick
                 colorBtn.Background = Brushes.Transparent;
                 BindRes(colorBtn, Control.BorderBrushProperty, "BrushSectionBorder");
                 colorBtn.ToolTip = "Choose calendar dot color";
+                AutomationProperties.SetName(colorBtn, $"Choose color for {cal.Alias}");
                 colorBtn.Click += (_, _) => OpenSettingsModal($"color:{cid}");
                 Grid.SetColumn(colorBtn, 1);
                 row.Children.Add(colorBtn);
@@ -2927,8 +3001,9 @@ namespace CalQuick
                     BorderThickness = new Thickness(1),
                     TextAlignment = TextAlignment.Center,
                     VerticalContentAlignment = VerticalAlignment.Center,
-                    ToolTip = cal.IsReadOnly ? "Short alias for legend & dots" : "Short alias (also used for @alias)"
+                    ToolTip = cal.IsReadOnly ? "Short name shown next to the color dots" : "Short name. Type @name to add an event to this calendar"
                 };
+                AutomationProperties.SetName(aliasBox, $"Short name for {cal.AccountEmail}");
                 BindRes(aliasBox, Control.BackgroundProperty, "BrushSectionBg");
                 BindRes(aliasBox, Control.BorderBrushProperty, "BrushControlBorder");
                 BindRes(aliasBox, Control.ForegroundProperty, "BrushTextPrimary");
@@ -2960,7 +3035,7 @@ namespace CalQuick
                         Width = 20,
                         TextAlignment = TextAlignment.Center,
                         VerticalAlignment = VerticalAlignment.Center,
-                        ToolTip = "Read-only calendar (excluded from Quick-Add)"
+                        ToolTip = "Read-only: new events can't be added here"
                     };
                     BindRes(lockBadge, TextBlock.ForegroundProperty, "BrushTextSecondary");
                     Grid.SetColumn(lockBadge, 4);
@@ -2972,7 +3047,9 @@ namespace CalQuick
                     BindRes(starLbl, TextBlock.ForegroundProperty, cal.DefaultTarget ? "BrushWarning" : "BrushTextSecondary");
                     var starBtn = CreateRoundedButton(starLbl, 5, new Thickness(4, 1, 4, 1));
                     starBtn.Background = Brushes.Transparent; starBtn.BorderBrush = Brushes.Transparent;
-                    starBtn.ToolTip = "Default Quick-Add target";
+                    starBtn.ToolTip = "Default calendar for new events";
+                    AutomationProperties.SetName(starBtn, $"Add new events to {cal.Alias}");
+                    starBtn.IsOn = cal.DefaultTarget;
                     starBtn.Click += (_, _) =>
                     {
                         if (cal.DefaultTarget && _settings.Calendars.Count(c => !c.IsReadOnly && c.DefaultTarget) <= 1) return;
@@ -2989,6 +3066,7 @@ namespace CalQuick
                 var delBtn = CreateRoundedButton(delLbl, 5, new Thickness(4, 1, 4, 1));
                 delBtn.Background = Brushes.Transparent; delBtn.BorderBrush = Brushes.Transparent;
                 delBtn.ToolTip = "Disconnect calendar";
+                AutomationProperties.SetName(delBtn, $"Disconnect {cal.Alias}");
                 delBtn.Click += (_, _) =>
                 {
                     if (string.Equals(_settingsModal, $"color:{cid}", StringComparison.OrdinalIgnoreCase))
@@ -3103,6 +3181,58 @@ namespace CalQuick
             return missing;
         }
 
+        /// <summary>Opens every part of the app and lists buttons and text boxes a screen reader could not name.</summary>
+        internal static List<string> RunSpokenNamesSelfTest()
+        {
+            var unnamed = new List<string>();
+            var window = new MainWindow(isEmbeddedHost: true);
+            int seen = 0;
+            void Check(string place, DependencyObject? root)
+            {
+                if (root == null) return;
+                if (root is UIElement { Visibility: not Visibility.Visible } hidden && hidden == window._alertPillBtn) return; // gets its text when shown
+                if (root is Button or TextBox or PasswordBox)
+                {
+                    seen++;
+                    string name = UIElementAutomationPeer.CreatePeerForElement((UIElement)root).GetName() ?? string.Empty;
+                    if (!name.Any(char.IsLetterOrDigit)) unnamed.Add($"{place}: {root.GetType().Name} \"{name}\"");
+                    if (root is TextBox or PasswordBox) return;
+                }
+                foreach (object child in LogicalTreeHelper.GetChildren(root))
+                    if (child is DependencyObject d) Check(place, d);
+            }
+            try
+            {
+                window._settings.Calendars.Add(new ConnectedCalendar { Id = "names-ics", Provider = CalendarProvider.IcsUrl, IsReadOnly = true, Alias = "Club", AccountEmail = "Club calendar" });
+                Check("header", window.BuildHeaderBar());
+                window._quickInputBox.Text = "Dentist 15 Jan 14:30";
+                window._timePickerOpen = true;
+                window.RebuildParsedStrip();
+                window.RebuildMonthGrid();
+                window.RebuildSettingsCalendarList();
+                Check("preview", window._parsedCardBorder);
+                Check("calendar", window._mainViewGrid);
+                Check("settings", window._settingsView);
+                Check("message", window._toastBorder);
+                foreach (string modal in new[] { "outlook", "google", "holidays", $"color:{window._settings.Calendars[0].Id}" })
+                {
+                    window.OpenSettingsModal(modal);
+                    Check(modal, window._settingsOverlayHost);
+                    window.CloseSettingsModal();
+                }
+                Check("agenda", window.DetachEmbeddedSideDrawerView());
+
+                string spokenToday = DateTime.Today.ToString("dddd, MMMM d, yyyy", CultureInfo.InvariantCulture) + ", today, selected";
+                if (!window._daysGrid.Children.OfType<NamedButton>().Any(b => b.SpokenName().StartsWith(spokenToday, StringComparison.Ordinal)))
+                    unnamed.Add("today's day button");
+                if (UIElementAutomationPeer.CreatePeerForElement(window._swAlert).GetPattern(PatternInterface.Toggle) == null)
+                    unnamed.Add("switches do not say on or off");
+                if (seen < 80) unnamed.Add($"only {seen} controls checked");
+            }
+            finally { window.DisposeEmbeddedHost(); }
+            return unnamed;
+        }
+
         private StackPanel BuildPopoverHeader(string titleText, string titleBrushKey = "BrushTextPrimary")
         {
             var outer = new StackPanel();
@@ -3143,12 +3273,12 @@ namespace CalQuick
         private UIElement BuildHolidaysIcsPopoverContent()
         {
             var stack = new StackPanel();
-            stack.Children.Add(BuildPopoverHeader("Add Holidays or External .ics"));
+            stack.Children.Add(BuildPopoverHeader("Add holidays or another calendar"));
 
-            // 1. 1-Click Public Holidays (Zero OAuth)
+            // 1. Public holidays
             var hTitle = new TextBlock
             {
-                Text = "1-Click Public Holidays (Zero OAuth)",
+                Text = "Public holidays (no sign-in needed)",
                 FontFamily = UiFont,
                 FontSize = 10,
                 FontWeight = FontWeights.SemiBold,
@@ -3182,7 +3312,7 @@ namespace CalQuick
                 BindRes(btn, Control.BackgroundProperty, added ? "BrushControlBg" : "BrushSectionBg");
                 if (added) btn.BorderBrush = pBrush;
                 else BindRes(btn, Control.BorderBrushProperty, "BrushControlBorder");
-                btn.ToolTip = added ? $"{preset.DisplayName} already added" : $"Add {preset.DisplayName} (read-only .ics)";
+                btn.ToolTip = added ? $"{preset.DisplayName} already added" : $"Add {preset.DisplayName} (read-only)";
                 btn.Click += (_, _) => _ = AddHolidayPresetFromUiAsync(captured);
                 presetsWrap.Children.Add(btn);
             }
@@ -3195,7 +3325,7 @@ namespace CalQuick
 
             var uTitle = new TextBlock
             {
-                Text = "External .ics / webcal:// URL",
+                Text = "Calendar link (.ics or webcal://)",
                 FontFamily = UiFont,
                 FontSize = 10,
                 FontWeight = FontWeights.SemiBold,
@@ -3217,6 +3347,7 @@ namespace CalQuick
                 BorderThickness = new Thickness(1),
                 ToolTip = "https://…/basic.ics or webcal://…"
             };
+            AutomationProperties.SetName(urlBox, "Calendar link");
             BindRes(urlBox, Control.BackgroundProperty, "BrushControlBg");
             BindRes(urlBox, Control.BorderBrushProperty, "BrushControlBorder");
             BindRes(urlBox, Control.ForegroundProperty, "BrushTextPrimary");
@@ -3233,7 +3364,7 @@ namespace CalQuick
             Grid.SetColumn(urlBox, 0);
             urlRow.Children.Add(urlBox);
 
-            var addUrlLbl = new TextBlock { Text = "Add URL", FontFamily = UiFont, FontSize = 10.5, FontWeight = FontWeights.SemiBold };
+            var addUrlLbl = new TextBlock { Text = "Add link", FontFamily = UiFont, FontSize = 10.5, FontWeight = FontWeights.SemiBold };
             BindRes(addUrlLbl, TextBlock.ForegroundProperty, "BrushAccentFg");
             var addUrlBtn = CreateRoundedButton(addUrlLbl, 6, new Thickness(9, 4, 9, 4));
             addUrlBtn.Margin = new Thickness(6, 0, 0, 0);
@@ -3255,7 +3386,7 @@ namespace CalQuick
 
             var fileLbl = new TextBlock
             {
-                Text = "Offline local calendar file:",
+                Text = "Calendar file on this PC:",
                 FontFamily = UiFont,
                 FontSize = 10.5,
                 VerticalAlignment = VerticalAlignment.Center
@@ -3322,7 +3453,7 @@ namespace CalQuick
             var introText = new TextBlock
             {
                 Text = hasBuiltIn
-                    ? $"Sign in securely in your browser to sync your {(isOutlook ? "Microsoft Outlook.com" : "Google")} calendar (OAuth 2.0 PKCE · DPAPI encrypted)."
+                    ? $"Sign in to {(isOutlook ? "Outlook.com" : "Google")} in your browser. Your calendar goes only between {(isOutlook ? "Microsoft" : "Google")} and this PC, and your sign-in is stored encrypted here."
                     : $"This local source build has no built-in {(isOutlook ? "Microsoft" : "Google")} OAuth key. Paste your own Desktop Client ID below once, or use an official release.",
                 FontFamily = UiFont,
                 FontSize = 10.5,
@@ -3363,10 +3494,10 @@ namespace CalQuick
             if (!isOutlook)
             {
                 secretBox = CreateCompactPasswordInput(
-                    "Google Client Secret (optional, DPAPI encrypted)",
+                    "Google Client Secret (optional, stored encrypted)",
                     _sync.GetGoogleClientSecret(),
                     v => _sync.SetGoogleClientSecret(v));
-                advPanel.Children.Add(WrapLabeledInput("Google Client Secret (optional · DPAPI encrypted)", secretBox));
+                advPanel.Children.Add(WrapLabeledInput("Google Client Secret (optional, stored encrypted)", secretBox));
             }
 
             // Collapsed/Expanded "Advanced: Custom Client ID…" toggle
@@ -3459,7 +3590,7 @@ namespace CalQuick
             var escapeWrap = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
             var escapePrefix = new TextBlock
             {
-                Text = "Work IT blocks sign-in or prefer read-only? ",
+                Text = "Work or school account, or read-only? ",
                 FontFamily = UiFont,
                 FontSize = 10
             };
@@ -3468,7 +3599,7 @@ namespace CalQuick
 
             var icsLinkLbl = new TextBlock
             {
-                Text = "Paste a private .ics link in + Holidays / ICS →",
+                Text = "Paste a calendar link in + Holidays / ICS →",
                 FontFamily = UiFont,
                 FontSize = 10,
                 FontWeight = FontWeights.SemiBold,
@@ -4160,7 +4291,7 @@ namespace CalQuick
             return b;
         }
 
-        private static Button BuildFluentSwitchRow(string label, string? sublabel, bool initial, Action<bool> onChanged)
+        private static NamedButton BuildFluentSwitchRow(string label, string? sublabel, bool initial, Action<bool> onChanged)
         {
             bool state = initial;
             var grid = new Grid();
@@ -4191,6 +4322,7 @@ namespace CalQuick
             btn.BorderBrush = Brushes.Transparent;
             btn.HorizontalContentAlignment = HorizontalAlignment.Stretch;
             btn.Tag = (track, knob, state);
+            AutomationProperties.SetName(btn, label);
             UpdateFluentSwitchVisual(btn, state);
 
             btn.Click += (_, _) =>
@@ -4207,6 +4339,7 @@ namespace CalQuick
         {
             var (track, knob, _) = ((Border, Ellipse, bool))btn.Tag;
             btn.Tag = (track, knob, isOn);
+            if (btn is NamedButton named) named.IsOn = isOn;
             BindRes(track, Border.BackgroundProperty, isOn ? "BrushAccent" : "BrushSwitchTrackOff");
             BindRes(track, Border.BorderBrushProperty, isOn ? "BrushAccent" : "BrushSwitchBorderOff");
             BindRes(knob, Shape.FillProperty, isOn ? "BrushAccentFg" : "BrushSwitchKnobOff");
@@ -4255,6 +4388,7 @@ namespace CalQuick
             var sp = new StackPanel { Margin = new Thickness(0, 0, 0, 5) };
             var l = new TextBlock { Text = label, FontFamily = UiFont, FontSize = 10, Margin = new Thickness(0, 0, 0, 2) };
             BindRes(l, TextBlock.ForegroundProperty, "BrushTextSecondary");
+            AutomationProperties.SetName(box, label);
             sp.Children.Add(l);
             sp.Children.Add(box);
             return sp;
@@ -4355,7 +4489,7 @@ namespace CalQuick
             return (btn, icon);
         }
 
-        private static Button CreateRoundedButton(object content, double cornerRadius, Thickness padding)
+        private static NamedButton CreateRoundedButton(object content, double cornerRadius, Thickness padding)
         {
             string cr = cornerRadius.ToString(CultureInfo.InvariantCulture);
             string xaml =
@@ -4378,7 +4512,7 @@ namespace CalQuick
                 "</ControlTemplate.Triggers>" +
                 "</ControlTemplate>";
 
-            return new Button
+            return new NamedButton
             {
                 Content = content,
                 Padding = padding,

@@ -11,14 +11,61 @@ namespace CalQuick
     {
         private static readonly Regex QuotedRx = new Regex("\"([^\"]+)\"", RegexOptions.Compiled);
         private static readonly Regex BothAllRx = new Regex(@"@(both|all)\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
-        private static readonly Regex TmrRx = new Regex(@"\b(tmr|tomorrow)\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
-        private static readonly Regex TodayRx = new Regex(@"\btoday\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
-        private static readonly Regex WeekdayRx = new Regex(@"\b(mon|monday|tue|tues|tuesday|wed|wednesday|thu|thur|thurs|thursday|fri|friday|sat|saturday|sun|sunday)\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
-        private static readonly Regex AllDayRx = new Regex(@"\ball[\s-]?day\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
-        private static readonly Regex RangeRx = new Regex(@"(?<![$€£¥])\b(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)?\s*[-–]\s*(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)?\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
-        private static readonly Regex Time12Rx = new Regex(@"(?<![$€£¥])\b(1[0-2]|[1-9])(?:[:.](\d{2}))?\s*(am|pm)\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
-        private static readonly Regex Time24Rx = new Regex(@"(?<![$€£¥])\b([01]?\d|2[0-3]):([0-5]\d)\b", RegexOptions.Compiled);
-        private static readonly Regex DurRx = new Regex(@"\b(\d+(?:\.\d+)?)\s*(hrs?|h|mins?|m)\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        private const RegexOptions Rx = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled;
+        private const string NoMoney = @"(?<![$€£¥\w.])";
+        private const string AmPm = @"(?:am|pm|a\.m\.?|p\.m\.?)";
+        private const string MonthNames = @"jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?";
+        private const string WeekdayNames = @"mon(?:day)?|tue(?:s|sday)?|wed(?:nesday)?|thu(?:r|rs|rsday)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?";
+        // A day number must not be the start of a clock time ("Call Jan 3pm", "Lunch with May 12:30")
+        private const string NotATime = @"(?![\d:]|\.\d|\s*" + AmPm + @"\b)";
+
+        private static readonly Regex TmrRx = new Regex(@"\b(?:on\s+)?(?:tmr|tomorrow)\b", Rx);
+        private static readonly Regex TodayRx = new Regex(@"\btoday\b", Rx);
+        private static readonly Regex TonightRx = new Regex(@"\btonight\b", Rx);
+        private static readonly Regex InDaysRx = new Regex(@"\bin\s+(\d{1,3}|an?|one|two|three)\s+(days?|weeks?)\b", Rx);
+        // "Buy sun cream", "Sat nav" and "in the sun" are not weekdays
+        private static readonly Regex WeekdayRx = new Regex(
+            @"(?<!\bthe\s)\b(?:on\s+)?(?:(next|this)\s+)?(" + WeekdayNames + @")\b" +
+            @"(?!(?<=\bsun)[\s-]*(?:cream|screen|block|hats?|glasses|light|set|rise|tan|lotion|beds?|dress|burn|shades?|protection|flowers?|dried|oil|room|roof|loungers?|bath\w*|salutations?)\b)" +
+            @"(?!(?<=\bsat)[\s-]*(?:nav|phone|tv|exams?|tests?|prep|scores?)\b)", Rx);
+
+        private static readonly Regex DateRx = new Regex(
+            @"(?<![\w$€£¥/.-])(?:" +
+            @"(?<y>(?:19|20)\d\d)[-/](?<m>\d{1,2})[-/](?<d>\d{1,2})(?![\d:/-])" +
+            @"|(?<d>\d{1,2})(?:st|nd|rd|th|\.)?\s*(?:of\s+)?(?<mon>" + MonthNames + @")\b\.?(?:,?\s+(?<y>20\d\d)\b(?!:))?" +
+            @"|(?<mon>" + MonthNames + @")\b\.?\s*(?<d>\d{1,2})(?:st|nd|rd|th)?" + NotATime + @"(?:,?\s+(?<y>20\d\d)\b(?!:))?" +
+            @"|(?<d>\d{1,2})\.(?<m>\d{1,2})\.(?<y>20\d\d|\d\d(?!\d|:))?(?!\w)" +
+            @"|(?<s1>\d{1,2})/(?<s2>\d{1,2})(?:/(?<y>20\d\d|\d\d))?(?![\w/]|\s*(?:kg|g|lbs?|oz|cups?|l|litres?|liters?|pints?|tsp|tbsp|miles?|km|hours?|hrs?|days?|price|off)\b)" +
+            @")", Rx);
+        // "Jan 5-7" and "5-7 Jan"
+        private static readonly Regex DayToDayRx = new Regex(
+            @"(?<![\w$€£¥/.-])(?:" +
+            @"(?<mon>" + MonthNames + @")\b\.?\s*(?<d>\d{1,2})(?:st|nd|rd|th)?\s*(?:[-–]|to|until|till)\s*(?<d2>\d{1,2})(?:st|nd|rd|th)?" + NotATime +
+            @"|(?<d>\d{1,2})(?:st|nd|rd|th|\.)?\s*(?:[-–]|to|until|till)\s*(?<d2>\d{1,2})(?:st|nd|rd|th|\.)?\s*(?<mon>" + MonthNames + @")\b\.?" +
+            @")(?:,?\s+(?<y>20\d\d)\b(?!:))?", Rx);
+        private static readonly Regex DateSepRx = new Regex(@"\G\s*(?:[-–]|\bto\b|\buntil\b|\btill\b)\s*", Rx);
+        private static readonly Regex DatePrefixRx = new Regex(@"\b(?:(?:on|from)\s+)?(?:(?:" + WeekdayNames + @")\b\.?,?\s*)?$|\b(?:on|from)\s+$", Rx);
+        private static readonly Regex DateSuffixRx = new Regex(@"\G\s*,?\s*\((?:" + WeekdayNames + @")\)", Rx);
+
+        private static readonly Regex AllDayRx = new Regex(@"\ball[\s-]?day\b", Rx);
+        private static readonly Regex RangeRx = new Regex(@"(?<![$€£¥])\b(?:from\s+|at\s+)?(?<![$€£¥\d.:])(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)?\s*[-–]\s*(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)?\b", Rx);
+        // With words ("3 to 5pm") at least one side must look like a time, so "10 to 12 people" stays a title
+        private static readonly Regex WordRangeRx = new Regex(@"(?<![$€£¥])\b(?:from\s+|at\s+)?(?<![$€£¥\d.:])(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)?\s+(?:to|until|till)\s+(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)?\b", Rx);
+        private static readonly Regex Time12Rx = new Regex(@"(?<![$€£¥])\b(?:(?:at|from)\s+)?(?<![$€£¥\d.:])(1[0-2]|[1-9])(?:[:.](\d{2}))?\s*(am|pm|a\.m\.?|p\.m\.?)(?!\w)", Rx);
+        private static readonly Regex Time24Rx = new Regex(@"(?<![$€£¥])\b(?:(?:at|from)\s+)?(?<![$€£¥\d.:])([01]?\d|2[0-3]):([0-5]\d)\b", Rx);
+        // "14h30" is a clock time; "1h30" is a length
+        private static readonly Regex TimeHRx = new Regex(@"\b(?:at\s+([01]?\d|2[0-3])|([5-9]|0\d|1\d|2[0-3]))h([0-5]\d)\b", Rx);
+        private static readonly Regex NoonRx = new Regex(@"\b(?:at\s+)?(?:12\s*)?noon\b", Rx);
+        // "at 3" only at the end or before a joining word, so "Lunch at 5 Guys" stays a title
+        private static readonly Regex AtHourRx = new Regex(@"\bat\s+(\d{1,2})(?=\s*$|\s*,|\s+(?:for|with|on|in|and|to)\b)", Rx);
+        private const string HourUnit = @"(?:hours?|hrs?|h)";
+        private const string MinUnit = @"(?:minutes?|mins?|m)";
+        private const string DurCore =
+            @"(?:(?<h>\d+(?:\.\d+)?)\s*" + HourUnit + @"\s*(?:and\s+)?(?<m>[0-5]?\d)\s*" + MinUnit +
+            @"|(?<h>\d+)h(?<m>[0-5]\d)|(?<h>\d+(?:\.\d+)?)\s*" + HourUnit + @"|(?<m>\d+(?:\.\d+)?)\s*" + MinUnit +
+            @"|(?<half>half\s+an\s+hour)|(?<one>an\s+hour))\b";
+        private static readonly Regex InTimeRx = new Regex(@"\bin\s+" + DurCore, Rx);
+        private static readonly Regex DurRx = new Regex(@"(?<![$€£¥\d.])\b(?:for\s+)?" + DurCore, Rx);
         private static readonly Regex MultiSpaceRx = new Regex(@"\s+", RegexOptions.Compiled);
         private static readonly ConcurrentDictionary<string, Regex> AliasRxCache = new ConcurrentDictionary<string, Regex>(StringComparer.OrdinalIgnoreCase);
 
@@ -44,13 +91,16 @@ namespace CalQuick
             string defaultNoTimeMode = "NextHalfHour",
             int? overrideStartMinutes = null,
             int? overrideDurationMinutes = null,
-            IReadOnlyList<string>? overrideCalendarIds = null)
+            IReadOnlyList<string>? overrideCalendarIds = null,
+            bool? monthFirst = null)
         {
             string text = (rawInput ?? string.Empty).Trim();
             DateTime targetDate = selectedDate.Date;
             int? startMin = null;
             int durMin = 30;
             bool explicitTime = false;
+            bool tonight = false;
+            int allDayDays = 1;
             List<string>? parsedCalIds = null;
 
             // 1. Protect double-quoted substrings from token stripping
@@ -84,32 +134,83 @@ namespace CalQuick
                 if (matched.Count > 0) parsedCalIds = matched;
             }
 
-            // 3. Relative dates (today / tmr / weekday)
-            if (TmrRx.IsMatch(text))
+            // 3. Dates: "in 2 hours", then a calendar date, then today / tonight / tomorrow / weekday
+            var mIn = InTimeRx.Match(text);
+            if (mIn.Success && ReadDuration(mIn) is int inMinutes && inMinutes > 0)
+            {
+                DateTime at = nowLocal.AddMinutes(inMinutes);
+                int rounded = (int)Math.Ceiling((at - at.Date).TotalMinutes / 5.0) * 5;
+                at = at.Date.AddMinutes(rounded);
+                targetDate = at.Date;
+                startMin = at.Hour * 60 + at.Minute;
+                explicitTime = true;
+                text = Cut(text, mIn.Index, mIn.Length);
+            }
+            else if (TryTakeDate(ref text, nowLocal.Date, monthFirst ?? RegionPutsMonthFirst(), out DateTime firstDay, out DateTime lastDay))
+            {
+                targetDate = firstDay;
+                allDayDays = (lastDay - firstDay).Days + 1;
+            }
+            else if (InDaysRx.Match(text) is { Success: true } mDays)
+            {
+                int n = mDays.Groups[1].Value.ToLowerInvariant() switch
+                {
+                    "a" or "an" or "one" => 1,
+                    "two" => 2,
+                    "three" => 3,
+                    var digits => int.Parse(digits, CultureInfo.InvariantCulture)
+                };
+                if (mDays.Groups[2].Value.StartsWith("w", StringComparison.OrdinalIgnoreCase)) n *= 7;
+                targetDate = nowLocal.Date.AddDays(n);
+                text = Cut(text, mDays.Index, mDays.Length);
+            }
+            else if (TmrRx.IsMatch(text))
             {
                 targetDate = nowLocal.Date.AddDays(1);
-                text = TmrRx.Replace(text, string.Empty).Trim();
+                text = TmrRx.Replace(text, " ").Trim();
+            }
+            else if (TonightRx.IsMatch(text))
+            {
+                targetDate = nowLocal.Date;
+                tonight = true;
+                text = TonightRx.Replace(text, " ").Trim();
             }
             else if (TodayRx.IsMatch(text))
             {
                 targetDate = nowLocal.Date;
-                text = TodayRx.Replace(text, string.Empty).Trim();
+                text = TodayRx.Replace(text, " ").Trim();
             }
             else
             {
                 var wdMatch = WeekdayRx.Match(text);
                 if (wdMatch.Success)
                 {
-                    DayOfWeek want = ParseDayOfWeek(wdMatch.Groups[1].Value);
-                    int diff = ((int)want - (int)nowLocal.DayOfWeek + 7) % 7;
-                    if (diff == 0) diff = 7;
-                    targetDate = nowLocal.Date.AddDays(diff);
-                    text = WeekdayRx.Replace(text, string.Empty, 1).Trim();
+                    DayOfWeek want = ParseDayOfWeek(wdMatch.Groups[2].Value);
+                    if (string.Equals(wdMatch.Groups[1].Value, "next", StringComparison.OrdinalIgnoreCase))
+                    {
+                        // "next Friday" is the Friday of next week (weeks start on Monday)
+                        DateTime nextMonday = nowLocal.Date.AddDays(7 - ((int)nowLocal.DayOfWeek + 6) % 7);
+                        targetDate = nextMonday.AddDays(((int)want + 6) % 7);
+                    }
+                    else
+                    {
+                        int diff = ((int)want - (int)nowLocal.DayOfWeek + 7) % 7;
+                        if (diff == 0) diff = 7;
+                        targetDate = nowLocal.Date.AddDays(diff);
+                    }
+                    text = Cut(text, wdMatch.Index, wdMatch.Length);
                 }
             }
 
             // 4. All-day vs Time Range vs Single Time + Duration
-            if (AllDayRx.IsMatch(text))
+            if (allDayDays > 1)
+            {
+                // Several days ("Jan 5-7"): one all-day event. A typed clock time stays in the title.
+                durMin = 0;
+                explicitTime = true;
+                text = AllDayRx.Replace(text, " ").Trim();
+            }
+            else if (AllDayRx.IsMatch(text))
             {
                 durMin = 0;
                 explicitTime = true;
@@ -117,8 +218,25 @@ namespace CalQuick
             }
             else
             {
+                // "7-9pm" and "10-11:30" are clearly times. A bare "3-4" is one only when nothing clearer is typed,
+                // so "Dinner 3-4 people 7pm" is at 7pm.
+                static bool IsClear(Match m) => m.Groups[2].Success || m.Groups[3].Success || m.Groups[5].Success || m.Groups[6].Success;
                 var mRange = RangeRx.Match(text);
-                if (mRange.Success)
+                if (mRange.Success && !IsClear(mRange))
+                {
+                    var bare = mRange;
+                    while (mRange.Success && !IsClear(mRange)) mRange = mRange.NextMatch();
+                    bool clearTime = Time12Rx.IsMatch(text) || Time24Rx.IsMatch(text) || TimeHRx.IsMatch(text)
+                                     || NoonRx.IsMatch(text) || AtHourRx.IsMatch(text);
+                    if (!mRange.Success && !clearTime) mRange = bare;
+                }
+                if (!mRange.Success)
+                {
+                    var mWords = WordRangeRx.Match(text);
+                    if (mWords.Success && IsClear(mWords))
+                        mRange = mWords;
+                }
+                if (!explicitTime && mRange.Success)
                 {
                     int h1 = int.Parse(mRange.Groups[1].Value, CultureInfo.InvariantCulture);
                     int min1 = mRange.Groups[2].Success ? int.Parse(mRange.Groups[2].Value, CultureInfo.InvariantCulture) : 0;
@@ -150,7 +268,7 @@ namespace CalQuick
                         else
                             durMin = 60;
                         explicitTime = true;
-                        text = text.Remove(mRange.Index, mRange.Length).Trim();
+                        text = Cut(text, mRange.Index, mRange.Length);
                     }
                 }
 
@@ -161,14 +279,14 @@ namespace CalQuick
                     {
                         int h = int.Parse(m12.Groups[1].Value, CultureInfo.InvariantCulture);
                         int mm = m12.Groups[2].Success ? int.Parse(m12.Groups[2].Value, CultureInfo.InvariantCulture) : 0;
-                        string ap = m12.Groups[3].Value.ToLowerInvariant();
+                        string ap = m12.Groups[3].Value.ToLowerInvariant().Replace(".", string.Empty);
                         if (ap == "pm" && h < 12) h += 12;
                         if (ap == "am" && h == 12) h = 0;
                         if (mm < 60)
                         {
                             startMin = h * 60 + mm;
                             explicitTime = true;
-                            text = text.Remove(m12.Index, m12.Length).Trim();
+                            text = Cut(text, m12.Index, m12.Length);
                         }
                     }
                     else
@@ -182,19 +300,52 @@ namespace CalQuick
                             {
                                 startMin = h * 60 + mm;
                                 explicitTime = true;
-                                text = text.Remove(m24.Index, m24.Length).Trim();
+                                text = Cut(text, m24.Index, m24.Length);
                             }
                         }
                     }
                 }
 
-                var mDur = DurRx.Match(text);
-                if (mDur.Success && double.TryParse(mDur.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double num) && num > 0)
+                if (!explicitTime)
                 {
-                    string unit = mDur.Groups[2].Value.ToLowerInvariant();
-                    int parsedMins = unit.StartsWith("h") ? (int)Math.Round(num * 60.0) : (int)Math.Round(num);
+                    var mH = TimeHRx.Match(text);
+                    if (mH.Success)
+                    {
+                        string hour = mH.Groups[1].Success ? mH.Groups[1].Value : mH.Groups[2].Value;
+                        startMin = int.Parse(hour, CultureInfo.InvariantCulture) * 60 + int.Parse(mH.Groups[3].Value, CultureInfo.InvariantCulture);
+                        explicitTime = true;
+                        text = Cut(text, mH.Index, mH.Length);
+                    }
+                    else if (NoonRx.Match(text) is { Success: true } mNoon)
+                    {
+                        startMin = 12 * 60;
+                        explicitTime = true;
+                        text = Cut(text, mNoon.Index, mNoon.Length);
+                    }
+                }
+
+                var mDur = DurRx.Match(text);
+                if (mDur.Success && ReadDuration(mDur) is int parsedMins && parsedMins > 0)
+                {
                     durMin = Math.Clamp(parsedMins, 5, 720);
-                    text = text.Remove(mDur.Index, mDur.Length).Trim();
+                    text = Cut(text, mDur.Index, mDur.Length);
+                }
+
+                if (!explicitTime)
+                {
+                    // "at 3" means the afternoon; "tonight at 9" means the evening
+                    var mAt = AtHourRx.Match(text);
+                    if (mAt.Success)
+                    {
+                        int h = int.Parse(mAt.Groups[1].Value, CultureInfo.InvariantCulture);
+                        if (h is >= 1 and <= 23)
+                        {
+                            if (h <= 7 || (tonight && h < 12)) h += 12;
+                            startMin = h * 60;
+                            explicitTime = true;
+                            text = Cut(text, mAt.Index, mAt.Length);
+                        }
+                    }
                 }
             }
 
@@ -250,7 +401,11 @@ namespace CalQuick
                 else
                 {
                     guessedTime = true;
-                    if (targetDate == nowLocal.Date)
+                    if (tonight && nowLocal.Hour < 20)
+                    {
+                        startMin = 20 * 60;
+                    }
+                    else if (targetDate == nowLocal.Date)
                     {
                         int curTotal = nowLocal.Hour * 60 + nowLocal.Minute;
                         int nextHalf = ((curTotal / 30) + 1) * 30;
@@ -277,15 +432,151 @@ namespace CalQuick
                 TargetDate = targetDate,
                 StartMinutes = durMin == 0 ? null : startMin,
                 DurationMinutes = durMin,
+                AllDayDays = allDayDays,
                 IsGuessedTime = guessedTime,
                 TargetCalendarIds = finalCalIds
             };
         }
 
+        /// <summary>Tests and screenshots can force 12- or 24-hour times. Null follows the Windows setting.</summary>
+        internal static bool? Use24HourOverride { get; set; }
+
+        public static bool Use24Hour =>
+            Use24HourOverride ?? CultureInfo.CurrentCulture.DateTimeFormat.ShortTimePattern.Contains('H');
+
         public static string FormatMinutes(int totalMinutes)
         {
             int m = ((totalMinutes % 1440) + 1440) % 1440;
-            return $"{m / 60:00}:{m % 60:00}";
+            if (Use24Hour) return $"{m / 60:00}:{m % 60:00}";
+            return Clock12(m) + (m < 720 ? "am" : "pm");
+        }
+
+        public static string FormatTime(DateTime time) => FormatMinutes(time.Hour * 60 + time.Minute);
+
+        /// <summary>"14:30–15:30", or "2:30–3:30pm" when Windows uses 12-hour times.</summary>
+        public static string FormatTimeRange(int startMinutes, int endMinutes)
+        {
+            int s = ((startMinutes % 1440) + 1440) % 1440;
+            int e = ((endMinutes % 1440) + 1440) % 1440;
+            bool sameHalf = !Use24Hour && (s < 720) == (e < 720);
+            return $"{(sameHalf ? Clock12(s) : FormatMinutes(s))}–{FormatMinutes(e)}";
+        }
+
+        private static string Clock12(int m)
+        {
+            int h = m / 60 % 12;
+            if (h == 0) h = 12;
+            return m % 60 == 0 ? h.ToString(CultureInfo.InvariantCulture) : $"{h}:{m % 60:00}";
+        }
+
+        /// <summary>1/15 or 15/1: follows the short date order set in Windows.</summary>
+        internal static bool RegionPutsMonthFirst()
+        {
+            string p = CultureInfo.CurrentCulture.DateTimeFormat.ShortDatePattern;
+            int month = p.IndexOf('M'), day = p.IndexOf('d');
+            return month >= 0 && day >= 0 && month < day;
+        }
+
+        private static string Cut(string text, int index, int length) =>
+            (text.Substring(0, index) + " " + text.Substring(index + length)).Trim();
+
+        private static int? ReadDuration(Match m)
+        {
+            if (m.Groups["half"].Success) return 30;
+            if (m.Groups["one"].Success) return 60;
+            double total = 0;
+            if (m.Groups["h"].Success && double.TryParse(m.Groups["h"].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double h)) total += h * 60.0;
+            if (m.Groups["m"].Success && double.TryParse(m.Groups["m"].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double min)) total += min;
+            return total > 0 && total < 1_000_000 ? (int)Math.Round(total) : null;
+        }
+
+        /// <summary>Takes the first calendar date (or range of dates) out of the text.</summary>
+        private static bool TryTakeDate(ref string text, DateTime today, bool monthFirst, out DateTime first, out DateTime last)
+        {
+            first = last = default;
+            int index, end;
+            var days = DayToDayRx.Match(text);
+            if (days.Success
+                && ResolveDate(days, "d", today, monthFirst) is DateTime from
+                && ResolveDate(days, "d2", from, monthFirst) is DateTime until
+                && until > from && (until - from).Days <= 366 && until.Month == from.Month)
+            {
+                (first, last, index, end) = (from, until, days.Index, days.Index + days.Length);
+            }
+            else
+            {
+                Match m = DateRx.Match(text);
+                DateTime? start = null;
+                while (m.Success)
+                {
+                    // "Call Jan 5-7pm" is a clock range, not 5 January
+                    var clock = RangeRx.Match(text, m.Groups["d"].Success ? m.Groups["d"].Index : m.Index);
+                    bool startsClock = m.Groups["mon"].Success && m.Groups["mon"].Index < m.Groups["d"].Index
+                                       && clock.Success && clock.Index == m.Groups["d"].Index
+                                       && (clock.Groups[3].Success || clock.Groups[6].Success || clock.Groups[5].Success);
+                    start = startsClock ? null : ResolveDate(m, "d", today, monthFirst);
+                    if (start.HasValue) break;
+                    m = DateRx.Match(text, m.Index + 1);
+                }
+                if (!start.HasValue) return false;
+
+                (first, last, index, end) = (start.Value, start.Value, m.Index, m.Index + m.Length);
+                var sep = DateSepRx.Match(text, end);
+                if (sep.Success)
+                {
+                    var second = DateRx.Match(text, sep.Index + sep.Length);
+                    if (second.Success && second.Index == sep.Index + sep.Length
+                        && ResolveDate(second, "d", first, monthFirst) is DateTime stop
+                        && stop > first && (stop - first).Days <= 366)
+                    {
+                        last = stop;
+                        end = second.Index + second.Length;
+                    }
+                }
+            }
+
+            var suffix = DateSuffixRx.Match(text, end);
+            if (suffix.Success) end = suffix.Index + suffix.Length;
+            var prefix = DatePrefixRx.Match(text.Substring(0, index));
+            if (prefix.Success) index = prefix.Index;
+            text = Cut(text, index, end - index);
+            return true;
+        }
+
+        /// <summary>A date without a year means the next one, counted from <paramref name="notBefore"/>.</summary>
+        private static DateTime? ResolveDate(Match m, string dayGroup, DateTime notBefore, bool monthFirst)
+        {
+            int month, day;
+            if (m.Groups["s1"].Success)
+            {
+                int a = int.Parse(m.Groups["s1"].Value, CultureInfo.InvariantCulture);
+                int b = int.Parse(m.Groups["s2"].Value, CultureInfo.InvariantCulture);
+                if (a == 24 && b == 7 && !m.Groups["y"].Success) return null; // "24/7 support"
+                (month, day) = monthFirst ? (a, b) : (b, a);
+                if (month > 12 && day <= 12) (month, day) = (day, month);
+            }
+            else
+            {
+                day = int.Parse(m.Groups[dayGroup].Value, CultureInfo.InvariantCulture);
+                month = m.Groups["mon"].Success
+                    ? "janfebmaraprmayjunjulaugsepoctnovdec".IndexOf(m.Groups["mon"].Value.Substring(0, 3).ToLowerInvariant(), StringComparison.Ordinal) / 3 + 1
+                    : int.Parse(m.Groups["m"].Value, CultureInfo.InvariantCulture);
+            }
+            if (month is < 1 or > 12 || day is < 1 or > 31) return null;
+
+            if (m.Groups["y"].Success)
+            {
+                int year = int.Parse(m.Groups["y"].Value, CultureInfo.InvariantCulture);
+                if (year < 100) year += 2000;
+                return day <= DateTime.DaysInMonth(year, month) ? new DateTime(year, month, day) : null;
+            }
+            for (int y = notBefore.Year; y <= notBefore.Year + 8; y++)
+            {
+                if (day > DateTime.DaysInMonth(y, month)) continue;
+                var d = new DateTime(y, month, day);
+                if (d >= notBefore) return d;
+            }
+            return null;
         }
 
         public static string FormatDuration(int minutes)

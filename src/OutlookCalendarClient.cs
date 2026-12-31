@@ -56,7 +56,7 @@ namespace CalQuick
                 $"&endDateTime={Uri.EscapeDataString(rangeEndUtc.ToString("o", CultureInfo.InvariantCulture))}" +
                 $"&$select=id,subject,start,end,isAllDay&$top=200";
 
-            for (int page = 0; page < 10 && !string.IsNullOrWhiteSpace(nextUrl); page++)
+            for (int page = 0; page < 40 && !string.IsNullOrWhiteSpace(nextUrl); page++)
             {
                 using var req = new HttpRequestMessage(HttpMethod.Get, nextUrl);
                 req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);

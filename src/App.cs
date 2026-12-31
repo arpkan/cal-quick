@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
 using System.Text;
 using System.Threading;
 using System.Windows;
@@ -82,6 +84,256 @@ namespace CalQuick
             }
         }
 
+        /// <summary>Delete and Undo with a pretend Google calendar. Nothing leaves this PC.</summary>
+        private static void RunDeleteUndoTests(Action<bool, string> check)
+        {
+            var settings = new WidgetSettings
+            {
+                Calendars = new List<ConnectedCalendar>
+                {
+                    new ConnectedCalendar { Id = "g", Provider = CalendarProvider.Google, Alias = "Personal", Visible = true }
+                }
+            };
+            var day = new DateTime(2027, 1, 15, 14, 30, 0);
+            CalendarEvent Make(string id) => new CalendarEvent
+            {
+                Id = id, Title = id, StartLocal = day, EndLocal = day.AddHours(1),
+                CalendarIds = new List<string> { "g" },
+                RemoteEventIds = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["g"] = "remote-" + id }
+            };
+            var all = new[] { "undo", "send", "offline", "gone", "refused" };
+            File.WriteAllText(SettingsManager.ActiveCachePath, System.Text.Json.JsonSerializer.Serialize(
+                new CachedCalendarData { Events = all.Select(Make).ToList() }));
+
+            var sent = new List<string>();
+            var messages = new List<string>();
+            Func<ConnectedCalendar, string, Task> server = (_, remoteId) =>
+            {
+                lock (sent) sent.Add(remoteId);
+                return remoteId switch
+                {
+                    "remote-offline" => throw new System.Net.Http.HttpRequestException("no internet"),
+                    "remote-gone" => throw new System.Net.Http.HttpRequestException("gone", null, System.Net.HttpStatusCode.Gone),
+                    "remote-refused" => throw new System.Net.Http.HttpRequestException("no", null, System.Net.HttpStatusCode.Forbidden),
+                    _ => Task.CompletedTask
+                };
+            };
+            var visible = new HashSet<string> { "g" };
+            var wait = TimeSpan.FromMilliseconds(200);
+
+            using (var sync = new CalendarSyncService(settings) { RemoteDeleteOverride = server })
+            {
+                sync.DeleteFailed += messages.Add;
+                string Shown() => string.Join(" ", sync.GetEventsForDate(day.Date, visible).Select(e => e.Title).OrderBy(x => x));
+                CalendarEvent Find(string id) => sync.GetEventsForDate(day.Date, visible).First(e => e.Id == id);
+
+                var undo = Find("undo");
+                Task pending = Task.Run(() => sync.DeleteEventAsync(undo, wait));
+                System.Threading.SpinWait.SpinUntil(() => !Shown().Contains("undo"), 2000);
+                bool hidden = !Shown().Contains("undo");
+                bool filtered = sync.WithoutDeleted(new[] { Make("undo"), Make("send") }).Count == 1;
+                bool undone = sync.TryUndoDelete(undo);
+                pending.Wait(5000);
+                check(hidden && filtered && undone && sent.Count == 0 && Find("undo").RemoteEventIds["g"] == "remote-undo",
+                    "Undo after delete keeps the original event and tells the calendar nothing");
+
+                var gone = Find("send");
+                Task.Run(() => sync.DeleteEventAsync(gone, wait)).Wait(5000);
+                check(sent.SequenceEqual(new[] { "remote-send" }) && !Shown().Contains("send") && !sync.TryUndoDelete(Make("send"))
+                      && sync.WithoutDeleted(new[] { Make("send") }).Count == 0,
+                    "A delete is sent once, after the Undo time");
+
+                foreach (string id in new[] { "gone", "refused", "offline" })
+                {
+                    var ev = Find(id);
+                    Task.Run(() => sync.DeleteEventAsync(ev, TimeSpan.Zero)).Wait(5000);
+                }
+                check(messages.Count == 2 && messages[0].Contains("didn't allow") && messages[1].Contains("try again"),
+                    $"A failed delete says so ({string.Join(" | ", messages)})");
+                check(sync.WithoutDeleted(new[] { Make("offline"), Make("refused"), Make("gone") }).Select(e => e.Id).SequenceEqual(new[] { "refused" }),
+                    "An unsent delete stays hidden, a refused one comes back");
+            }
+
+            // After a restart the unsent delete is still remembered
+            using (var again = new CalendarSyncService(settings) { RemoteDeleteOverride = server })
+            {
+                check(again.WithoutDeleted(new[] { Make("offline") }).Count == 0
+                      && !again.GetEventsForDate(day.Date, visible).Any(e => e.Id == "offline"),
+                    "An unsent delete survives closing CalQuick");
+            }
+
+            // Several days typed at once become one event with the right end
+            using (var local = new CalendarSyncService(new WidgetSettings()))
+            {
+                var draft = NaturalTimeParser.Parse("Trip 5-7 Jan", day, new DateTime(2026, 12, 31, 10, 0, 0), new List<ConnectedCalendar>());
+                var trip = Task.Run(() => local.CreateEventAsync(draft)).GetAwaiter().GetResult();
+                check(trip.IsAllDay && trip.StartLocal == new DateTime(2027, 1, 5) && trip.EndLocal == new DateTime(2027, 1, 8), "\"Trip 5-7 Jan\" lasts three days");
+            }
+            File.Delete(SettingsManager.ActiveCachePath);
+        }
+
+        private static void RunRepeatingIcsTests(Action<bool, string> check)
+        {
+            static List<CalendarEvent> Parse(string body, DateTime from, DateTime to) =>
+                IcsCalendarClient.ParseIcs("BEGIN:VCALENDAR\r\n" + body.Replace("\n", "\r\n") + "\r\nEND:VCALENDAR\r\n", "ics", from, to);
+
+            // Expected days inside January to April 2027, for an event starting on the given day at 09:00 PC time
+            foreach (var (name, start, rule, want) in new[]
+            {
+                ("daily, 3 times", "20270104", "FREQ=DAILY;COUNT=3", "01-04 01-05 01-06"),
+                ("every other day until", "20270104", "FREQ=DAILY;INTERVAL=2;UNTIL=20270110", "01-04 01-06 01-08 01-10"),
+                ("weekdays", "20270107", "FREQ=DAILY;BYDAY=MO,TU,WE,TH,FR;COUNT=4", "01-07 01-08 01-11 01-12"),
+                ("weekly", "20270401", "FREQ=WEEKLY", "04-01 04-08 04-15 04-22 04-29"),
+                ("weekly from years ago", "20050103", "FREQ=WEEKLY;INTERVAL=13", "03-08"),
+                ("Tuesday and Thursday, every 2 weeks", "20270105", "FREQ=WEEKLY;INTERVAL=2;BYDAY=TU,TH;COUNT=4", "01-05 01-07 01-19 01-21"),
+                ("monthly on the 31st", "20270131", "FREQ=MONTHLY", "01-31 03-31"),
+                ("second Tuesday", "20270112", "FREQ=MONTHLY;BYDAY=2TU", "01-12 02-09 03-09 04-13"),
+                ("last Friday", "20270129", "FREQ=MONTHLY;BYDAY=-1FR", "01-29 02-26 03-26 04-30"),
+                ("last day of the month", "20270131", "FREQ=MONTHLY;BYMONTHDAY=-1", "01-31 02-28 03-31 04-30"),
+                ("last working day", "20270129", "FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1", "01-29 02-26 03-31 04-30"),
+                ("yearly, third Monday in January", "20200120", "FREQ=YEARLY;BYMONTH=1;BYDAY=3MO", "01-18"),
+                ("unsupported rule shows the first event", "20270104", "FREQ=HOURLY", "01-04"),
+            })
+            {
+                var list = Parse($"BEGIN:VEVENT\nUID:r\nDTSTART:{start}T090000\nDTEND:{start}T100000\nRRULE:{rule}\nSUMMARY:R\nEND:VEVENT",
+                    new DateTime(2027, 1, 1), new DateTime(2027, 4, 30, 23, 59, 59));
+                string got = string.Join(" ", list.Select(e => e.StartLocal.ToString("MM-dd")));
+                check(got == want && list.All(e => e.StartLocal.Hour == 9 && e.DurationMinutes == 60) && list.Select(e => e.Id).Distinct().Count() == list.Count,
+                    $"Repeating .ics: {name}" + (got == want ? "" : $" -> {got} (expected {want})"));
+            }
+
+            // Moved, cancelled and removed dates of a weekly meeting, with the moved date listed before the series
+            var changed = Parse(
+                "BEGIN:VEVENT\nUID:w\nRECURRENCE-ID:20270111T090000\nDTSTART:20270112T140000\nDTEND:20270112T150000\nSUMMARY:Moved\nEND:VEVENT\n" +
+                "BEGIN:VEVENT\nUID:w\nDTSTART:20270104T090000\nDTEND:20270104T100000\nRRULE:FREQ=WEEKLY;COUNT=5\nEXDATE:20270118T090000\nSUMMARY:Weekly\nEND:VEVENT\n" +
+                "BEGIN:VEVENT\nUID:w\nRECURRENCE-ID:20270125T090000\nSTATUS:CANCELLED\nDTSTART:20270125T090000\nSUMMARY:Weekly\nEND:VEVENT",
+                new DateTime(2027, 1, 1), new DateTime(2027, 12, 31));
+            string changedGot = string.Join(" ", changed.OrderBy(e => e.StartLocal).Select(e => $"{e.Title}:{e.StartLocal:MM-dd}"));
+            check(changedGot == "Weekly:01-04 Moved:01-12 Weekly:02-01", $"Repeating .ics: moved, cancelled and removed dates ({changedGot})");
+
+            // 09:00 in New York must stay 09:00 there after the clocks change on 14 March 2027
+            var ny = TimeZoneInfo.FindSystemTimeZoneById("America/New_York");
+            var dst = Parse("BEGIN:VEVENT\nUID:ny\nDTSTART;TZID=America/New_York:20270308T090000\nDTEND;TZID=America/New_York:20270308T093000\nRRULE:FREQ=WEEKLY;UNTIL=20270322T130000Z\nSUMMARY:NY\nEND:VEVENT",
+                new DateTime(2027, 1, 1), new DateTime(2027, 12, 31));
+            check(dst.Count == 3 && dst.All(e => TimeZoneInfo.ConvertTime(e.StartLocal, TimeZoneInfo.Local, ny).TimeOfDay == new TimeSpan(9, 0, 0)),
+                "Repeating .ics: keeps its local time when the clocks change");
+
+            var allDay = Parse("BEGIN:VEVENT\nUID:ad\nDTSTART;VALUE=DATE:20270104\nDTEND;VALUE=DATE:20270106\nRRULE:FREQ=WEEKLY;UNTIL=20270118\nEXDATE;VALUE=DATE:20270111\nSUMMARY:Bin\nEND:VEVENT",
+                new DateTime(2027, 1, 1), new DateTime(2027, 12, 31));
+            check(allDay.Count == 2 && allDay.All(e => e.IsAllDay && (e.EndLocal - e.StartLocal).Days == 2) && allDay[1].StartLocal == new DateTime(2027, 1, 18),
+                "Repeating .ics: all-day events over two days");
+        }
+
+        /// <summary>Typed phrase -> title, date, start and length. Thursday 31 December 2026, 10:07.</summary>
+        private static void RunParserPhraseTests(List<ConnectedCalendar> cals, Action<bool, string> check)
+        {
+            var now = new DateTime(2026, 12, 31, 10, 7, 0);
+            // start: "HH:mm", "day" (all day) or "auto" (no time typed)
+            var cases = new (string Input, string Title, string Date, string Start, int Minutes)[]
+            {
+                // Dates
+                ("Dentist 15 Jan 3pm", "Dentist", "2027-01-15", "15:00", 30),
+                ("Dentist Jan 15 14:30 1h", "Dentist", "2027-01-15", "14:30", 60),
+                ("Dentist on Fri, 15th January at 3pm", "Dentist", "2027-01-15", "15:00", 30),
+                ("Dentist 2027-01-15 14:30", "Dentist", "2027-01-15", "14:30", 30),
+                ("Dentist 15.01. 9:00", "Dentist", "2027-01-15", "09:00", 30),
+                ("Dentist 15.01.2027 9:00", "Dentist", "2027-01-15", "09:00", 30),
+                ("Dentist 1/15 3pm", "Dentist", "2027-01-15", "15:00", 30),
+                ("Dentist 15/1 3pm", "Dentist", "2027-01-15", "15:00", 30),
+                ("Party 31 Dec 8pm", "Party", "2026-12-31", "20:00", 30),
+                ("Leap 29 Feb all day", "Leap", "2028-02-29", "day", 0),
+                ("Renew passport March 3, 2028", "Renew passport", "2028-03-03", "auto", 30),
+                ("Invoice in 3 days 9:00", "Invoice", "2027-01-03", "09:00", 30),
+                ("Dentist next Monday 9am", "Dentist", "2027-01-04", "09:00", 30),
+                ("Dentist Monday 9am", "Dentist", "2027-01-04", "09:00", 30),
+                ("Dentist next Sunday 9am", "Dentist", "2027-01-10", "09:00", 30),
+                ("Lunch on Friday 12:00", "Lunch", "2027-01-01", "12:00", 30),
+                // Times and lengths
+                ("Lunch with Sam at 3pm", "Lunch with Sam", "2026-12-31", "15:00", 30),
+                ("Lunch noon", "Lunch", "2026-12-31", "12:00", 30),
+                ("Lunch tomorrow at noon 1h", "Lunch", "2027-01-01", "12:00", 60),
+                ("Movie tonight", "Movie", "2026-12-31", "20:00", 30),
+                ("Movie tonight at 9", "Movie", "2026-12-31", "21:00", 30),
+                ("Call Bob at 3", "Call Bob", "2026-12-31", "15:00", 30),
+                ("Call at 10 with Bob", "Call with Bob", "2026-12-31", "10:00", 30),
+                ("Call mum in 2 hours", "Call mum", "2026-12-31", "12:10", 30),
+                ("Tea in 20 min", "Tea", "2026-12-31", "10:30", 30),
+                ("Workshop 14:00 2 hours", "Workshop", "2026-12-31", "14:00", 120),
+                ("Standup 9:00 for 15 minutes", "Standup", "2026-12-31", "09:00", 15),
+                ("Review 9:00 1h30m", "Review", "2026-12-31", "09:00", 90),
+                ("Review 9:00 1h 30m", "Review", "2026-12-31", "09:00", 90),
+                ("Review 9:00 1 hour 30 minutes", "Review", "2026-12-31", "09:00", 90),
+                ("Review 9:00 1h30", "Review", "2026-12-31", "09:00", 90),
+                ("Review 9:00 1.5h", "Review", "2026-12-31", "09:00", 90),
+                ("Dentist 14h30", "Dentist", "2026-12-31", "14:30", 30),
+                ("Shop 3 to 5pm", "Shop", "2026-12-31", "15:00", 120),
+                ("Shop from 9:00 to 10:30", "Shop", "2026-12-31", "09:00", 90),
+                ("Coffee 3 p.m.", "Coffee", "2026-12-31", "15:00", 30),
+                ("Yoga 7am", "Yoga", "2026-12-31", "07:00", 30),
+                // A plain number range gives way to a clear time
+                ("Dinner 3-4 people 7pm", "Dinner 3-4 people", "2026-12-31", "19:00", 30),
+                ("Score 3-1 recap 8pm", "Score 3-1 recap", "2026-12-31", "20:00", 30),
+                ("Dinner 3-4 people 19:00 2h", "Dinner 3-4 people", "2026-12-31", "19:00", 120),
+                ("Dinner 7pm 3-4 people", "Dinner 3-4 people", "2026-12-31", "19:00", 30),
+                ("Dinner 3-4 people at 7", "Dinner 3-4 people", "2026-12-31", "19:00", 30),
+                ("Lunch 3-4 people noon", "Lunch 3-4 people", "2026-12-31", "12:00", 30),
+                ("Dinner 3-4 people 7-9pm", "Dinner 3-4 people", "2026-12-31", "19:00", 120),
+                ("Lunch tmr 11-1pm", "Lunch", "2027-01-01", "11:00", 120),
+                ("Meeting 10-11", "Meeting", "2026-12-31", "10:00", 60),
+                ("Meeting 10-11:30", "Meeting", "2026-12-31", "10:00", 90),
+                // Words that look like dates or times but are not
+                ("Buy sun cream", "Buy sun cream", "2026-12-31", "auto", 30),
+                ("Enjoy the sun", "Enjoy the sun", "2026-12-31", "auto", 30),
+                ("Brunch sun 11:00", "Brunch", "2027-01-03", "11:00", 30),
+                ("Call Jan 3pm", "Call Jan", "2026-12-31", "15:00", 30),
+                ("Call Jan 5-7pm", "Call Jan", "2026-12-31", "17:00", 120),
+                ("Lunch with May 12:30", "Lunch with May", "2026-12-31", "12:30", 30),
+                ("Lunch at 5 Guys", "Lunch at 5 Guys", "2026-12-31", "auto", 30),
+                ("Plan 24/7 support", "Plan 24/7 support", "2026-12-31", "auto", 30),
+                ("Buy 1/2 kg flour", "Buy 1/2 kg flour", "2026-12-31", "auto", 30),
+                ("Dinner for 10 to 12 people", "Dinner for 10 to 12 people", "2026-12-31", "auto", 30),
+                ("Read \"15 Jan\" report 3pm", "Read 15 Jan report", "2026-12-31", "15:00", 30),
+                ("Fix 31 Feb bug", "Fix 31 Feb bug", "2026-12-31", "auto", 30),
+            };
+            foreach (var c in cases)
+            {
+                var r = NaturalTimeParser.Parse(c.Input, now.Date, now, cals, monthFirst: true);
+                string start = r.IsAllDay ? "day" : r.IsGuessedTime && c.Start == "auto" ? "auto" : $"{r.StartMinutes / 60:00}:{r.StartMinutes % 60:00}";
+                string got = $"{r.Title} | {r.TargetDate:yyyy-MM-dd} | {start} | {r.DurationMinutes}";
+                string want = $"{c.Title} | {c.Date} | {c.Start} | {c.Minutes}";
+                check(got == want && r.AllDayDays == 1, $"Parse \"{c.Input}\"" + (got == want ? "" : $" -> {got} (expected {want})"));
+            }
+
+            foreach (var (input, title, from, days) in new[]
+            {
+                ("Trip Jan 5-7", "Trip", "2027-01-05", 3),
+                ("Trip 5-7 Jan", "Trip", "2027-01-05", 3),
+                ("Trip Dec 30 - Jan 2", "Trip", "2027-12-30", 4),
+                ("Trip from 15.01. to 17.01.", "Trip", "2027-01-15", 3),
+                ("Fair Jan 5-7 9:00-17:00", "Fair 9:00-17:00", "2027-01-05", 3),
+            })
+            {
+                var r = NaturalTimeParser.Parse(input, now.Date, now, cals);
+                check(r.IsAllDay && r.AllDayDays == days && r.Title == title && r.TargetDate.ToString("yyyy-MM-dd") == from,
+                    $"Parse several days \"{input}\" -> {r.Title} | {r.TargetDate:yyyy-MM-dd} | {r.AllDayDays} days");
+            }
+
+            var us = NaturalTimeParser.Parse("Dentist 2/3 3pm", now.Date, now, cals, monthFirst: true);
+            var eu = NaturalTimeParser.Parse("Dentist 2/3 3pm", now.Date, now, cals, monthFirst: false);
+            check(us.TargetDate == new DateTime(2027, 2, 3) && eu.TargetDate == new DateTime(2027, 3, 2), "2/3 follows the Windows date order");
+
+            try
+            {
+                NaturalTimeParser.Use24HourOverride = false;
+                check(NaturalTimeParser.FormatMinutes(870) == "2:30pm" && NaturalTimeParser.FormatMinutes(0) == "12am" && NaturalTimeParser.FormatMinutes(720) == "12pm"
+                      && NaturalTimeParser.FormatTimeRange(870, 930) == "2:30–3:30pm" && NaturalTimeParser.FormatTimeRange(690, 750) == "11:30am–12:30pm",
+                      "12-hour times");
+                NaturalTimeParser.Use24HourOverride = true;
+                check(NaturalTimeParser.FormatTimeRange(870, 930) == "14:30–15:30", "24-hour times");
+            }
+            finally { NaturalTimeParser.Use24HourOverride = null; }
+        }
+
         private static int RunSelfTests()
         {
             var sb = new StringBuilder();
@@ -143,6 +395,8 @@ namespace CalQuick
             var lateNow = new DateTime(2026, 12, 26, 23, 45, 0);
             var p14 = NaturalTimeParser.Parse("Late reminder", lateNow.Date, lateNow, cals);
             Check(p14.TargetDate == lateNow.Date.AddDays(1) && p14.StartMinutes == 0 && p14.IsGuessedTime, "Late-night 23:45 fallback rolls to next day 00:00");
+
+            RunParserPhraseTests(cals, Check);
 
             // Test DPAPI encryption round-trip + TokenVault secret persistence
             byte[] secret = Encoding.UTF8.GetBytes("sample-refresh-token-12345");
@@ -266,6 +520,8 @@ namespace CalQuick
             bool noCancelled = !icsEvents.Exists(e => e.Title == "Cancelled Event");
             Check(yearlyCount == 3 && noCancelled, "ICS expands RRULE:FREQ=YEARLY across active window and skips CANCELLED");
 
+            RunRepeatingIcsTests(Check);
+
             // Test read-only remote feed refresh replaces stale ICS events cleanly
             var oldHol = new CalendarEvent { Id = "ics:holidays-de:old", Title = "Old Holiday", StartLocal = now.Date, EndLocal = now.Date.AddDays(1), IsAllDay = true, CalendarIds = new List<string> { "holidays-de" } };
             var newHol = new CalendarEvent { Id = "ics:holidays-de:new", Title = "Fresh Holiday", StartLocal = now.Date, EndLocal = now.Date.AddDays(1), IsAllDay = true, CalendarIds = new List<string> { "holidays-de" } };
@@ -354,11 +610,13 @@ namespace CalQuick
             // Use an empty temporary data folder so the test window never reads or writes real settings
             string testDir = Path.Combine(Path.GetTempPath(), "calquick-selftest-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(testDir);
-            List<string> missingModals;
+            List<string> missingModals, unnamed;
             try
             {
                 SettingsManager.OverrideDataDir = testDir;
+                RunDeleteUndoTests(Check);
                 missingModals = MainWindow.RunEmbeddedSettingsSelfTest();
+                unnamed = MainWindow.RunSpokenNamesSelfTest();
             }
             finally
             {
@@ -366,6 +624,8 @@ namespace CalQuick
                 try { Directory.Delete(testDir, recursive: true); } catch { }
             }
             Check(missingModals.Count == 0, $"Outlook, Google and Holidays pop-ups open inside SnapDeck (missing: {string.Join(", ", missingModals)})");
+
+            Check(unnamed.Count == 0, $"Screen readers can name every button and text box (missing: {string.Join(", ", unnamed)})");
 
             string reportPath = Path.Combine(Path.GetTempPath(), "calquick-selftest.txt");
             File.WriteAllText(reportPath, sb.ToString());

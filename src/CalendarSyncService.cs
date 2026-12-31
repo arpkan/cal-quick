@@ -43,12 +43,28 @@ namespace CalQuick
         private readonly CancellationTokenSource _lifetimeCts = new CancellationTokenSource();
 
         private List<CalendarEvent> _events = new List<CalendarEvent>();
+        private readonly List<PendingDelete> _pendingDeletes = new List<PendingDelete>();
+        private readonly HashSet<string> _deletingIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        // Events deleted a moment ago can still be in an answer that was already on its way
+        private readonly Dictionary<string, DateTime> _recentlyDeleted = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
         private DateTime? _lastSyncedUtc;
+        private int _icsVersion;
+        private DateTime? _wantedFrom, _wantedTo;
         private int _isSyncingFlag;
         private bool _disposed;
 
         public event Action? EventsChanged;
         public event Action<string>? SyncStatusChanged;
+        public event Action<string>? DeleteFailed;
+
+        private const int CurrentIcsVersion = 2; // 2: repeating events
+        private const int DaysBack = 45, DaysAhead = 95;
+
+        /// <summary>Longer than the Undo message stays on screen (4.5 s), in CalQuick and in SnapDeck.</summary>
+        internal static readonly TimeSpan UndoWindow = TimeSpan.FromSeconds(7);
+
+        /// <summary>Self-tests replace the call to Google or Outlook.</summary>
+        internal Func<ConnectedCalendar, string, Task>? RemoteDeleteOverride { get; set; }
 
         public DateTime? LastSyncedUtc => _lastSyncedUtc;
         public bool IsSyncing => Volatile.Read(ref _isSyncingFlag) != 0;
@@ -442,6 +458,12 @@ namespace CalQuick
                     ev.RemoteEventIds.Remove(calendarId);
                 }
                 _events.RemoveAll(ev => ev.CalendarIds.Count == 0);
+                foreach (var d in _pendingDeletes)
+                {
+                    d.Event.CalendarIds.RemoveAll(id => string.Equals(id, calendarId, StringComparison.OrdinalIgnoreCase));
+                    d.Event.RemoteEventIds.Remove(calendarId);
+                }
+                _pendingDeletes.RemoveAll(d => d.Event.RemoteEventIds.Count == 0);
             }
             SettingsManager.Save(_settings);
             SaveCache();
@@ -469,7 +491,7 @@ namespace CalQuick
                 ? draft.TargetDate.Date
                 : draft.TargetDate.Date.AddMinutes(draft.StartMinutes ?? 9 * 60);
             DateTime endLocal = draft.IsAllDay
-                ? draft.TargetDate.Date.AddDays(1)
+                ? draft.TargetDate.Date.AddDays(Math.Max(1, draft.AllDayDays))
                 : startLocal.AddMinutes(draft.DurationMinutes);
 
             var ev = new CalendarEvent
@@ -516,7 +538,7 @@ namespace CalQuick
                     }
                     catch
                     {
-                        SyncStatusChanged?.Invoke($"Cloud save failed for {cal.Alias} (kept locally)");
+                        SyncStatusChanged?.Invoke($"Not saved in {cal.Alias}");
                     }
                 }));
             }
@@ -529,11 +551,17 @@ namespace CalQuick
             return ev;
         }
 
-        public async Task RestoreEventAsync(CalendarEvent ev)
+        /// <summary>
+        /// Creates a deleted event again when it is already gone at the provider. Only title and time can be restored then,
+        /// so <see cref="TryUndoDelete"/> comes first. Returns the calendars that could not be reached.
+        /// </summary>
+        public async Task<List<string>> RestoreEventAsync(CalendarEvent ev)
         {
+            var calSnapshot = _settings.Calendars.ToList();
             List<string> targetIds;
             lock (_sync)
             {
+                ev.RemoteEventIds.Clear();
                 if (!_events.Any(x => x.Id == ev.Id))
                     _events.Add(ev);
                 targetIds = ev.CalendarIds.ToList();
@@ -541,70 +569,224 @@ namespace CalQuick
             SaveCache();
             EventsChanged?.Invoke();
 
-            var calSnapshot = _settings.Calendars.ToList();
-            // Re-post to cloud providers if needed
+            var failed = new List<string>();
             foreach (string cid in targetIds)
             {
                 var cal = calSnapshot.FirstOrDefault(c => string.Equals(c.Id, cid, StringComparison.OrdinalIgnoreCase));
-                if (cal == null || cal.Provider == CalendarProvider.Local) continue;
+                if (cal == null || cal.IsReadOnly || cal.Provider == CalendarProvider.Local) continue;
                 try
                 {
                     string? access = await GetValidAccessTokenAsync(cal, _lifetimeCts.Token);
-                    if (string.IsNullOrEmpty(access)) continue;
-                    string remoteId = cal.Provider == CalendarProvider.Outlook
-                        ? await _outlook.CreateEventAsync(access, ev, _lifetimeCts.Token)
-                        : await _google.CreateEventAsync(access, cal.RemoteCalendarId, ev, _lifetimeCts.Token);
-                    if (!string.IsNullOrEmpty(remoteId))
-                        lock (_sync) { ev.RemoteEventIds[cal.Id] = remoteId; }
+                    string remoteId = string.IsNullOrEmpty(access) ? string.Empty
+                        : cal.Provider == CalendarProvider.Outlook
+                            ? await _outlook.CreateEventAsync(access, ev, _lifetimeCts.Token)
+                            : await _google.CreateEventAsync(access, cal.RemoteCalendarId, ev, _lifetimeCts.Token);
+                    if (string.IsNullOrEmpty(remoteId)) failed.Add(cal.Alias);
+                    else lock (_sync) { ev.RemoteEventIds[cal.Id] = remoteId; }
                 }
-                catch { }
+                catch
+                {
+                    failed.Add(cal.Alias);
+                }
             }
             SaveCache();
+            return failed;
         }
 
-        public async Task DeleteEventAsync(CalendarEvent ev)
+        /// <summary>
+        /// Removes the event from view at once. With an undo window, Google and Outlook are only told when it has passed,
+        /// so Undo keeps the original event with its guests, notes and location.
+        /// </summary>
+        public async Task DeleteEventAsync(CalendarEvent ev, TimeSpan undoWindow = default)
         {
             var calSnapshot = _settings.Calendars.ToList();
             bool allReadOnly = ev.CalendarIds.Count > 0 && ev.CalendarIds.All(cid =>
                 calSnapshot.FirstOrDefault(c => string.Equals(c.Id, cid, StringComparison.OrdinalIgnoreCase))?.IsReadOnly == true);
             if (allReadOnly) return;
 
-            List<KeyValuePair<string, string>> remoteRefs;
+            bool hasRemote;
             lock (_sync)
             {
-                remoteRefs = ev.RemoteEventIds.ToList();
-                _events.RemoveAll(x => string.Equals(x.Id, ev.Id, StringComparison.OrdinalIgnoreCase));
+                hasRemote = ev.RemoteEventIds.Count > 0;
+                // A sync may have replaced the object since it was drawn, so also match on the provider's ID
+                _events.RemoveAll(x => string.Equals(x.Id, ev.Id, StringComparison.OrdinalIgnoreCase) || SharesRemoteEvent(x, ev));
+                if (hasRemote)
+                {
+                    _pendingDeletes.RemoveAll(d => string.Equals(d.Event.Id, ev.Id, StringComparison.OrdinalIgnoreCase));
+                    _pendingDeletes.Add(new PendingDelete { Event = ev, DeletedUtc = DateTime.UtcNow });
+                }
             }
             SaveCache();
             EventsChanged?.Invoke();
+            if (!hasRemote) return;
 
-            var tasks = new List<Task>();
-            foreach (var kv in remoteRefs)
+            if (undoWindow > TimeSpan.Zero)
             {
-                var cal = calSnapshot.FirstOrDefault(c => string.Equals(c.Id, kv.Key, StringComparison.OrdinalIgnoreCase));
-                if (cal == null || cal.Provider == CalendarProvider.Local) continue;
-                string remoteId = kv.Value;
-                tasks.Add(Task.Run(async () =>
-                {
-                    try
-                    {
-                        string? access = await GetValidAccessTokenAsync(cal, _lifetimeCts.Token);
-                        if (string.IsNullOrEmpty(access)) return;
-                        if (cal.Provider == CalendarProvider.Outlook)
-                            await _outlook.DeleteEventAsync(access, remoteId, _lifetimeCts.Token);
-                        else
-                            await _google.DeleteEventAsync(access, cal.RemoteCalendarId, remoteId, _lifetimeCts.Token);
-                    }
-                    catch { }
-                }));
+                try { await Task.Delay(undoWindow, _lifetimeCts.Token); }
+                catch (OperationCanceledException) { return; } // closing: the saved delete is sent at the next start
+                catch (ObjectDisposedException) { return; }
             }
-            if (tasks.Count > 0) await Task.WhenAll(tasks);
+            await SendPendingDeletesAsync(d => string.Equals(d.Event.Id, ev.Id, StringComparison.OrdinalIgnoreCase));
         }
 
-        public async Task SyncAllAsync(CancellationToken ct = default, bool forceIcsRefresh = false)
+        /// <summary>Brings a deleted event back unchanged. False when the provider has already been told to delete it.</summary>
+        public bool TryUndoDelete(CalendarEvent ev)
         {
+            lock (_sync)
+            {
+                if (_deletingIds.Contains(ev.Id)) return false;
+                int i = _pendingDeletes.FindIndex(d => string.Equals(d.Event.Id, ev.Id, StringComparison.OrdinalIgnoreCase));
+                if (i < 0 && ev.RemoteEventIds.Count > 0) return false;
+                if (i >= 0) _pendingDeletes.RemoveAt(i);
+                if (!_events.Any(x => string.Equals(x.Id, ev.Id, StringComparison.OrdinalIgnoreCase) || SharesRemoteEvent(x, ev)))
+                    _events.Add(ev);
+            }
+            SaveCache();
+            EventsChanged?.Invoke();
+            return true;
+        }
+
+        private static bool SharesRemoteEvent(CalendarEvent a, CalendarEvent b) =>
+            a.RemoteEventIds.Any(kv => b.RemoteEventIds.TryGetValue(kv.Key, out string? id) && string.Equals(id, kv.Value, StringComparison.Ordinal));
+
+        private async Task SendPendingDeletesAsync(Func<PendingDelete, bool> which)
+        {
+            List<PendingDelete> due;
+            lock (_sync)
+            {
+                due = _pendingDeletes.Where(d => which(d) && !_deletingIds.Contains(d.Event.Id)).ToList();
+                foreach (var d in due) _deletingIds.Add(d.Event.Id);
+            }
+            if (due.Count == 0) return;
+
+            var retryLater = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var refused = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            await Task.WhenAll(due.SelectMany(d =>
+            {
+                List<KeyValuePair<string, string>> refs;
+                lock (_sync) { refs = d.Event.RemoteEventIds.ToList(); }
+                return refs.Select(kv => Task.Run(async () =>
+                {
+                    var cal = _settings.Calendars.ToList().FirstOrDefault(c => string.Equals(c.Id, kv.Key, StringComparison.OrdinalIgnoreCase));
+                    bool done = cal == null || cal.IsReadOnly || cal.Provider == CalendarProvider.Local;
+                    if (!done)
+                    {
+                        try
+                        {
+                            await DeleteRemoteAsync(cal!, kv.Value);
+                            done = true;
+                        }
+                        catch (HttpRequestException ex) when (ex.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Gone)
+                        {
+                            done = true; // already deleted somewhere else
+                        }
+                        catch (HttpRequestException ex) when (ex.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Forbidden)
+                        {
+                            // The provider will never accept this, so the event comes back at the next sync
+                            lock (_sync) { d.Event.RemoteEventIds.Remove(kv.Key); refused.Add(cal!.Alias); }
+                            return;
+                        }
+                        catch
+                        {
+                            lock (_sync) { retryLater.Add(cal!.Alias); }
+                        }
+                    }
+                    if (done)
+                    {
+                        lock (_sync)
+                        {
+                            d.Event.RemoteEventIds.Remove(kv.Key);
+                            _recentlyDeleted[RemoteKey(kv.Key, kv.Value)] = DateTime.UtcNow;
+                        }
+                    }
+                }));
+            }));
+
+            lock (_sync)
+            {
+                foreach (var d in due)
+                {
+                    _deletingIds.Remove(d.Event.Id);
+                    if (d.Event.RemoteEventIds.Count == 0) _pendingDeletes.Remove(d);
+                }
+            }
+            SaveCache();
             if (_disposed) return;
-            if (Interlocked.CompareExchange(ref _isSyncingFlag, 1, 0) != 0) return;
+            if (refused.Count > 0)
+                DeleteFailed?.Invoke($"{string.Join(" and ", refused)} didn't allow deleting this event. It will come back.");
+            else if (retryLater.Count > 0)
+                DeleteFailed?.Invoke($"Couldn't delete in {string.Join(" and ", retryLater)} yet. CalQuick will try again.");
+        }
+
+        private async Task DeleteRemoteAsync(ConnectedCalendar cal, string remoteId)
+        {
+            if (RemoteDeleteOverride != null)
+            {
+                await RemoteDeleteOverride(cal, remoteId);
+                return;
+            }
+            string? access = await GetValidAccessTokenAsync(cal, _lifetimeCts.Token);
+            if (string.IsNullOrEmpty(access)) throw new OAuthAuthException("Sign in again.");
+            if (cal.Provider == CalendarProvider.Outlook)
+                await _outlook.DeleteEventAsync(access, remoteId, _lifetimeCts.Token);
+            else
+                await _google.DeleteEventAsync(access, cal.RemoteCalendarId, remoteId, _lifetimeCts.Token);
+        }
+
+        private static string RemoteKey(string calendarId, string remoteId) => calendarId + "|" + remoteId;
+
+        /// <summary>Leaves out events the user has deleted but the provider still lists.</summary>
+        internal List<CalendarEvent> WithoutDeleted(IEnumerable<CalendarEvent> fetched)
+        {
+            lock (_sync)
+            {
+                foreach (string old in _recentlyDeleted.Where(kv => DateTime.UtcNow - kv.Value > TimeSpan.FromMinutes(5)).Select(kv => kv.Key).ToList())
+                    _recentlyDeleted.Remove(old);
+                var gone = new HashSet<string>(_recentlyDeleted.Keys, StringComparer.OrdinalIgnoreCase);
+                gone.UnionWith(_pendingDeletes.SelectMany(d => d.Event.RemoteEventIds.Select(kv => RemoteKey(kv.Key, kv.Value))));
+                return fetched.Where(ev => !ev.RemoteEventIds.Any(kv => gone.Contains(RemoteKey(kv.Key, kv.Value)))).ToList();
+            }
+        }
+
+        private (DateTime From, DateTime To) SyncRangeUtc()
+        {
+            DateTime from = DateTime.UtcNow.AddDays(-DaysBack), to = DateTime.UtcNow.AddDays(DaysAhead);
+            lock (_sync)
+            {
+                if (_wantedFrom < from) from = _wantedFrom.Value;
+                if (_wantedTo > to) to = _wantedTo.Value;
+            }
+            return (from, to);
+        }
+
+        /// <summary>
+        /// Google and Outlook events are kept from 45 days back to 95 days ahead. Browsing to another month loads it too,
+        /// with some months to spare, up to 5 years away. The wider range lasts until CalQuick closes.
+        /// </summary>
+        public async Task EnsureMonthLoadedAsync(DateTime monthLocal)
+        {
+            if (_disposed || !_settings.Calendars.ToList().Any(c => c.Provider is CalendarProvider.Outlook or CalendarProvider.Google)) return;
+            if (Math.Abs((monthLocal - DateTime.Today).TotalDays) > 5 * 366) return;
+            DateTime first = new DateTime(monthLocal.Year, monthLocal.Month, 1, 0, 0, 0, DateTimeKind.Local).AddDays(-7).ToUniversalTime();
+            DateTime last = first.AddDays(45);
+            var (from, to) = SyncRangeUtc();
+            if (first >= from && last <= to) return;
+            lock (_sync)
+            {
+                if (first < from) _wantedFrom = first.AddDays(-150);
+                if (last > to) _wantedTo = last.AddDays(150);
+            }
+            for (int i = 0; i < 200 && !_disposed; i++)
+            {
+                if ((await SyncAllAsync()).State != SyncState.Busy) return;
+                await Task.Delay(300);
+            }
+        }
+
+        public async Task<SyncResult> SyncAllAsync(CancellationToken ct = default, bool forceIcsRefresh = false)
+        {
+            if (_disposed) return new SyncResult(SyncState.Busy);
+            if (Interlocked.CompareExchange(ref _isSyncingFlag, 1, 0) != 0) return new SyncResult(SyncState.Busy);
 
             try
             {
@@ -615,6 +797,8 @@ namespace CalQuick
                 var remoteIcsCals = allCalsSnapshot
                     .Where(c => (c.Provider is CalendarProvider.Holidays or CalendarProvider.IcsUrl) && !string.IsNullOrWhiteSpace(c.SourceUrl))
                     .ToList();
+                if (_icsVersion < CurrentIcsVersion) forceIcsRefresh = true;
+                RereadImportedFiles(allCalsSnapshot);
                 var dueIcsCals = remoteIcsCals
                     .Where(c => forceIcsRefresh || !c.LastSyncedUtc.HasValue || (DateTime.UtcNow - c.LastSyncedUtc.Value) >= TimeSpan.FromHours(6))
                     .ToList();
@@ -622,14 +806,16 @@ namespace CalQuick
                 if (oauthCals.Count == 0 && dueIcsCals.Count == 0)
                 {
                     _lastSyncedUtc = DateTime.UtcNow;
-                    SyncStatusChanged?.Invoke(remoteIcsCals.Count > 0 ? "Synced" : "Local");
-                    return;
+                    _icsVersion = CurrentIcsVersion;
+                    SyncStatusChanged?.Invoke(remoteIcsCals.Count > 0 ? "Synced" : "On this PC");
+                    return new SyncResult(SyncState.Synced);
                 }
 
                 SyncStatusChanged?.Invoke("Syncing…");
                 using var linked = CancellationTokenSource.CreateLinkedTokenSource(_lifetimeCts.Token, ct);
-                DateTime startUtc = DateTime.UtcNow.AddDays(-45);
-                DateTime endUtc = DateTime.UtcNow.AddDays(95);
+                await SendPendingDeletesAsync(d => DateTime.UtcNow - d.DeletedUtc > UndoWindow + TimeSpan.FromSeconds(3));
+                var (startUtc, endUtc) = SyncRangeUtc();
+                var failedAliases = new List<string>();
 
                 var fetchedAll = new List<CalendarEvent>();
                 var succeededRemoteIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -671,12 +857,13 @@ namespace CalQuick
                     }
                     catch (OperationCanceledException) when (_disposed || ct.IsCancellationRequested)
                     {
-                        return;
+                        return new SyncResult(SyncState.Busy);
                     }
                     catch
                     {
                         // Transient network / 5xx error: keep cached events & do NOT falsely flag NeedsReconnect
                         anyTransientError = true;
+                        failedAliases.Add(cal.Alias);
                     }
                 }
 
@@ -694,12 +881,13 @@ namespace CalQuick
                     }
                     catch (OperationCanceledException) when (_disposed || ct.IsCancellationRequested)
                     {
-                        return;
+                        return new SyncResult(SyncState.Busy);
                     }
                     catch
                     {
                         // Keep previously cached Holiday/ICS events on offline/parse error
                         anyTransientError = true;
+                        failedAliases.Add(cal.Alias);
                     }
                 }
 
@@ -716,19 +904,58 @@ namespace CalQuick
                     allCalsSnapshot.Where(c => c.IsReadOnly).Select(c => c.Id),
                     StringComparer.OrdinalIgnoreCase);
 
+                fetchedAll = WithoutDeleted(fetchedAll);
                 lock (_sync)
                 {
                     _events = MergeSyncedEvents(_events, fetchedAll, localOnlyIds, succeededRemoteIds, readOnlyIds);
                 }
 
+                if (dueIcsCals.All(c => succeededRemoteIds.Contains(c.Id))) _icsVersion = CurrentIcsVersion;
                 _lastSyncedUtc = DateTime.UtcNow;
                 SaveCache();
                 EventsChanged?.Invoke();
-                SyncStatusChanged?.Invoke(anyTransientError ? "Offline (cached)" : "Synced");
+
+                var signIn = oauthCals.Where(c => c.NeedsReconnect).Select(c => c.Alias).ToList();
+                if (signIn.Count > 0)
+                {
+                    SyncStatusChanged?.Invoke("Sign in again");
+                    return new SyncResult(SyncState.SignInNeeded, signIn);
+                }
+                SyncStatusChanged?.Invoke(anyTransientError ? "Offline" : "Synced");
+                return anyTransientError ? new SyncResult(SyncState.Offline, failedAliases) : new SyncResult(SyncState.Synced);
             }
             finally
             {
                 Interlocked.Exchange(ref _isSyncingFlag, 0);
+            }
+        }
+
+        /// <summary>
+        /// Imported .ics files are read again after an update and when a new year starts,
+        /// because repeating events are only worked out up to the end of next year.
+        /// </summary>
+        private void RereadImportedFiles(List<ConnectedCalendar> calendars)
+        {
+            foreach (var cal in calendars.Where(c => c.Provider == CalendarProvider.IcsFile && !string.IsNullOrWhiteSpace(c.LocalIcsPath)))
+            {
+                if (_icsVersion >= CurrentIcsVersion && cal.LastSyncedUtc?.Year == DateTime.UtcNow.Year) continue;
+                try
+                {
+                    string path = Path.Combine(SettingsManager.ActiveDataDir, cal.LocalIcsPath);
+                    if (!File.Exists(path)) continue;
+                    var list = IcsCalendarClient.ParseIcs(IcsCalendarClient.DecodeUtf8(File.ReadAllBytes(path)), cal.Id);
+                    lock (_sync)
+                    {
+                        foreach (var ev in _events) ev.CalendarIds.RemoveAll(id => string.Equals(id, cal.Id, StringComparison.OrdinalIgnoreCase));
+                        _events.RemoveAll(ev => ev.CalendarIds.Count == 0);
+                        _events = DeduplicateEvents(_events.Concat(list));
+                    }
+                    cal.LastSyncedUtc = DateTime.UtcNow;
+                    SettingsManager.Save(_settings);
+                    SaveCache();
+                    EventsChanged?.Invoke();
+                }
+                catch { } // keep the events that were read before
             }
         }
 
@@ -936,10 +1163,23 @@ namespace CalQuick
                 {
                     _events = data.Events ?? new List<CalendarEvent>();
                     _lastSyncedUtc = data.LastSyncedUtc;
+                    _icsVersion = data.IcsVersion;
+                    _pendingDeletes.AddRange(data.PendingDeletes ?? new List<PendingDelete>());
                 }
             }
             catch { }
         }
+
+        private static CalendarEvent Copy(CalendarEvent ev) => new CalendarEvent
+        {
+            Id = ev.Id,
+            Title = ev.Title,
+            StartLocal = ev.StartLocal,
+            EndLocal = ev.EndLocal,
+            IsAllDay = ev.IsAllDay,
+            CalendarIds = ev.CalendarIds.ToList(),
+            RemoteEventIds = new Dictionary<string, string>(ev.RemoteEventIds, StringComparer.OrdinalIgnoreCase)
+        };
 
         private void SaveCache()
         {
@@ -951,16 +1191,9 @@ namespace CalQuick
                     snap = new CachedCalendarData
                     {
                         LastSyncedUtc = _lastSyncedUtc,
-                        Events = _events.Select(ev => new CalendarEvent
-                        {
-                            Id = ev.Id,
-                            Title = ev.Title,
-                            StartLocal = ev.StartLocal,
-                            EndLocal = ev.EndLocal,
-                            IsAllDay = ev.IsAllDay,
-                            CalendarIds = ev.CalendarIds.ToList(),
-                            RemoteEventIds = new Dictionary<string, string>(ev.RemoteEventIds, StringComparer.OrdinalIgnoreCase)
-                        }).ToList()
+                        IcsVersion = _icsVersion,
+                        PendingDeletes = _pendingDeletes.Select(d => new PendingDelete { Event = Copy(d.Event), DeletedUtc = d.DeletedUtc }).ToList(),
+                        Events = _events.Select(Copy).ToList()
                     };
                 }
                 SettingsManager.WriteAtomicText(

@@ -1057,7 +1057,7 @@
       });
       state.settingsModal = null;
       render();
-      showToast(`Connected ${provider} (${alias}) via OAuth PKCE`);
+      showToast(`Connected ${provider} (${alias})`);
     }
 
     function addHolidayPreset(code) {
@@ -1086,7 +1086,7 @@
       const id = `ics-url-${Date.now()}`;
       const label = raw.replace(/^(https?|webcal):\/\//i, '').split('/')[0].slice(0, 22) || 'External ICS';
       state.calendars.push({
-        id, provider: 'ICS URL', email: label, alias: 'WebCal',
+        id, provider: 'Calendar link', email: label, alias: 'WebCal',
         color: '#2dd4bf', visible: true, defaultTarget: false, readOnly: true
       });
       if (!state.events['2026-12-29']) state.events['2026-12-29'] = [];
@@ -1150,7 +1150,7 @@
       if (state.calendars.length <= 1) { showToast('Keep at least one calendar connected'); return; }
       state.calendars = state.calendars.filter(c => c.id !== id);
       render();
-      showToast('Calendar disconnected & DPAPI token purged');
+      showToast('Calendar removed');
     }
 
     function adjustScale(delta) { state.scale = Math.max(85, Math.min(160, state.scale + delta)); showToast(`UI Size: ${state.scale}% (Display 2)`); render(); }
@@ -1557,7 +1557,7 @@
                 </button>
                 <div class="flex-1 min-w-0">
                   <div class="truncate ${c.visible ? '' : 'line-through'}" style="color:${c.visible ? 'var(--w-text)' : 'var(--w-muted)'};">${c.email}</div>
-                  <div class="text-[10.5px]" style="color:var(--w-muted);">${c.provider}${c.readOnly ? ' · Read-only' : ' · OAuth PKCE'}</div>
+                  <div class="text-[10.5px]" style="color:var(--w-muted);">${c.provider}${c.readOnly ? ' · Read-only' : ' · Connected'}</div>
                 </div>
                 <input type="text" maxlength="12" value="${c.alias}" oninput="updateCalAlias('${c.id}', this.value)"
                   title="Short chip alias${c.readOnly ? '' : ' (used for @alias)'}"
@@ -1654,11 +1654,11 @@
         inner = `
           <div class="w-full rounded-[12px] p-3 space-y-2.5 shadow-2xl pop-up" style="background:var(--w-popover);border:1px solid var(--w-card-border);">
             <div class="flex items-center justify-between pb-1.5" style="border-bottom:1px solid var(--w-section-border);">
-              <span class="text-xs font-semibold" style="color:var(--w-text);">Add Holidays or External .ics</span>
+              <span class="text-xs font-semibold" style="color:var(--w-text);">Add holidays or another calendar</span>
               <button onclick="closeSettingsModal()" class="btn-semantic w-5 h-5 rounded flex items-center justify-center text-xs cursor-pointer" style="color:var(--w-muted);">✕</button>
             </div>
             <div>
-              <div class="text-[10.5px] font-semibold mb-1.5" style="color:var(--w-muted);">1-Click Public Holidays (Zero OAuth)</div>
+              <div class="text-[10.5px] font-semibold mb-1.5" style="color:var(--w-muted);">Public holidays (no sign-in needed)</div>
               <div class="flex flex-wrap gap-1.5">
                 ${HOLIDAY_PRESETS.map(h => {
                   const added = state.calendars.some(c => c.id === 'hol-' + h.code);
@@ -1671,7 +1671,7 @@
               </div>
             </div>
             <div class="pt-2 space-y-1.5" style="border-top:1px solid var(--w-section-border);">
-              <div class="text-[10.5px] font-semibold" style="color:var(--w-muted);">External .ics / webcal:// URL</div>
+              <div class="text-[10.5px] font-semibold" style="color:var(--w-muted);">Calendar link (.ics or webcal://)</div>
               <div class="flex items-center gap-1.5">
                 <input type="text" value="${state.icsUrlDraft.replace(/"/g, '&quot;')}" oninput="state.icsUrlDraft=this.value"
                   placeholder="https://…/basic.ics or webcal://…"
@@ -1698,7 +1698,7 @@
         inner = `
           <div class="w-full rounded-[12px] p-3 space-y-2.5 shadow-2xl pop-up" style="background:var(--w-popover);border:1px solid var(--w-card-border);">
             <div class="flex items-center justify-between pb-1.5" style="border-bottom:1px solid var(--w-section-border);">
-              <span class="text-xs font-semibold" style="color:${acc};">${isOut ? 'Connect Outlook.com (PKCE)' : 'Connect Google Calendar (PKCE)'}</span>
+              <span class="text-xs font-semibold" style="color:${acc};">${isOut ? 'Connect Outlook.com' : 'Connect Google Calendar'}</span>
               <button onclick="closeSettingsModal()" class="btn-semantic w-5 h-5 rounded flex items-center justify-center text-xs cursor-pointer" style="color:var(--w-muted);">✕</button>
             </div>
             <a href="https://calquick.snap365.co/privacy/" target="_blank" rel="noopener" class="inline-block text-[10.5px] font-semibold underline" style="color:var(--w-accent);">Privacy policy</a>

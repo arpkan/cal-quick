@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CalQuick — Specification v1.12</title>
+  <title>CalQuick — Specification v1.13</title>
   <style>
     :root {
       color-scheme: dark light;
@@ -220,9 +220,9 @@
 <body>
   <div class="container">
     <header>
-      <h1>CalQuick — Specification v1.12</h1>
+      <h1>CalQuick — Specification v1.13</h1>
       <div class="badges">
-        <span class="badge success"><strong>Status:</strong> Implemented &amp; QA-Verified (v1.12 · App v1.12.1)</span>
+        <span class="badge success"><strong>Status:</strong> Implemented &amp; QA-Verified (v1.13 · App v1.13.0)</span>
         <span class="badge accent"><strong>Target:</strong> Windows 11 Native ARM64 &amp; x64</span>
         <span class="badge"><strong>Stack:</strong> C# + WPF (.NET 8)</span>
         <span class="badge"><strong>Design Family:</strong> AudioRoute &amp; CamTune Suite</span>
@@ -395,22 +395,32 @@
             <tbody>
               <tr>
                 <td><strong>Start Time (24h &amp; 12h)</strong></td>
-                <td><code>HH:mm</code>, <code>HH.mm</code>, <code>h am/pm</code>, <code>h:mm am/pm</code></td>
+                <td><code>HH:mm</code>, <code>HH.mm</code>, <code>14h30</code>, <code>h am/pm</code>, <code>h:mm am/pm</code>, <code>noon</code>, <code>tonight</code> (20:00), <code>at 3</code> (1–7 mean the afternoon), <code>in 2 hours</code>. A leading <code>at</code> / <code>from</code> is removed from the title. Times are shown in the Windows 12-hour or 24-hour format.</td>
                 <td><code>14:30</code>, <code>9.15</code>, <code>2pm</code>, <code>9:30am</code></td>
               </tr>
               <tr>
                 <td><strong>Time Range</strong></td>
-                <td><code>start-end</code> / <code>start–end</code> (inherits <code>am/pm</code> from end if omitted on start)</td>
+                <td><code>start-end</code> / <code>start–end</code> (inherits <code>am/pm</code> from end if omitted on start). A plain range such as <code>3-4</code> stays in the title when a clearer time is typed, as in <code>Dinner 3-4 people 7pm</code></td>
                 <td><code>10-11:30</code>, <code>2-3pm</code>, <code>14:00-15:30</code></td>
               </tr>
               <tr>
                 <td><strong>Duration / All-Day</strong></td>
-                <td><code>Nm</code>, <code>Nmin</code>, <code>Nmins</code>, <code>Nh</code>, <code>N.5h</code>, <code>Nhr</code>, <code>all day</code></td>
+                <td><code>1h30m</code>, <code>1h 30m</code>, <code>2 hours</code>, <code>15 minutes</code>, <code>half an hour</code>, <code>Nm</code>, <code>Nmin</code>, <code>Nmins</code>, <code>Nh</code>, <code>N.5h</code>, <code>Nhr</code>, <code>all day</code></td>
                 <td><code>20mins</code>, <code>45m</code>, <code>1.5h</code>, <code>all day</code></td>
               </tr>
               <tr>
+                <td><strong>Calendar Date</strong></td>
+                <td><code>15 Jan</code>, <code>Jan 15</code>, <code>15.01.</code>, <code>2027-01-15</code>, <code>1/15</code> or <code>15/1</code> (order of the Windows region), each with an optional year. Without a year: the next one. Dates that do not exist stay in the title.</td>
+                <td><code>Dentist 15 Jan 3pm</code></td>
+              </tr>
+              <tr>
+                <td><strong>Several Days</strong></td>
+                <td>Two dates joined by <code>-</code>, <code>to</code> or <code>until</code>: one all-day event. A clock time stays in the title.</td>
+                <td><code>Trip Jan 5-7</code>, <code>Trip Jan 30 - Feb 2</code></td>
+              </tr>
+              <tr>
                 <td><strong>Relative Date</strong></td>
-                <td><code>today</code>, <code>tmr</code> / <code>tomorrow</code>, <code>mon</code>–<code>sun</code> (overrides selected date only if typed)</td>
+                <td><code>today</code>, <code>tonight</code>, <code>tmr</code> / <code>tomorrow</code>, <code>mon</code>–<code>sun</code> (the next one), <code>next mon</code> (in next week, Monday first), <code>in 3 days</code>, <code>in 2 weeks</code>. Overrides the selected date only if typed. <code>sun cream</code>, <code>sat nav</code> and similar stay in the title.</td>
                 <td><code>Call Alex tmr 9am</code></td>
               </tr>
               <tr>
@@ -452,7 +462,8 @@
             </li>
           </ul>
         </li>
-        <li><strong>Instant Commit &amp; 4.5 s Undo:</strong> Pressing <code>Enter</code> or clicking <code>+ Add</code> updates the local calendar cache and UI optimistically, dispatches parallel API <code>POST</code> requests to every selected calendar, dismisses the floating preview card, and displays a <code>4.5 s</code> Undo toast (clicking <code>Undo</code> immediately deletes the created event(s) cleanly).</li>
+        <li><strong>Instant Commit &amp; 4.5 s Undo:</strong> Pressing <code>Enter</code> or clicking <code>+ Add</code> updates the local calendar cache and UI optimistically, dispatches parallel API <code>POST</code> requests to every selected calendar, dismisses the floating preview card, and displays a <code>4.5 s</code> Undo toast (clicking <code>Undo</code> immediately deletes the created event(s) cleanly). If a provider could not be reached, the message says the event is only on this PC.</li>
+        <li><strong>Undo After Delete (v1.13):</strong> The event disappears at once, but Outlook and Google are told only after <code>7 s</code>, when Undo is gone. Undo therefore keeps the original event with its guests, notes and location. Waiting deletes are saved in <code>calquick-cache.json</code>, sent at the next start or sync, and tried again after connection errors. If the provider refuses, CalQuick says so and the event returns.</li>
       </ul>
     </section>
 
@@ -483,7 +494,7 @@
                   <ul>
                     <li><strong>Official Signed Releases (Built-In Client ID Present):</strong> Clicking <code>+ Outlook</code> or <code>+ Google</code> opens a sleek, zero-form floating confirmation popover with a primary <strong><em>Sign in with Microsoft / Google</em></strong> button (or launches the browser PKCE loopback sign-in directly) — <strong>no raw Client ID or Secret inputs shown to everyday users</strong>.</li>
                     <li><strong>Collapsed <em>Advanced: Custom Client ID…</em> Toggle:</strong> Tucked cleanly at the bottom of the popover for self-hosters, enterprise admins, or source forks who want to supply their own OAuth Client ID (and optional Google Client Secret, stored in DPAPI <code>calquick-tokens.bin</code>). On local source builds compiled without CI-injected release keys, this section auto-expands with a clear one-time setup note.</li>
-                    <li><strong>Read-Only / Corporate-IT Escape Hatch:</strong> Includes a friendly 1-line helper link at the footer: <em>"Work IT blocks sign-in or prefer read-only? Paste a private <code>.ics</code> link in <code>+ Holidays / ICS</code>."</em></li>
+                    <li><strong>Read-Only / Corporate-IT Escape Hatch:</strong> Includes a friendly 1-line helper link at the footer: <em>"Work or school account, or read-only? Paste a calendar link in <code>+ Holidays / ICS</code>."</em></li>
                     <li><strong>Calendar box left empty (Google):</strong> no calendar is added. The browser page and an 8-second toast ask the user to click <code>+ Google</code> again and tick the calendar box.</li>
                     <li><strong>Privacy policy link:</strong> shown under the intro text of both sign-in popovers. Opens <code>https://calquick.snap365.co/privacy/</code> in the browser.</li>
                     <li><strong>Inside SnapDeck:</strong> every Settings popover opens in the middle of the visible part of the page, also when the page is scrolled.</li>
@@ -719,7 +730,7 @@
       <h3>§7.2 OAuth 2.0 PKCE, Sync Cadence &amp; Offline Resilience</h3>
       <ul>
         <li><strong>Public-Release OAuth Defaults &amp; CI Injection (RFC 8252, v1.10):</strong> Following the standard open-source native desktop pattern (RFC 8252), official GitHub Actions release builds inject the publisher's public desktop OAuth constants at compile time via MSBuild properties / build secrets (<code>CALQUICK_OUTLOOK_CLIENT_ID</code>, <code>CALQUICK_GOOGLE_CLIENT_ID</code>, <code>CALQUICK_GOOGLE_CLIENT_SECRET</code> → <code>OAuthDefaults.cs</code>), while tracked git source keeps empty defaults so forks never collide with the official app registration. At runtime, effective credentials resolve strictly in order: <strong>user custom override</strong> (non-empty value in <code>calquick-settings.json</code> / DPAPI vault) → <strong>built-in release default</strong>. Because CalQuick uses only Microsoft public-client PKCE (no secret) and Google's narrow <em>Sensitive</em> Calendar scopes (<code>calendar.events</code> + <code>calendar.calendarlist.readonly</code>—not Restricted Gmail/Drive scopes), both providers remain 100% free with zero CASA audit requirement.</li>
-        <li><strong>Microsoft Outlook.com Personal Accounts (Microsoft Graph):</strong> Targets free personal Microsoft accounts (<code>@outlook.com</code>, <code>@hotmail.com</code>, <code>@live.com</code>) via authority <code>https://login.microsoftonline.com/consumers/oauth2/v2.0</code> (or <code>/common/oauth2/v2.0</code> if also supporting work/school accounts) using pure public-client PKCE (no client secret required, redirect URI <code>http://localhost</code>). Scopes: <code>offline_access Calendars.ReadWrite User.Read</code>. Endpoints: <code>GET /me/calendarView</code> (range window: prev month → +2 months), <code>POST /me/calendars/{id}/events</code>, <code>DELETE /me/events/{id}</code>.</li>
+        <li><strong>Microsoft Outlook.com Personal Accounts (Microsoft Graph):</strong> Targets free personal Microsoft accounts (<code>@outlook.com</code>, <code>@hotmail.com</code>, <code>@live.com</code>) via authority <code>https://login.microsoftonline.com/consumers/oauth2/v2.0</code> (or <code>/common/oauth2/v2.0</code> if also supporting work/school accounts) using pure public-client PKCE (no client secret required, redirect URI <code>http://localhost</code>). Scopes: <code>offline_access Calendars.ReadWrite User.Read</code>. Endpoints: <code>GET /me/calendarView</code> (45 days back to 95 days ahead; browsing to another month widens it, up to 5 years away, until CalQuick closes), <code>POST /me/calendars/{id}/events</code>, <code>DELETE /me/events/{id}</code>.</li>
         <li><strong>Google Calendar API v3:</strong> Authority <code>https://accounts.google.com/o/oauth2/v2/auth</code> + token endpoint <code>https://oauth2.googleapis.com/token</code>, scopes <code>https://www.googleapis.com/auth/calendar.events.owned https://www.googleapis.com/auth/userinfo.email</code> (the narrowest that work; only the <code>primary</code> calendar is used), endpoints <code>GET /oauth2/v2/userinfo</code> (account email), <code>GET /calendars/{id}/events</code> (<code>singleEvents=true</code>), <code>POST /calendars/{id}/events</code>, <code>DELETE /calendars/{id}/events/{eventId}</code>.</li>
         <li><strong>Token Vault Security:</strong> Never store plaintext OAuth access or refresh tokens in <code>calquick-settings.json</code>. Serialize token records into <code>calquick-tokens.bin</code> encrypted with Win32 DPAPI P/Invoke (<code>crypt32.dll</code> <code>CryptProtectData</code> / <code>CryptUnprotectData</code>, CurrentUser scope, zero third-party NuGet dependencies). Refresh access tokens automatically 5 minutes before expiry; if a refresh token is revoked, mark that account with an inline <em>"Reconnect"</em> badge and red header status dot without crashing.</li>
         <li><strong>Unified <code>.ics</code> (iCalendar) Engine — Holidays, External URLs &amp; Local Files (Zero OAuth):</strong> A single lightweight RFC 5545 parser (<code>IcsCalendarClient.cs</code>, zero third-party dependencies) handles all three read-only sources:
@@ -741,7 +752,7 @@
                 <li>Unfold RFC 5545 continuation lines (<code>\r\n </code> or <code>\r\n\t</code> → empty string) before scanning <code>BEGIN:VEVENT</code> … <code>END:VEVENT</code> blocks.</li>
                 <li>Unescape <code>SUMMARY</code> text sequences (<code>\,</code> → <code>,</code>, <code>\;</code> → <code>;</code>, <code>\\</code> → <code>\</code>, <code>\n</code> / <code>\N</code> → space).</li>
                 <li>Handle both all-day dates (<code>DTSTART;VALUE=DATE:YYYYMMDD</code>, treating RFC 5545 exclusive <code>DTEND</code> properly so a 1-day holiday like <code>20261225</code>–<code>20261226</code> renders only on Dec 25, while multi-day ranges expand across each covered day) and timed timestamps (<code>YYYYMMDDTHHMMSSZ</code> converted to local time, plus floating/<code>TZID</code> local timestamps).</li>
-                <li>Expand basic annual <code>RRULE:FREQ=YEARLY</code> events within the active sync window (current year − 1 through current year + 1) when an imported <code>.ics</code> file uses recurrence rules instead of pre-expanded instances.</li>
+                <li>Expand <code>RRULE</code> with <code>FREQ=DAILY/WEEKLY/MONTHLY/YEARLY</code>, <code>INTERVAL</code>, <code>COUNT</code>, <code>UNTIL</code>, <code>BYDAY</code>, <code>BYMONTHDAY</code>, <code>BYMONTH</code>, <code>BYSETPOS</code> and <code>WKST</code>, plus <code>RDATE</code>, <code>EXDATE</code> and moved or cancelled dates (<code>RECURRENCE-ID</code>), from last year through next year. Work in the event's own time zone so local times survive clock changes. Other rules show the first event only. Imported files are read again when a new year starts.</li>
               </ul>
             </li>
             <li><strong>External <code>.ics</code> / <code>webcal://</code> Refresh Cadence:</strong> Sync remote <code>.ics</code> feeds immediately on subscribe, on manual <code>↻ Sync</code>, and on a lightweight <code>6-hour</code> background interval (storing parsed events in <code>calquick-cache.json</code> for instant offline startup).</li>
@@ -769,6 +780,8 @@
           <tr><td><code>src/OutlookCalendarClient.cs</code></td><td>Microsoft Graph REST client for listing calendars, fetching <code>calendarView</code>, creating, and deleting events.</td></tr>
           <tr><td><code>src/GoogleCalendarClient.cs</code></td><td>Google Calendar API v3 REST client for listing calendars, fetching expanded events, creating, and deleting events.</td></tr>
           <tr><td><code>src/IcsCalendarClient.cs</code></td><td>Zero-dependency RFC 5545 <code>.ics</code> parser, <code>webcal://</code>/<code>https://</code> fetcher, local <code>.ics</code> file importer, and curated Country Public Holiday preset catalog (200+ countries via public holiday feeds).</td></tr>
+          <tr><td><code>src/IcsRecurrence.cs</code></td><td>Works out the dates of repeating <code>.ics</code> events (RFC 5545 <code>RRULE</code>).</td></tr>
+          <tr><td><code>src/NamedButton.cs</code></td><td>Button that always has a name for screen readers, and announces switches as on or off.</td></tr>
           <tr><td><code>src/CalendarSyncService.cs</code></td><td>Background 5-min sync loop, parallel multi-calendar event creation, linked-event deduplication map, upcoming-event alert evaluator, and local <code>calquick-cache.json</code> persistence.</td></tr>
           <tr><td><code>src/SettingsManager.cs</code></td><td>Pure portable collision-free <code>calquick-settings.json</code>, <code>calquick-cache.json</code>, <code>calquick-tokens.bin</code>, and <code>calquick-imports\</code> directly beside <code>CalQuick.exe</code> (atomic writes, no <code>%APPDATA%</code> fallback) + Windows <code>Run</code> registry toggle.</td></tr>
           <tr><td><code>src/ThemePalette.cs</code></td><td>AudioRoute/CamTune-unified Dark/Light frozen brush palettes + <code>BrushWarning</code> + <code>BrushWeekendText</code> + 8-color Fluent calendar dot swatches + Windows 11 <code>AppsUseLightTheme</code> live sync.</td></tr>
@@ -924,6 +937,17 @@
           </tr>
         </thead>
         <tbody>
+          <tr>
+            <td><code>v1.13</code></td>
+            <td>2026-12-31</td>
+            <td>
+              <strong>Ready for public use</strong> (App <code>v1.13.0</code>). Quick-Add understands calendar dates, date
+              ranges and many more phrases. Repeating <code>.ics</code> events show every date. Undo after delete keeps the
+              original event (§7.2). Times follow the Windows 12-hour or 24-hour setting. Months outside the usual sync range
+              load when opened. The sync message says when a calendar could not be reached. Technical words were replaced in
+              Settings and the sign-in popovers. Screen readers can name every button, day and switch.
+            </td>
+          </tr>
           <tr>
             <td><code>v1.12</code></td>
             <td>2026-12-31</td>

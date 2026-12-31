@@ -138,17 +138,10 @@ namespace CalQuick
             string unfolded = UnfoldRx.Replace(icsText, string.Empty);
             string[] lines = unfolded.Split(new[] { "\r\n", "\n" }, StringSplitOptions.None);
 
-            var results = new List<CalendarEvent>();
+            var parsed = new List<ParsedVEvent>();
+            ParsedVEvent current = new ParsedVEvent();
             bool inEvent = false;
             int nestedDepth = 0;
-
-            string uid = string.Empty;
-            string summary = string.Empty;
-            string status = string.Empty;
-            string rrule = string.Empty;
-            string durationRaw = string.Empty;
-            (string Value, Dictionary<string, string> Params)? dtStart = null;
-            (string Value, Dictionary<string, string> Params)? dtEnd = null;
 
             foreach (string rawLine in lines)
             {
@@ -159,13 +152,7 @@ namespace CalQuick
                 {
                     inEvent = true;
                     nestedDepth = 0;
-                    uid = string.Empty;
-                    summary = string.Empty;
-                    status = string.Empty;
-                    rrule = string.Empty;
-                    durationRaw = string.Empty;
-                    dtStart = null;
-                    dtEnd = null;
+                    current = new ParsedVEvent();
                     continue;
                 }
 
@@ -174,20 +161,7 @@ namespace CalQuick
                 if (line.Equals("END:VEVENT", StringComparison.OrdinalIgnoreCase))
                 {
                     inEvent = false;
-                    if (!string.Equals(status, "CANCELLED", StringComparison.OrdinalIgnoreCase) && dtStart.HasValue)
-                    {
-                        EmitParsedEvent(
-                            results,
-                            localCalendarId,
-                            uid,
-                            string.IsNullOrWhiteSpace(summary) ? "(No title)" : summary,
-                            dtStart.Value,
-                            dtEnd,
-                            durationRaw,
-                            rrule,
-                            winStart,
-                            winEnd);
-                    }
+                    if (current.Start.HasValue) parsed.Add(current);
                     continue;
                 }
 
@@ -209,49 +183,83 @@ namespace CalQuick
                 switch (propName)
                 {
                     case "UID":
-                        uid = propValue.Trim();
+                        current.Uid = propValue.Trim();
                         break;
                     case "SUMMARY":
-                        summary = UnescapeIcsText(propValue).Trim();
+                        current.Summary = UnescapeIcsText(propValue).Trim();
                         break;
                     case "STATUS":
-                        status = propValue.Trim();
+                        current.Status = propValue.Trim();
                         break;
                     case "RRULE":
-                        rrule = propValue.Trim();
+                        current.Rule = propValue.Trim();
                         break;
                     case "DURATION":
-                        durationRaw = propValue.Trim();
+                        current.Duration = propValue.Trim();
                         break;
                     case "DTSTART":
-                        dtStart = (propValue.Trim(), propParams);
+                        current.Start = (propValue.Trim(), propParams);
                         break;
                     case "DTEND":
-                        dtEnd = (propValue.Trim(), propParams);
+                        current.End = (propValue.Trim(), propParams);
+                        break;
+                    case "RECURRENCE-ID":
+                        current.RecurrenceId = (propValue.Trim(), propParams);
+                        break;
+                    case "EXDATE":
+                        foreach (string v in propValue.Split(',')) current.ExDates.Add((v.Trim(), propParams));
+                        break;
+                    case "RDATE":
+                        // PERIOD values are "start/end"; only the start is needed here
+                        foreach (string v in propValue.Split(',')) current.RDates.Add((v.Split('/')[0].Trim(), propParams));
                         break;
                 }
             }
 
+            // A changed or cancelled single date replaces that date of its series
+            var replacedDates = parsed
+                .Where(e => e.RecurrenceId.HasValue && !string.IsNullOrWhiteSpace(e.Uid))
+                .ToLookup(e => e.Uid, e => e.RecurrenceId!.Value, StringComparer.Ordinal);
+
+            var results = new List<CalendarEvent>();
+            foreach (var ev in parsed)
+            {
+                if (string.Equals(ev.Status, "CANCELLED", StringComparison.OrdinalIgnoreCase)) continue;
+                if (!ev.RecurrenceId.HasValue && !string.IsNullOrWhiteSpace(ev.Uid)) ev.ExDates.AddRange(replacedDates[ev.Uid]);
+                EmitParsedEvent(results, localCalendarId, ev, winStart, winEnd);
+            }
             return results;
+        }
+
+        private sealed class ParsedVEvent
+        {
+            public string Uid = string.Empty;
+            public string Summary = string.Empty;
+            public string Status = string.Empty;
+            public string Rule = string.Empty;
+            public string Duration = string.Empty;
+            public (string Value, Dictionary<string, string> Params)? Start;
+            public (string Value, Dictionary<string, string> Params)? End;
+            public (string Value, Dictionary<string, string> Params)? RecurrenceId;
+            public readonly List<(string Value, Dictionary<string, string> Params)> ExDates = new List<(string Value, Dictionary<string, string> Params)>();
+            public readonly List<(string Value, Dictionary<string, string> Params)> RDates = new List<(string Value, Dictionary<string, string> Params)>();
         }
 
         private static void EmitParsedEvent(
             List<CalendarEvent> results,
             string localCalendarId,
-            string uid,
-            string title,
-            (string Value, Dictionary<string, string> Params) dtStart,
-            (string Value, Dictionary<string, string> Params)? dtEnd,
-            string durationRaw,
-            string rrule,
+            ParsedVEvent ev,
             DateTime winStart,
             DateTime winEnd)
         {
-            if (!TryParseIcsDateTime(dtStart.Value, dtStart.Params, out DateTime startLocal, out bool isAllDay))
+            if (!TryParseIcsWallTime(ev.Start!.Value.Value, ev.Start.Value.Params, out DateTime startWall, out bool isAllDay, out TimeZoneInfo? zone))
                 return;
+            string title = string.IsNullOrWhiteSpace(ev.Summary) ? "(No title)" : ev.Summary;
+            string uid = ev.Uid;
+            DateTime startLocal = WallToLocal(startWall, zone);
 
             DateTime endLocal;
-            if (dtEnd.HasValue && TryParseIcsDateTime(dtEnd.Value.Value, dtEnd.Value.Params, out DateTime parsedEnd, out bool endAllDay))
+            if (ev.End.HasValue && TryParseIcsDateTime(ev.End.Value.Value, ev.End.Value.Params, out DateTime parsedEnd, out bool endAllDay))
             {
                 endLocal = parsedEnd;
                 if (isAllDay || endAllDay)
@@ -265,7 +273,7 @@ namespace CalQuick
                     endLocal = startLocal.AddMinutes(30);
                 }
             }
-            else if (TryParseDuration(durationRaw, out TimeSpan dur) && dur > TimeSpan.Zero)
+            else if (TryParseDuration(ev.Duration, out TimeSpan dur) && dur > TimeSpan.Zero)
             {
                 endLocal = isAllDay
                     ? startLocal.Date.AddDays(Math.Max(1, (int)Math.Ceiling(dur.TotalDays)))
@@ -279,82 +287,71 @@ namespace CalQuick
             TimeSpan span = endLocal - startLocal;
             string safeUid = string.IsNullOrWhiteSpace(uid) ? $"{title}|{startLocal:yyyyMMddHHmm}" : uid;
 
-            if (!string.IsNullOrWhiteSpace(rrule) &&
-                TryParseYearlyRule(rrule, out int interval, out int? count, out DateTime? untilLocal))
+            var rule = string.IsNullOrWhiteSpace(ev.Rule) || ev.RecurrenceId.HasValue ? null : IcsRecurrence.TryParse(ev.Rule);
+            bool isSeries = rule != null || ev.RDates.Count > 0;
+            string baseId = $"ics:{localCalendarId}:{safeUid}";
+            if (ev.RecurrenceId.HasValue) baseId += ":" + ev.RecurrenceId.Value.Value;
+
+            var skipTimes = new HashSet<DateTime>();
+            var skipDays = new HashSet<DateTime>();
+            if (isSeries)
             {
-                int occurrences = 0;
-                int maxYear = Math.Min(winEnd.Year + 1, untilLocal?.Year ?? (winEnd.Year + 1));
-                for (int y = startLocal.Year; y <= maxYear; y += interval)
+                foreach (var ex in ev.ExDates)
                 {
-                    if (startLocal.Month == 2 && startLocal.Day == 29 && !DateTime.IsLeapYear(y))
-                        continue;
-
-                    DateTime occStart = new DateTime(y, startLocal.Month, startLocal.Day,
-                        startLocal.Hour, startLocal.Minute, startLocal.Second, DateTimeKind.Local);
-                    if (untilLocal.HasValue && occStart > untilLocal.Value)
-                        break;
-
-                    occurrences++;
-                    if (count.HasValue && occurrences > count.Value)
-                        break;
-
-                    DateTime occEnd = isAllDay
-                        ? occStart.Date.AddDays(Math.Max(1, (int)Math.Round(span.TotalDays)))
-                        : occStart.Add(span);
-
-                    if (occEnd > winStart && occStart <= winEnd)
-                    {
-                        results.Add(new CalendarEvent
-                        {
-                            Id = $"ics:{localCalendarId}:{safeUid}:{y}",
-                            Title = title,
-                            StartLocal = occStart,
-                            EndLocal = occEnd,
-                            IsAllDay = isAllDay,
-                            CalendarIds = new List<string> { localCalendarId }
-                        });
-                    }
+                    if (!TryParseIcsDateTime(ex.Value, ex.Params, out DateTime exLocal, out bool exAllDay)) continue;
+                    if (exAllDay || isAllDay) skipDays.Add(exLocal.Date); else skipTimes.Add(exLocal);
                 }
-                return;
             }
 
-            if (endLocal > winStart && startLocal <= winEnd)
+            void Add(DateTime occStart)
             {
+                if (skipTimes.Contains(occStart) || skipDays.Contains(occStart.Date)) return;
+                DateTime occEnd = isAllDay
+                    ? occStart.Date.AddDays(Math.Max(1, (int)Math.Round(span.TotalDays)))
+                    : occStart.Add(span);
+                if (occEnd <= winStart || occStart > winEnd) return;
                 results.Add(new CalendarEvent
                 {
-                    Id = $"ics:{localCalendarId}:{safeUid}",
+                    Id = isSeries ? $"{baseId}:{occStart:yyyyMMddHHmm}" : baseId,
                     Title = title,
-                    StartLocal = startLocal,
-                    EndLocal = endLocal,
+                    StartLocal = occStart,
+                    EndLocal = occEnd,
                     IsAllDay = isAllDay,
                     CalendarIds = new List<string> { localCalendarId }
                 });
             }
-        }
 
-        private static bool TryParseYearlyRule(string rrule, out int interval, out int? count, out DateTime? untilLocal)
-        {
-            interval = 1;
-            count = null;
-            untilLocal = null;
-
-            bool isYearly = false;
-            foreach (string part in rrule.Split(';', StringSplitOptions.RemoveEmptyEntries))
+            if (rule == null)
             {
-                int eq = part.IndexOf('=');
-                if (eq <= 0) continue;
-                string k = part.Substring(0, eq).Trim().ToUpperInvariant();
-                string v = part.Substring(eq + 1).Trim();
-                if (k == "FREQ" && string.Equals(v, "YEARLY", StringComparison.OrdinalIgnoreCase))
-                    isYearly = true;
-                else if (k == "INTERVAL" && int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out int iv) && iv > 0)
-                    interval = iv;
-                else if (k == "COUNT" && int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out int c) && c > 0)
-                    count = c;
-                else if (k == "UNTIL" && TryParseIcsDateTime(v, new Dictionary<string, string>(), out DateTime u, out _))
-                    untilLocal = u;
+                Add(startLocal);
             }
-            return isYearly;
+            else
+            {
+                DateTime? untilLocal = null;
+                bool untilIsDay = false;
+                if (rule.Until != null && TryParseIcsDateTime(rule.Until, ev.Start.Value.Params.TryGetValue("TZID", out string? tzid)
+                        ? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["TZID"] = tzid }
+                        : new Dictionary<string, string>(), out DateTime u, out bool dateOnly))
+                {
+                    untilLocal = u;
+                    untilIsDay = dateOnly || isAllDay;
+                }
+
+                foreach (DateTime wall in rule.Expand(startWall, w =>
+                {
+                    if (untilLocal.HasValue && (untilIsDay ? w.Date > untilLocal.Value.Date : WallToLocal(w, zone) > untilLocal.Value)) return true;
+                    return w > winEnd.AddDays(2); // a little extra, because time zones can move the date
+                }))
+                {
+                    Add(WallToLocal(wall, zone));
+                }
+            }
+
+            foreach (var extra in ev.RDates)
+            {
+                if (TryParseIcsDateTime(extra.Value, extra.Params, out DateTime extraLocal, out _))
+                    Add(isAllDay ? extraLocal.Date : extraLocal);
+            }
         }
 
         private static bool TrySplitProperty(string line, out string name, out Dictionary<string, string> parameters, out string value)
@@ -402,57 +399,53 @@ namespace CalQuick
             out bool isAllDay)
         {
             localDateTime = default;
+            if (!TryParseIcsWallTime(rawValue, parameters, out DateTime wall, out isAllDay, out TimeZoneInfo? zone)) return false;
+            localDateTime = WallToLocal(wall, zone);
+            return true;
+        }
+
+        /// <summary>Reads the time as written, plus its time zone. Null zone means "this PC's time".</summary>
+        private static bool TryParseIcsWallTime(
+            string rawValue,
+            Dictionary<string, string> parameters,
+            out DateTime wall,
+            out bool isAllDay,
+            out TimeZoneInfo? zone)
+        {
+            wall = default;
             isAllDay = false;
+            zone = null;
             string v = (rawValue ?? string.Empty).Trim();
             if (string.IsNullOrEmpty(v)) return false;
 
             bool forceDate = parameters.TryGetValue("VALUE", out string? valType) &&
                              string.Equals(valType, "DATE", StringComparison.OrdinalIgnoreCase);
-
             if (forceDate || (v.Length == 8 && v.All(char.IsDigit)))
             {
-                if (DateTime.TryParseExact(v.Substring(0, Math.Min(8, v.Length)), "yyyyMMdd",
-                    CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime d))
-                {
-                    localDateTime = DateTime.SpecifyKind(d.Date, DateTimeKind.Local);
-                    isAllDay = true;
-                    return true;
-                }
+                isAllDay = true;
+                return DateTime.TryParseExact(v.Substring(0, Math.Min(8, v.Length)), "yyyyMMdd",
+                    CultureInfo.InvariantCulture, DateTimeStyles.None, out wall);
+            }
+
+            bool isUtc = v.EndsWith("Z", StringComparison.OrdinalIgnoreCase);
+            if (isUtc) v = v.Substring(0, v.Length - 1);
+            if (!DateTime.TryParseExact(v, new[] { "yyyyMMdd'T'HHmmss", "yyyyMMdd'T'HHmm" },
+                CultureInfo.InvariantCulture, DateTimeStyles.None, out wall))
                 return false;
-            }
 
-            if (v.EndsWith("Z", StringComparison.OrdinalIgnoreCase))
-            {
-                string core = v.Substring(0, v.Length - 1);
-                if (DateTime.TryParseExact(core, new[] { "yyyyMMdd'T'HHmmss", "yyyyMMdd'T'HHmm" },
-                    CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime utcDt))
-                {
-                    localDateTime = DateTime.SpecifyKind(utcDt, DateTimeKind.Utc).ToLocalTime();
-                    return true;
-                }
-                return false;
-            }
+            if (isUtc) zone = TimeZoneInfo.Utc;
+            else if (parameters.TryGetValue("TZID", out string? tzid) && !string.IsNullOrWhiteSpace(tzid) &&
+                     TimeZoneInfo.TryFindSystemTimeZoneById(tzid, out var found))
+                zone = found;
+            return true;
+        }
 
-            if (DateTime.TryParseExact(v, new[] { "yyyyMMdd'T'HHmmss", "yyyyMMdd'T'HHmm" },
-                CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime parsed))
-            {
-                if (parameters.TryGetValue("TZID", out string? tzid) && !string.IsNullOrWhiteSpace(tzid))
-                {
-                    try
-                    {
-                        if (TimeZoneInfo.TryFindSystemTimeZoneById(tzid, out var srcTz))
-                        {
-                            localDateTime = TimeZoneInfo.ConvertTime(DateTime.SpecifyKind(parsed, DateTimeKind.Unspecified), srcTz, TimeZoneInfo.Local);
-                            return true;
-                        }
-                    }
-                    catch { }
-                }
-                localDateTime = DateTime.SpecifyKind(parsed, DateTimeKind.Local);
-                return true;
-            }
-
-            return false;
+        private static DateTime WallToLocal(DateTime wall, TimeZoneInfo? zone)
+        {
+            if (zone == null) return DateTime.SpecifyKind(wall, DateTimeKind.Local);
+            wall = DateTime.SpecifyKind(wall, DateTimeKind.Unspecified);
+            if (zone.IsInvalidTime(wall)) wall = wall.AddHours(1); // the hour skipped when clocks go forward
+            return DateTime.SpecifyKind(TimeZoneInfo.ConvertTime(wall, zone, TimeZoneInfo.Local), DateTimeKind.Local);
         }
 
         private static bool TryParseDuration(string raw, out TimeSpan duration)
