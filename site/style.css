@@ -1,0 +1,33 @@
+:root{color-scheme:light dark;--bg:light-dark(#fff,#14161d);--ink:light-dark(#0d1b2a,#eef1f7);--soft:light-dark(#46566a,#a9b3c4);--line:light-dark(#d5dde6,#2f3646);--link:light-dark(#005a9e,#7fd4ff)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;overflow-x:clip}
+a{color:var(--link)}
+a:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+img{max-width:100%;height:auto;display:block}
+h1,h2,h3{line-height:1.15;margin:0 0 .5em;text-wrap:balance}
+h1{font-size:clamp(32px,5vw,50px);line-height:1.05}
+h2{font-size:clamp(24px,3vw,32px)}
+h3{font-size:19px}
+p,ul,ol{margin:0 0 1em;max-width:68ch}
+li{margin-bottom:.4em}
+code{font-size:.92em;overflow-wrap:anywhere}
+.band{padding:clamp(32px,5vw,68px) max(5vw,16px)}
+.in{max-width:1160px;margin:auto}
+.top{background:#8fd6ff;color:#0d1b2a}
+.top a{color:#0d1b2a}
+nav{display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px;margin-bottom:clamp(24px,4vw,52px)}
+nav a{padding:10px 0;font-weight:600}
+nav .name{display:flex;align-items:center;gap:10px;margin-right:auto;text-decoration:none;font-size:20px}
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:clamp(24px,4vw,60px);align-items:center}
+.split.even{grid-template-columns:repeat(2,minmax(0,1fr))}
+.btn{display:inline-block;background:#0d1b2a;color:#fff!important;padding:13px 22px;border-radius:9px;font-weight:600;text-decoration:none}
+.small{font-size:15px;color:var(--soft)}
+.top .small{color:#1d3850}
+.line{border-top:1px solid var(--line)}
+.shot{width:min(100%,460px);margin:auto}
+.text{max-width:760px;margin:auto}
+.text h2{margin-top:1.6em;font-size:25px}
+table{border-collapse:collapse;width:100%;margin-bottom:1em}
+th,td{text-align:left;vertical-align:top;padding:11px 14px 11px 0;border-bottom:1px solid var(--line)}
+@media(max-width:760px){.split,.split.even{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){thead{display:none}tr,td{display:block}tr{padding:10px 0;border-bottom:1px solid var(--line)}td{border:0;padding:2px 0}td:first-child{font-weight:600}}

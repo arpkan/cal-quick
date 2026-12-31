@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>CalQuick privacy policy</title>
+<meta name="description" content="What calendar data CalQuick reads, changes and stores, and how to remove it.">
+<link rel="icon" href="../img/calquick.png">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="band top" style="padding-bottom:36px"><div class="in">
+<nav><a class="name" href="../"><img src="../img/calquick.png" alt="" width="36" height="36">CalQuick</a><a href="../">Home</a></nav>
+<div class="text"><h1>CalQuick privacy policy</h1>
+<p>Last updated: 31 December 2026</p></div>
+</div></header>
+<main class="band"><div class="text">
+<p><strong>In short:</strong> your calendar data stays between your PC and the calendar services you connect. CalQuick has no server, no ads and no tracking. Its developer cannot see your calendar.</p>
+<p>This policy covers the CalQuick app for Windows, on its own or inside SnapDeck, and this website. CalQuick is made by <a href="https://github.com/arpkan">arpkan</a> ("we").</p>
+
+<h2>Google data CalQuick uses</h2>
+<p>CalQuick uses Google data only if you connect a Google account. You sign in on Google's own page in your browser. CalQuick never sees your Google password.</p>
+<table>
+<thead><tr><th>Data</th><th>What CalQuick does with it</th></tr></thead>
+<tbody>
+<tr><td>Events in your main Google calendar</td><td>Reads events from about 45 days ago to 95 days ahead. It uses each event's title, start, end, status and ID to show your month, your day and your next meeting.</td></tr>
+<tr><td>Events you add</td><td>Creates the event in your main Google calendar, with the title and time you chose.</td></tr>
+<tr><td>Events you delete</td><td>Deletes the event from your main Google calendar. If a connected Outlook.com calendar has an event with the same title and start time, CalQuick shows them as one and deletes both. If you click Undo, CalQuick adds the event again with the same title and time.</td></tr>
+<tr><td>Your email address</td><td>Shows which Google account is connected.</td></tr>
+<tr><td>Google access keys (tokens)</td><td>Keep you signed in, so you don't have to sign in every time.</td></tr>
+</tbody>
+</table>
+<p>While it is running, CalQuick checks for changes about every five minutes. Google's reply can include other event details, such as the description, place or guests. CalQuick does not use or save them.</p>
+<p>Google's sign-in page may describe the permission more broadly than this. CalQuick works only with your main calendar.</p>
+
+<h2>Where your data is stored</h2>
+<p>Everything is stored on your PC, in the same folder as CalQuick. If you use CalQuick inside SnapDeck, it is in the folder SnapDeck uses for CalQuick, which is normally SnapDeck's own folder.</p>
+<ul>
+<li><code>calquick-cache.json</code> holds the event titles, times and IDs, so you can see your calendar offline.</li>
+<li><code>calquick-settings.json</code> holds your settings and the email address of each connected account.</li>
+<li><code>calquick-tokens.bin</code> holds the access keys. This file is encrypted by Windows for your Windows user account.</li>
+</ul>
+<p>The first two files are not encrypted, so anyone who can open that folder can read them. If you keep the folder in a service such as OneDrive, that service will copy the files too.</p>
+<p>Data sent between CalQuick and Google is encrypted with HTTPS.</p>
+
+<h2>Who your data is shared with</h2>
+<p>We do not receive, sell or share your Google data. CalQuick sends it only back to Google, to do what you asked.</p>
+<p>If you choose to add a new event to several calendars at once, CalQuick sends that event to each service you picked, such as Google and Outlook.com.</p>
+
+<h2>Google's Limited Use rules</h2>
+<p>CalQuick's use and transfer of information received from Google APIs will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
+<p>This means your Google data is used only for the calendar features you see in CalQuick. It is never used for ads, credit checks or training AI models, and no person reads it.</p>
+
+<h2>How long data is kept, and how to delete it</h2>
+<p>Each time CalQuick syncs, it replaces the saved Google events with the current ones. Saved data stays on your PC until you remove it.</p>
+<ul>
+<li><strong>Disconnect one account:</strong> in CalQuick, open Settings and click × next to the account. This deletes its access keys, email address and saved Google events from CalQuick. Your events stay in Google Calendar.</li>
+<li><strong>End CalQuick's access at Google:</strong> open <a href="https://myaccount.google.com/connections">your Google account's connections</a>, choose CalQuick and remove its access. Disconnecting inside CalQuick does not do this for you.</li>
+<li><strong>Delete everything:</strong> close CalQuick, then delete the files listed above.</li>
+</ul>
+<p>We hold no copy of your data, so there is nothing for us to delete.</p>
+
+<h2>Other services you can connect</h2>
+<ul>
+<li><strong>Outlook.com:</strong> CalQuick reads, adds and deletes events in the same way, directly with Microsoft. It stores the data in the same files.</li>
+<li><strong>Public holidays and <code>.ics</code> links:</strong> CalQuick downloads the calendar from the address you choose. Holiday calendars come from Google's public calendars and need no sign-in.</li>
+</ul>
+<p>As with any internet connection, these services can see your IP address. Their own privacy policies apply.</p>
+
+<h2>This website</h2>
+<p>This website sets no cookies and has no analytics. It is hosted by GitHub Pages, which <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">may record visitors' IP addresses</a> for security.</p>
+
+<h2>Changes and contact</h2>
+<p>If this policy changes, we will update this page and the date at the top. If CalQuick starts using Google data in a new way, we will tell you and ask for your agreement first.</p>
+<p>For privacy questions, email <a href="mailto:calquick@snap365.co">calquick@snap365.co</a>. If you write to us, we use your email address and message only to answer you.</p>
+<p>You can also <a href="https://github.com/arpkan/cal-quick/issues">ask on GitHub</a>. Messages there are public, so please leave out private details.</p>
+</div></main>
+<footer class="band line"><div class="text small"><a href="../">Back to CalQuick</a></div></footer>
+</body>
+</html>

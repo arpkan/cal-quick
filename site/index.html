@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>CalQuick</title>
+<meta name="description" content="CalQuick is a free calendar widget for Windows. See your month, add events by typing, and sync with Google Calendar and Outlook.com.">
+<link rel="icon" href="img/calquick.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="band top"><div class="in">
+<nav>
+<a class="name" href="./"><img src="img/calquick.png" alt="" width="36" height="36">CalQuick</a>
+<a href="#google">Google Calendar</a>
+<a href="privacy/">Privacy policy</a>
+<a href="https://github.com/arpkan/cal-quick">Source code</a>
+</nav>
+<div class="split">
+<div>
+<h1>A small calendar that stays on your Windows desktop</h1>
+<p>CalQuick shows your month and your day in one small window. Type "Dentist 14:30 1h" to add an event. It syncs with Google Calendar and Outlook.com.</p>
+<p><a class="btn" href="https://github.com/arpkan/cal-quick/releases/latest">Download CalQuick for Windows</a></p>
+<p class="small">Free and open source. No CalQuick account needed.</p>
+</div>
+<img src="img/calquick-agenda.png" width="1344" height="692" alt="CalQuick showing December 2026 next to a list of the selected day's events">
+</div>
+</div></header>
+
+<main>
+<section class="band"><div class="in split even">
+<div>
+<h2>What it does</h2>
+<ul>
+<li><strong>Shows your month.</strong> Coloured dots mark the days that have events.</li>
+<li><strong>Shows your day.</strong> Click a date to see its events in a side panel.</li>
+<li><strong>Adds events as you type.</strong> CalQuick works out the date, time and length, and shows you a preview before you save.</li>
+<li><strong>Deletes events.</strong> An Undo button appears right after.</li>
+<li><strong>Warns you before a meeting.</strong> The next event appears at the top 5, 10 or 15 minutes before it starts.</li>
+<li><strong>Adds public holidays</strong> and other calendars from <code>.ics</code> links or files.</li>
+</ul>
+<p>Press <strong>Ctrl+Alt+K</strong> to show or hide it.</p>
+</div>
+<img class="shot" src="img/calquick-quickadd.png" width="776" height="692" loading="lazy" alt="Typing Dentist 14:30 1h in CalQuick, with a preview of the event above the text box">
+</div></section>
+
+<section class="band line" id="google"><div class="in split even">
+<img class="shot" src="img/calquick-settings.png" width="776" height="916" loading="lazy" alt="CalQuick settings with connected Outlook, Google and holiday calendars">
+<div>
+<h2>Why CalQuick asks for access to Google Calendar</h2>
+<p>Connecting Google is optional. If you do, CalQuick uses your Google data only for these things:</p>
+<ul>
+<li><strong>To show your events</strong> in the month, the day list and the meeting reminder.</li>
+<li><strong>To add an event</strong> when you type one and save it.</li>
+<li><strong>To delete an event</strong> when you click its × button or undo adding it.</li>
+<li><strong>To show which account is connected,</strong> using your email address.</li>
+</ul>
+<p>CalQuick works only with your main Google calendar. The app on your PC talks directly to Google. We have no server, so we never receive your calendar.</p>
+<p>You can disconnect at any time in CalQuick's settings. <a href="privacy/">Read the privacy policy</a> for the details.</p>
+</div>
+</div></section>
+
+<section class="band line"><div class="in split even" style="align-items:start">
+<div>
+<h2>Get CalQuick</h2>
+<ol>
+<li>Open the <a href="https://github.com/arpkan/cal-quick/releases/latest">download page</a>.</li>
+<li>Choose <code>CalQuick-win-x64.exe</code> for most PCs, or <code>CalQuick-win-arm64.exe</code> for Windows on Arm.</li>
+<li>Put the file in its own folder and open it. There is nothing to install.</li>
+</ol>
+<p class="small">The download is not code-signed yet, so Windows may show an "Unknown publisher" message. The download page includes checksums so you can check the file.</p>
+</div>
+<div>
+<h2>Also works in SnapDeck</h2>
+<p>CalQuick runs on its own or inside <a href="https://github.com/arpkan/snap-deck">SnapDeck</a>, a free app that keeps several small Windows tools together at the edge of your screen.</p>
+<h3>Questions or problems?</h3>
+<p>Email <a href="mailto:calquick@snap365.co">calquick@snap365.co</a> or <a href="https://github.com/arpkan/cal-quick/issues">ask on GitHub</a>.</p>
+</div>
+</div></section>
+</main>
+
+<footer class="band line"><div class="in small">
+<p>CalQuick is made by <a href="https://github.com/arpkan">arpkan</a>. <a href="privacy/">Privacy policy</a> · <a href="https://github.com/arpkan/cal-quick/blob/main/LICENSE">License and terms</a></p>
+<p>Google Calendar is a trademark of Google LLC. Outlook is a trademark of Microsoft. CalQuick is not made or endorsed by either company. The pictures show made-up events.</p>
+</div></footer>
+</body>
+</html>
