@@ -9,7 +9,7 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <AssemblyName>CalQuick.Module</AssemblyName>
     <RootNamespace>CalQuick</RootNamespace>
-    <Version>1.13.0</Version>
+    <Version>1.14.0</Version>
     <Description>SnapDeck native widget module for CalQuick (month glance, quick-add, holidays, and day agenda sidecar).</Description>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>

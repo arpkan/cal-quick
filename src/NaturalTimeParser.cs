@@ -7,7 +7,7 @@ using System.Text.RegularExpressions;
 
 namespace CalQuick
 {
-    public static class NaturalTimeParser
+    public static partial class NaturalTimeParser
     {
         private static readonly Regex QuotedRx = new Regex("\"([^\"]+)\"", RegexOptions.Compiled);
         private static readonly Regex BothAllRx = new Regex(@"@(both|all)\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
@@ -17,12 +17,12 @@ namespace CalQuick
         private const string MonthNames = @"jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?";
         private const string WeekdayNames = @"mon(?:day)?|tue(?:s|sday)?|wed(?:nesday)?|thu(?:r|rs|rsday)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?";
         // A day number must not be the start of a clock time ("Call Jan 3pm", "Lunch with May 12:30")
-        private const string NotATime = @"(?![\d:]|\.\d|\s*" + AmPm + @"\b)";
+        private const string NotATime = @"(?![0-9:]|\.[0-9]|\s*" + AmPm + @"\b)";
 
         private static readonly Regex TmrRx = new Regex(@"\b(?:on\s+)?(?:tmr|tomorrow)\b", Rx);
         private static readonly Regex TodayRx = new Regex(@"\btoday\b", Rx);
         private static readonly Regex TonightRx = new Regex(@"\btonight\b", Rx);
-        private static readonly Regex InDaysRx = new Regex(@"\bin\s+(\d{1,3}|an?|one|two|three)\s+(days?|weeks?)\b", Rx);
+        private static readonly Regex InDaysRx = new Regex(@"\bin\s+([0-9]{1,3}|an?|one|two|three)\s+(days?|weeks?)\b", Rx);
         // "Buy sun cream", "Sat nav" and "in the sun" are not weekdays
         private static readonly Regex WeekdayRx = new Regex(
             @"(?<!\bthe\s)\b(?:on\s+)?(?:(next|this)\s+)?(" + WeekdayNames + @")\b" +
@@ -31,41 +31,41 @@ namespace CalQuick
 
         private static readonly Regex DateRx = new Regex(
             @"(?<![\w$€£¥/.-])(?:" +
-            @"(?<y>(?:19|20)\d\d)[-/](?<m>\d{1,2})[-/](?<d>\d{1,2})(?![\d:/-])" +
-            @"|(?<d>\d{1,2})(?:st|nd|rd|th|\.)?\s*(?:of\s+)?(?<mon>" + MonthNames + @")\b\.?(?:,?\s+(?<y>20\d\d)\b(?!:))?" +
-            @"|(?<mon>" + MonthNames + @")\b\.?\s*(?<d>\d{1,2})(?:st|nd|rd|th)?" + NotATime + @"(?:,?\s+(?<y>20\d\d)\b(?!:))?" +
-            @"|(?<d>\d{1,2})\.(?<m>\d{1,2})\.(?<y>20\d\d|\d\d(?!\d|:))?(?!\w)" +
-            @"|(?<s1>\d{1,2})/(?<s2>\d{1,2})(?:/(?<y>20\d\d|\d\d))?(?![\w/]|\s*(?:kg|g|lbs?|oz|cups?|l|litres?|liters?|pints?|tsp|tbsp|miles?|km|hours?|hrs?|days?|price|off)\b)" +
+            @"(?<y>(?:19|20)[0-9][0-9])[-/](?<m>[0-9]{1,2})[-/](?<d>[0-9]{1,2})(?![0-9:/-])" +
+            @"|(?<d>[0-9]{1,2})(?:st|nd|rd|th|\.)?\s*(?:of\s+)?(?<mon>" + MonthNames + @")\b\.?(?:,?\s+(?<y>20[0-9][0-9])\b(?!:))?" +
+            @"|(?<mon>" + MonthNames + @")\b\.?\s*(?<d>[0-9]{1,2})(?:st|nd|rd|th)?" + NotATime + @"(?:,?\s+(?<y>20[0-9][0-9])\b(?!:))?" +
+            @"|(?<d>[0-9]{1,2})\.(?<m>[0-9]{1,2})\.(?<y>20[0-9][0-9]|[0-9][0-9](?![0-9]|:))?(?!\w)" +
+            @"|(?<s1>[0-9]{1,2})/(?<s2>[0-9]{1,2})(?:/(?<y>20[0-9][0-9]|[0-9][0-9]))?(?![\w/]|\s*(?:kg|g|lbs?|oz|cups?|l|litres?|liters?|pints?|tsp|tbsp|miles?|km|hours?|hrs?|days?|price|off)\b)" +
             @")", Rx);
         // "Jan 5-7" and "5-7 Jan"
         private static readonly Regex DayToDayRx = new Regex(
             @"(?<![\w$€£¥/.-])(?:" +
-            @"(?<mon>" + MonthNames + @")\b\.?\s*(?<d>\d{1,2})(?:st|nd|rd|th)?\s*(?:[-–]|to|until|till)\s*(?<d2>\d{1,2})(?:st|nd|rd|th)?" + NotATime +
-            @"|(?<d>\d{1,2})(?:st|nd|rd|th|\.)?\s*(?:[-–]|to|until|till)\s*(?<d2>\d{1,2})(?:st|nd|rd|th|\.)?\s*(?<mon>" + MonthNames + @")\b\.?" +
-            @")(?:,?\s+(?<y>20\d\d)\b(?!:))?", Rx);
+            @"(?<mon>" + MonthNames + @")\b\.?\s*(?<d>[0-9]{1,2})(?:st|nd|rd|th)?\s*(?:[-–]|to|until|till)\s*(?<d2>[0-9]{1,2})(?:st|nd|rd|th)?" + NotATime +
+            @"|(?<d>[0-9]{1,2})(?:st|nd|rd|th|\.)?\s*(?:[-–]|to|until|till)\s*(?<d2>[0-9]{1,2})(?:st|nd|rd|th|\.)?\s*(?<mon>" + MonthNames + @")\b\.?" +
+            @")(?:,?\s+(?<y>20[0-9][0-9])\b(?!:))?", Rx);
         private static readonly Regex DateSepRx = new Regex(@"\G\s*(?:[-–]|\bto\b|\buntil\b|\btill\b)\s*", Rx);
         private static readonly Regex DatePrefixRx = new Regex(@"\b(?:(?:on|from)\s+)?(?:(?:" + WeekdayNames + @")\b\.?,?\s*)?$|\b(?:on|from)\s+$", Rx);
         private static readonly Regex DateSuffixRx = new Regex(@"\G\s*,?\s*\((?:" + WeekdayNames + @")\)", Rx);
 
         private static readonly Regex AllDayRx = new Regex(@"\ball[\s-]?day\b", Rx);
-        private static readonly Regex RangeRx = new Regex(@"(?<![$€£¥])\b(?:from\s+|at\s+)?(?<![$€£¥\d.:])(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)?\s*[-–]\s*(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)?\b", Rx);
+        private static readonly Regex RangeRx = new Regex(@"(?<![$€£¥])\b(?:from\s+|at\s+)?(?<![$€£¥0-9.:])([0-9]{1,2})(?:[:.]([0-9]{2}))?\s*(am|pm)?\s*[-–]\s*([0-9]{1,2})(?:[:.]([0-9]{2}))?\s*(am|pm)?\b", Rx);
         // With words ("3 to 5pm") at least one side must look like a time, so "10 to 12 people" stays a title
-        private static readonly Regex WordRangeRx = new Regex(@"(?<![$€£¥])\b(?:from\s+|at\s+)?(?<![$€£¥\d.:])(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)?\s+(?:to|until|till)\s+(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)?\b", Rx);
-        private static readonly Regex Time12Rx = new Regex(@"(?<![$€£¥])\b(?:(?:at|from)\s+)?(?<![$€£¥\d.:])(1[0-2]|[1-9])(?:[:.](\d{2}))?\s*(am|pm|a\.m\.?|p\.m\.?)(?!\w)", Rx);
-        private static readonly Regex Time24Rx = new Regex(@"(?<![$€£¥])\b(?:(?:at|from)\s+)?(?<![$€£¥\d.:])([01]?\d|2[0-3]):([0-5]\d)\b", Rx);
+        private static readonly Regex WordRangeRx = new Regex(@"(?<![$€£¥])\b(?:from\s+|at\s+)?(?<![$€£¥0-9.:])([0-9]{1,2})(?:[:.]([0-9]{2}))?\s*(am|pm)?\s+(?:to|until|till)\s+([0-9]{1,2})(?:[:.]([0-9]{2}))?\s*(am|pm)?\b", Rx);
+        private static readonly Regex Time12Rx = new Regex(@"(?<![$€£¥])\b(?:(?:at|from)\s+)?(?<![$€£¥0-9.:])(1[0-2]|[1-9])(?:[:.]([0-9]{2}))?\s*(am|pm|a\.m\.?|p\.m\.?)(?!\w)", Rx);
+        private static readonly Regex Time24Rx = new Regex(@"(?<![$€£¥])\b(?:(?:at|from)\s+)?(?<![$€£¥0-9.:])([01]?[0-9]|2[0-3]):([0-5][0-9])\b", Rx);
         // "14h30" is a clock time; "1h30" is a length
-        private static readonly Regex TimeHRx = new Regex(@"\b(?:at\s+([01]?\d|2[0-3])|([5-9]|0\d|1\d|2[0-3]))h([0-5]\d)\b", Rx);
+        private static readonly Regex TimeHRx = new Regex(@"\b(?:at\s+([01]?[0-9]|2[0-3])|([5-9]|0[0-9]|1[0-9]|2[0-3]))h([0-5][0-9])\b", Rx);
         private static readonly Regex NoonRx = new Regex(@"\b(?:at\s+)?(?:12\s*)?noon\b", Rx);
         // "at 3" only at the end or before a joining word, so "Lunch at 5 Guys" stays a title
-        private static readonly Regex AtHourRx = new Regex(@"\bat\s+(\d{1,2})(?=\s*$|\s*,|\s+(?:for|with|on|in|and|to)\b)", Rx);
+        private static readonly Regex AtHourRx = new Regex(@"\bat\s+([0-9]{1,2})(?=\s*$|\s*,|\s+(?:for|with|on|in|and|to)\b)", Rx);
         private const string HourUnit = @"(?:hours?|hrs?|h)";
         private const string MinUnit = @"(?:minutes?|mins?|m)";
         private const string DurCore =
-            @"(?:(?<h>\d+(?:\.\d+)?)\s*" + HourUnit + @"\s*(?:and\s+)?(?<m>[0-5]?\d)\s*" + MinUnit +
-            @"|(?<h>\d+)h(?<m>[0-5]\d)|(?<h>\d+(?:\.\d+)?)\s*" + HourUnit + @"|(?<m>\d+(?:\.\d+)?)\s*" + MinUnit +
+            @"(?:(?<h>[0-9]+(?:\.[0-9]+)?)\s*" + HourUnit + @"\s*(?:and\s+)?(?<m>[0-5]?[0-9])\s*" + MinUnit +
+            @"|(?<h>[0-9]+)h(?<m>[0-5][0-9])|(?<h>[0-9]+(?:\.[0-9]+)?)\s*" + HourUnit + @"|(?<m>[0-9]+(?:\.[0-9]+)?)\s*" + MinUnit +
             @"|(?<half>half\s+an\s+hour)|(?<one>an\s+hour))\b";
         private static readonly Regex InTimeRx = new Regex(@"\bin\s+" + DurCore, Rx);
-        private static readonly Regex DurRx = new Regex(@"(?<![$€£¥\d.])\b(?:for\s+)?" + DurCore, Rx);
+        private static readonly Regex DurRx = new Regex(@"(?<![$€£¥0-9.])\b(?:for\s+)?" + DurCore, Rx);
         private static readonly Regex MultiSpaceRx = new Regex(@"\s+", RegexOptions.Compiled);
         private static readonly ConcurrentDictionary<string, Regex> AliasRxCache = new ConcurrentDictionary<string, Regex>(StringComparer.OrdinalIgnoreCase);
 
@@ -134,6 +134,10 @@ namespace CalQuick
                 if (matched.Count > 0) parsedCalIds = matched;
             }
 
+            // Thai and German dates and times become numbers, so the steps below can read them
+            text = TranslateThai(text, nowLocal.Date, quoted, out int dayShift, out int? suggested);
+            text = TranslateGerman(text, nowLocal.Date, quoted, ref dayShift, ref suggested);
+
             // 3. Dates: "in 2 hours", then a calendar date, then today / tonight / tomorrow / weekday
             var mIn = InTimeRx.Match(text);
             if (mIn.Success && ReadDuration(mIn) is int inMinutes && inMinutes > 0)
@@ -201,6 +205,8 @@ namespace CalQuick
                     text = Cut(text, wdMatch.Index, wdMatch.Length);
                 }
             }
+
+            targetDate = targetDate.AddDays(dayShift);
 
             // 4. All-day vs Time Range vs Single Time + Duration
             if (allDayDays > 1)
@@ -404,6 +410,10 @@ namespace CalQuick
                     if (tonight && nowLocal.Hour < 20)
                     {
                         startMin = 20 * 60;
+                    }
+                    else if (suggested is int offer && (targetDate > nowLocal.Date || offer > nowLocal.Hour * 60 + nowLocal.Minute))
+                    {
+                        startMin = offer;
                     }
                     else if (targetDate == nowLocal.Date)
                     {

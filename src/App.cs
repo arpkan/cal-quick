@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -224,6 +225,158 @@ namespace CalQuick
                 "Repeating .ics: all-day events over two days");
         }
 
+        /// <summary>Thai and German phrases, on the same Thursday 31 December 2026, 10:07, with English and local Windows settings.</summary>
+        private static void RunOtherLanguagePhraseTests(List<ConnectedCalendar> cals, Action<bool, string> check)
+        {
+            var now = new DateTime(2026, 12, 31, 10, 7, 0);
+            var thai = new (string Input, string Want)[]
+            {
+                // Days
+                ("นัดหมอพรุ่งนี้บ่ายสามโมงครึ่ง", "นัดหมอ|2027-01-01|15:30|30"),
+                ("ตีกอล์ฟ มะรืนนี้ 7 โมงเช้า", "ตีกอล์ฟ|2027-01-02|07:00|30"),
+                ("ประชุม วันศุกร์ 9:00", "ประชุม|2027-01-01|09:00|30"),
+                ("ประชุมวันศุกร์หน้า 9 โมงเช้า", "ประชุม|2027-01-08|09:00|30"),
+                ("ประชุมศุกร์นี้ 10.30 น.", "ประชุม|2027-01-01|10:30|30"),
+                ("นัดวันพุธหน้าร้าน 10 โมง", "นัด หน้าร้าน|2027-01-06|10:00|30"),
+                ("ประชุมอาทิตย์หน้า 9:00", "ประชุม|2027-01-07|09:00|30"),
+                ("ส่งงาน อีก 3 วัน 9:00", "ส่งงาน|2027-01-03|09:00|30"),
+                ("ประชุมทีม ทุกวันจันทร์ 9:00", "ประชุมทีม ทุกวันจันทร์|2027-01-04|09:00|30"),
+                ("วิ่ง เสาร์-อาทิตย์ 6 โมงเช้า", "วิ่ง เสาร์-อาทิตย์|2027-01-02|06:00|30"),
+                ("พบคุณจันทร์ พรุ่งนี้ 10:00", "พบคุณจันทร์|2027-01-01|10:00|30"),
+                // Dates and Thai years
+                ("ประชุม15มค 14:30", "ประชุม|2027-01-15|14:30|30"),
+                ("ประชุม วันศุกร์ที่ 15 มกราคม 2570 เวลา 14.30 น.", "ประชุม|2027-01-15|14:30|30"),
+                ("ประชุม 15 มกรา 70 บ่ายโมง", "ประชุม|2027-01-15|13:00|30"),
+                ("ประชุม 15 ก.พ. 14 น.", "ประชุม|2027-02-15|14:00|30"),
+                ("ประชุม 15/1/2570 14:30", "ประชุม|2027-01-15|14:30|30"),
+                ("ประชุม 15/1/70 14:30", "ประชุม|2027-01-15|14:30|30"),
+                ("ประชุม 15/1/27 14:30", "ประชุม|2027-01-15|14:30|30"),
+                ("Meeting 15/1/2570 9:00", "Meeting|2027-01-15|09:00|30"),
+                ("ประชุม วันที่ 5 9 โมง", "ประชุม|2027-01-05|09:00|30"),
+                ("เที่ยวเชียงใหม่ 5-7 ม.ค.", "เที่ยวเชียงใหม่|2027-01-05|day3|0"),
+                ("เที่ยวญี่ปุ่น 30 ม.ค. ถึง 2 ก.พ.", "เที่ยวญี่ปุ่น|2027-01-30|day4|0"),
+                ("ลาพักร้อน พรุ่งนี้ ทั้งวัน", "ลาพักร้อน|2027-01-01|day1|0"),
+                // Thai digits
+                ("ห้อง ๕ ประชุม ๑๕/๑/๒๕๗๐ ๑๔:๓๐", "ห้อง ๕ ประชุม|2027-01-15|14:30|30"),
+                ("ประชุม ๙-๑๑", "ประชุม|2026-12-31|09:00|120"),
+                // The Thai clock
+                ("ประชุม14:30", "ประชุม|2026-12-31|14:30|30"),
+                ("ประชุม3pmพรุ่งนี้", "ประชุม|2027-01-01|15:00|30"),
+                ("กินข้าวเย็นนี้ 6 โมง", "กินข้าว|2026-12-31|18:00|30"),
+                ("วิ่งพรุ่งนี้เช้า 6 โมง", "วิ่ง|2027-01-01|06:00|30"),
+                ("ประชุม 3 โมง", "ประชุม|2026-12-31|15:00|30"),
+                ("กินข้าว 2 ทุ่มครึ่ง", "กินข้าว|2026-12-31|20:30|30"),
+                ("ประชุมเที่ยงครึ่ง", "ประชุม|2026-12-31|12:30|30"),
+                ("กินข้าวเที่ยงกับแม่ พรุ่งนี้", "กินข้าวเที่ยงกับแม่|2027-01-01|12:00|30"),
+                ("ดูหนังคืนนี้", "ดูหนัง|2026-12-31|20:00?|30"),
+                ("ดูบอลคืนนี้ตี 2", "ดูบอล|2027-01-01|02:00|30"),
+                ("เคาท์ดาวน์ เที่ยงคืน", "เคาท์ดาวน์|2027-01-01|00:00|30"),
+                ("ไปห้างบ่ายนี้", "ไปห้าง บ่ายนี้|2026-12-31|14:00?|30"),
+                // Lengths and ranges
+                ("ประชุมบ่าย 2-4", "ประชุม|2026-12-31|14:00|120"),
+                ("ประชุม 9-11 โมง", "ประชุม|2026-12-31|09:00|120"),
+                ("ประชุม 9 โมงถึงเที่ยง", "ประชุม|2026-12-31|09:00|180"),
+                ("ประชุม 9.00-10.30 น.", "ประชุม|2026-12-31|09:00|90"),
+                ("ปาร์ตี้ 2-4 ทุ่ม", "ปาร์ตี้|2026-12-31|20:00|120"),
+                ("ประชุม 14:30 1 ชม. 30 นาที", "ประชุม|2026-12-31|14:30|90"),
+                ("ประชุม 14:30 ชั่วโมงครึ่ง", "ประชุม|2026-12-31|14:30|90"),
+                ("ประชุม 14:30 ครึ่งชั่วโมง", "ประชุม|2026-12-31|14:30|30"),
+                ("โทรหาแม่ อีก 2 ชั่วโมง", "โทรหาแม่|2026-12-31|12:10|30"),
+                // Not dates or times
+                ("กินข้าว 3-4 คน 1 ทุ่ม", "กินข้าว 3-4 คน|2026-12-31|19:00|30"),
+                ("จ่ายค่าไฟ 850.50 บาท พรุ่งนี้", "จ่ายค่าไฟ 850.50 บาท|2027-01-01|09:00?|30"),
+                ("\"วันศุกร์ 13\" พรุ่งนี้ 2 ทุ่ม", "วันศุกร์ 13|2027-01-01|20:00|30"),
+            };
+            var german = new (string Input, string Want)[]
+            {
+                // Days. "morgen" is tomorrow or morning
+                ("Zahnarzt morgen um 15 Uhr", "Zahnarzt|2027-01-01|15:00|30"),
+                ("Zahnarzt morgen früh um 8", "Zahnarzt|2027-01-01|08:00|30"),
+                ("Zahnarzt Montag Morgen 9 Uhr", "Zahnarzt|2027-01-04|09:00|30"),
+                ("Guten Morgen Kaffee 9 Uhr", "Guten Morgen Kaffee|2026-12-31|09:00|30"),
+                ("Meeting übermorgen 9 Uhr", "Meeting|2027-01-02|09:00|30"),
+                ("Meeting Montag 10:00", "Meeting|2027-01-04|10:00|30"),
+                ("Meeting nächste Woche Mittwoch 9 Uhr", "Meeting|2027-01-06|09:00|30"),
+                ("Meeting nächste Woche 9 Uhr", "Meeting|2027-01-07|09:00|30"),
+                ("Do 14 Uhr Arzt", "Arzt|2027-01-07|14:00|30"),
+                ("Yoga jeden Montag 18 Uhr", "Yoga jeden Montag|2027-01-04|18:00|30"),
+                ("Miete zahlen in einer Woche", "Miete zahlen|2027-01-07|09:00?|30"),
+                ("Bericht bis Freitag 17 Uhr", "Bericht|2027-01-01|17:00|30"),
+                // Dates
+                ("Zahnarzt 15. Januar 14:30", "Zahnarzt|2027-01-15|14:30|30"),
+                ("Zahnarzt am Freitag, den 15. Januar 2027 um 14.30 Uhr", "Zahnarzt|2027-01-15|14:30|30"),
+                ("Zahnarzt Fr 15.1. 9:00", "Zahnarzt|2027-01-15|09:00|30"),
+                ("Arzt, 12.2., 8:15 Uhr", "Arzt|2027-02-12|08:15|30"),
+                ("Termin am 5. 9.30 Uhr", "Termin|2027-01-05|09:30|30"),
+                ("Urlaub vom 5. bis 7. Januar", "Urlaub|2027-01-05|day3|0"),
+                ("Urlaub 5.-7.1.", "Urlaub|2027-01-05|day3|0"),
+                ("Urlaub 30. Januar bis 2. Februar", "Urlaub|2027-01-30|day4|0"),
+                ("Urlaub von Montag bis Mittwoch", "Urlaub|2027-01-04|day3|0"),
+                ("Urlaub ganztägig", "Urlaub|2026-12-31|day1|0"),
+                // Times
+                ("Essen Freitag 19-21 Uhr", "Essen|2027-01-01|19:00|120"),
+                ("Essen Freitagabend 8 Uhr", "Essen|2027-01-01|20:00|30"),
+                ("Essen heute Abend", "Essen|2026-12-31|20:00?|30"),
+                ("Kino abends", "Kino|2026-12-31|20:00?|30"),
+                ("Treffen morgen Mittag", "Treffen|2027-01-01|12:00?|30"),
+                ("Kino heute halb 8", "Kino|2026-12-31|19:30|30"),
+                ("Kino morgen um halb neun", "Kino|2027-01-01|08:30|30"),
+                ("Kino Viertel vor 8 abends", "Kino|2026-12-31|19:45|30"),
+                ("Handwerker zwischen 9 und 11 Uhr", "Handwerker|2026-12-31|09:00|120"),
+                ("Meeting von 2 bis 4", "Meeting|2026-12-31|14:00|120"),
+                ("Kaffee um drei mit Anna", "Kaffee mit Anna|2026-12-31|15:00|30"),
+                ("Treffen um 9 am Montag", "Treffen|2027-01-04|09:00|30"),
+                ("Treffen heute 12:00 am Bahnhof", "Treffen am Bahnhof|2026-12-31|12:00|30"),
+                ("Party heute Nacht um 2", "Party|2027-01-01|02:00|30"),
+                ("Silvester Mitternacht", "Silvester|2027-01-01|00:00|30"),
+                // Lengths
+                ("Meeting 10 Uhr 1,5 Stunden", "Meeting|2026-12-31|10:00|90"),
+                ("Meeting 10 Uhr eine halbe Stunde", "Meeting|2026-12-31|10:00|30"),
+                ("Meeting 10 Uhr 1 Std. 30 Min.", "Meeting|2026-12-31|10:00|90"),
+                ("Mama anrufen in 2 Stunden", "Mama anrufen|2026-12-31|12:10|30"),
+                // Not dates or times
+                ("Essen mit 3-4 Personen 19 Uhr", "Essen mit 3-4 Personen|2026-12-31|19:00|30"),
+                ("Elternabend Dienstag 19 Uhr", "Elternabend|2027-01-05|19:00|30"),
+                ("Mittag mit Anna morgen 12:30", "Mittag mit Anna|2027-01-01|12:30|30"),
+                // English that looks a little German
+                ("Do laundry", "Do laundry|2026-12-31|10:30?|30"),
+                ("Call Mai 3pm", "Call Mai|2026-12-31|15:00|30"),
+                ("Lunch with Juli 1pm", "Lunch with Juli|2026-12-31|13:00|30"),
+            };
+            var before = CultureInfo.CurrentCulture;
+            try
+            {
+                foreach (var (language, windows, cases) in new[]
+                {
+                    ("Thai", "en-GB", thai), ("Thai", "th-TH", thai), ("German", "en-GB", german), ("German", "de-DE", german)
+                })
+                {
+                    CultureInfo.CurrentCulture = new CultureInfo(windows);
+                    var wrong = new List<string>();
+                    foreach (var (input, want) in cases)
+                    {
+                        string got;
+                        try
+                        {
+                            var r = NaturalTimeParser.Parse(input, now.Date, now, cals);
+                            string start = r.IsAllDay ? "day" + r.AllDayDays : $"{r.StartMinutes / 60:00}:{r.StartMinutes % 60:00}" + (r.IsGuessedTime ? "?" : "");
+                            got = $"{r.Title}|{r.TargetDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}|{start}|{r.DurationMinutes}";
+                        }
+                        catch (Exception ex) { got = ex.GetType().Name; }
+                        if (got != want) wrong.Add($"\"{input}\" -> {got} (expected {want})");
+                    }
+                    if (language == "German")
+                    {
+                        var mo = NaturalTimeParser.Parse("Mo 10:00 Zahnarzt", now.Date, now, cals);
+                        string want = windows == "de-DE" ? "Zahnarzt 4" : "Mo Zahnarzt 31";
+                        if ($"{mo.Title} {mo.TargetDate.Day}" != want) wrong.Add($"\"Mo 10:00 Zahnarzt\" -> {mo.Title} {mo.TargetDate.Day} (expected {want})");
+                    }
+                    check(wrong.Count == 0, $"{language} quick add, {cases.Length} phrases, {windows} Windows" + (wrong.Count == 0 ? "" : ": " + string.Join("; ", wrong)));
+                }
+            }
+            finally { CultureInfo.CurrentCulture = before; }
+        }
+
         /// <summary>Typed phrase -> title, date, start and length. Thursday 31 December 2026, 10:07.</summary>
         private static void RunParserPhraseTests(List<ConnectedCalendar> cals, Action<bool, string> check)
         {
@@ -299,7 +452,7 @@ namespace CalQuick
             {
                 var r = NaturalTimeParser.Parse(c.Input, now.Date, now, cals, monthFirst: true);
                 string start = r.IsAllDay ? "day" : r.IsGuessedTime && c.Start == "auto" ? "auto" : $"{r.StartMinutes / 60:00}:{r.StartMinutes % 60:00}";
-                string got = $"{r.Title} | {r.TargetDate:yyyy-MM-dd} | {start} | {r.DurationMinutes}";
+                string got = $"{r.Title} | {r.TargetDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)} | {start} | {r.DurationMinutes}";
                 string want = $"{c.Title} | {c.Date} | {c.Start} | {c.Minutes}";
                 check(got == want && r.AllDayDays == 1, $"Parse \"{c.Input}\"" + (got == want ? "" : $" -> {got} (expected {want})"));
             }
@@ -314,8 +467,8 @@ namespace CalQuick
             })
             {
                 var r = NaturalTimeParser.Parse(input, now.Date, now, cals);
-                check(r.IsAllDay && r.AllDayDays == days && r.Title == title && r.TargetDate.ToString("yyyy-MM-dd") == from,
-                    $"Parse several days \"{input}\" -> {r.Title} | {r.TargetDate:yyyy-MM-dd} | {r.AllDayDays} days");
+                check(r.IsAllDay && r.AllDayDays == days && r.Title == title && r.TargetDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) == from,
+                    $"Parse several days \"{input}\" -> {r.Title} | {r.TargetDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)} | {r.AllDayDays} days");
             }
 
             var us = NaturalTimeParser.Parse("Dentist 2/3 3pm", now.Date, now, cals, monthFirst: true);
@@ -397,6 +550,18 @@ namespace CalQuick
             Check(p14.TargetDate == lateNow.Date.AddDays(1) && p14.StartMinutes == 0 && p14.IsGuessedTime, "Late-night 23:45 fallback rolls to next day 00:00");
 
             RunParserPhraseTests(cals, Check);
+            // English works the same on a German or Thai Windows
+            var windowsCulture = CultureInfo.CurrentCulture;
+            foreach (string windows in new[] { "de-DE", "th-TH" })
+            {
+                CultureInfo.CurrentCulture = new CultureInfo(windows);
+                int phrases = 0;
+                var wrong = new List<string>();
+                RunParserPhraseTests(cals, (ok, name) => { phrases++; if (!ok) wrong.Add(name); });
+                CultureInfo.CurrentCulture = windowsCulture;
+                Check(wrong.Count == 0, $"English quick add, {phrases} checks, {windows} Windows" + (wrong.Count == 0 ? "" : ": " + string.Join("; ", wrong)));
+            }
+            RunOtherLanguagePhraseTests(cals, Check);
 
             // Test DPAPI encryption round-trip + TokenVault secret persistence
             byte[] secret = Encoding.UTF8.GetBytes("sample-refresh-token-12345");

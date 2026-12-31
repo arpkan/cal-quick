@@ -85,6 +85,33 @@ Built as a design-matched sibling app to [**AudioRoute**](https://github.com/arp
 
 Times are shown as `14:30` or `2:30pm`, following your Windows settings.
 
+### Thai and German
+
+Dates and times can also be typed in Thai (with or without spaces) and German. There is nothing to turn on, and nothing you type leaves your PC to be understood. Titles can be in any language.
+
+| Input Example | Parsed Result |
+| --- | --- |
+| `นัดหมอพรุ่งนี้บ่ายสามโมงครึ่ง` | Tomorrow, `15:30` |
+| `ประชุมวันศุกร์หน้า 9 โมงเช้า` | Friday of next week, `09:00` |
+| `ประชุม 15 ม.ค. 2570 14.30 น.` / `15/1/2570` / `15/1/70` | 15 January 2027. Thai years are converted |
+| `กินข้าว 2 ทุ่มครึ่ง` / `ขึ้นเครื่อง ตี 5` / `ประชุมเที่ยง` | `20:30` / `05:00` / `12:00` |
+| `ประชุม 9-11 โมง` / `ประชุม 14:30 1 ชม.` | `09:00–11:00` / `14:30–15:30` |
+| `เที่ยวเชียงใหม่ 5-7 ม.ค.` | One all-day event over 3 days |
+| `ห้อง ๕ ประชุม ๑๔:๓๐` | `14:30`; Thai digits work, and `ห้อง ๕` stays in the title |
+
+`1`–`6 โมง` without `เช้า` means the afternoon (`6 โมง` is `18:00`, `6 โมงเช้า` is `06:00`).
+
+| Input Example | Parsed Result |
+| --- | --- |
+| `Zahnarzt morgen um 15 Uhr` / `Zahnarzt Montag Morgen 9 Uhr` | Tomorrow, `15:00` / Monday, `09:00` |
+| `Zahnarzt 15. Januar 14:30` / `Fr 15.1. 9:00` | 15 January, the next one |
+| `Essen Freitag 19-21 Uhr` / `Essen Freitagabend 8 Uhr` | Friday, `19:00–21:00` / `20:00` |
+| `Kino heute halb 8` / `Kino morgen um halb neun` | `19:30` today / `08:30` tomorrow |
+| `Meeting 10 Uhr 1,5 Stunden` / `Mama anrufen in 2 Stunden` | `10:00–11:30` / counted from now |
+| `Urlaub vom 5. bis 7. Januar` / `Urlaub ganztägig` | One all-day event over 3 days / all day |
+
+Without `Uhr`, `1` to `7` means the afternoon or evening: `um 3` is `15:00`, `halb 8` is `19:30`. Add `morgens` for the morning. `Mo 10:00` is read as Monday when Windows uses a German region; `Montag 10:00` and `Mo 10 Uhr` always are.
+
 > **Interactive Overrides:** Click the floating card's **calendar pill** to cycle targets (`Outlook → Google → All`), **scroll wheel** over the time chip to nudge `±15m`, or click the time chip / `⋯` to open the inline duration strip & 4×2 quick start-time picker.
 
 ---

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CalQuick — Specification v1.13</title>
+  <title>CalQuick — Specification v1.14</title>
   <style>
     :root {
       color-scheme: dark light;
@@ -220,9 +220,9 @@
 <body>
   <div class="container">
     <header>
-      <h1>CalQuick — Specification v1.13</h1>
+      <h1>CalQuick — Specification v1.14</h1>
       <div class="badges">
-        <span class="badge success"><strong>Status:</strong> Implemented &amp; QA-Verified (v1.13 · App v1.13.0)</span>
+        <span class="badge success"><strong>Status:</strong> Implemented &amp; QA-Verified (v1.14 · App v1.14.0)</span>
         <span class="badge accent"><strong>Target:</strong> Windows 11 Native ARM64 &amp; x64</span>
         <span class="badge"><strong>Stack:</strong> C# + WPF (.NET 8)</span>
         <span class="badge"><strong>Design Family:</strong> AudioRoute &amp; CamTune Suite</span>
@@ -422,6 +422,16 @@
                 <td><strong>Relative Date</strong></td>
                 <td><code>today</code>, <code>tonight</code>, <code>tmr</code> / <code>tomorrow</code>, <code>mon</code>–<code>sun</code> (the next one), <code>next mon</code> (in next week, Monday first), <code>in 3 days</code>, <code>in 2 weeks</code>. Overrides the selected date only if typed. <code>sun cream</code>, <code>sat nav</code> and similar stay in the title.</td>
                 <td><code>Call Alex tmr 9am</code></td>
+              </tr>
+              <tr>
+                <td><strong>Thai (v1.14)</strong></td>
+                <td>Thai days, months, digits, the Thai clock (<code>ตี</code>, <code>โมง</code>, <code>บ่าย</code>, <code>เที่ยง</code>, <code>ทุ่ม</code>) and lengths, with or without spaces. Years <code>2400</code>–<code>2599</code> are Buddhist; a two-digit year is the one closer to today. <code>1</code>–<code>6 โมง</code> alone is the afternoon. <code>เที่ยงคืน</code> and <code>คืนนี้ตี 2</code> fall on the next day. Rewritten as plain numbers by <code>NaturalTimeParser.Thai.cs</code> before the English rules run, so text without Thai is not affected.</td>
+                <td><code>นัดหมอพรุ่งนี้บ่าย 3 โมง</code>, <code>ประชุม 15 ม.ค. 2570 14.30 น.</code></td>
+              </tr>
+              <tr>
+                <td><strong>German (v1.14)</strong></td>
+                <td>German days, months, <code>Uhr</code>, <code>halb</code>, <code>Viertel vor/nach</code>, parts of the day, ranges and lengths. Runs only when the text has a clearly German date or time word (<code>NaturalTimeParser.German.cs</code>). <code>morgen</code> is tomorrow, except after a weekday or in <code>guten Morgen</code>. Without <code>Uhr</code>, <code>1</code>–<code>7</code> is the afternoon or evening. A part of the day without an hour suggests a time (dashed pill): <code>Abend</code> 20:00, <code>Mittag</code> 12:00. <code>Mo 10:00</code> is Monday only with a German Windows region.</td>
+                <td><code>Zahnarzt morgen um 15 Uhr</code>, <code>Urlaub vom 5. bis 7. Januar</code></td>
               </tr>
               <tr>
                 <td><strong>Calendar Tag</strong></td>
@@ -937,6 +947,16 @@
           </tr>
         </thead>
         <tbody>
+          <tr>
+            <td><code>v1.14</code></td>
+            <td>2026-12-31</td>
+            <td>
+              <strong>Thai and German Quick-Add</strong> (App <code>v1.14.0</code>). Dates, times and lengths can be typed in Thai, including
+              Thai digits and Buddhist years, and in German. Fixed an error that closed the app when a date or time range was typed in Thai
+              digits, such as <code>๑๕/๑</code>. Six self-tests added: 49 Thai and 47 German phrases and all English ones, run
+              with English and local Windows settings.
+            </td>
+          </tr>
           <tr>
             <td><code>v1.13</code></td>
             <td>2026-12-31</td>
