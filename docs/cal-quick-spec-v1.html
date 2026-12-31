@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CalQuick — Specification v1.16</title>
+  <title>CalQuick — Specification v1.17</title>
   <style>
     :root {
       color-scheme: dark light;
@@ -220,14 +220,14 @@
 <body>
   <div class="container">
     <header>
-      <h1>CalQuick — Specification v1.16</h1>
+      <h1>CalQuick — Specification v1.17</h1>
       <div class="badges">
-        <span class="badge success"><strong>Status:</strong> Implemented &amp; QA-Verified (v1.16 · App v1.16.0)</span>
+        <span class="badge success"><strong>Status:</strong> Implemented &amp; QA-Verified (v1.17 · App v1.16.1)</span>
         <span class="badge accent"><strong>Target:</strong> Windows 11 Native ARM64 &amp; x64</span>
         <span class="badge"><strong>Stack:</strong> C# + WPF (.NET 8)</span>
         <span class="badge"><strong>Design Family:</strong> AudioRoute &amp; CamTune Suite</span>
-        <span class="badge"><strong>Updated:</strong> 2026-12-29</span>
-        <a class="nav-link primary" href="./cal-quick-ui-v1.html">Interactive UI Design v1.8 →</a>
+        <span class="badge"><strong>Updated:</strong> 2026-12-31</span>
+        <a class="nav-link primary" href="./cal-quick-ui-v1.html">Interactive UI Design v1.9 →</a>
       </div>
     </header>
 
@@ -356,6 +356,7 @@
           </ul>
         </li>
         <li><strong>7-Column Calendar Grid, Prominent Responsive Numerals &amp; Weekend Column Tint (v1.8):</strong> Respects the <em>Start Week on Monday</em> setting (<code>MO–SU</code> default, or <code>SU–SA</code>) with uppercase <code>9.5 pt</code> SemiBold weekday headers (opacity <code>0.82</code> weekend / <code>0.58</code> weekday) so day numbers take visual priority. In-month weekday dates render in high-contrast <code>BrushDayInk</code> (<code>#FFFFFF</code> Dark / <code>#0F172A</code> Light) at <strong><code>13.5 pt</code> SemiBold</strong> (<code>14.0 pt</code> Bold on Today &amp; Selected), while Saturday/Sunday dates tint with <code>BrushWeekendText</code> (<code>#A5B4FC</code> Dark / <code>#6366F1</code> Light). Day cells default to <code>29 DIP</code> tall with up to 3 color-coded <code>4.5×4.5</code> event dots directly underneath. Widening or stretching the card smoothly scales numerals up to <code>17.5 pt</code> (<code>respBoost = min(4.0, max((width - 380) / 55, (customHeight - 310) / 45))</code>) and cell height proportionally (<code>29 + respBoost × 2.4 DIP</code>).</li>
+        <li><strong>Day Clicks (v1.17):</strong> A click on a day selects it and opens the agenda; another day keeps the agenda open. A second click on the shown day closes it, and the day stays selected. The today tile does the same once today is shown; from another day, month or the pickers it only goes back to today. A double-click counts as one click. The upcoming-event pill always opens the agenda.</li>
         <li><strong>Day States:</strong> Outside-month filler days step down in size (<code>max(11.0, base - 2.0) pt</code>) and dim to <code>0.26</code> opacity; <strong>Today</strong> gets a subtle <code>BrushAccentBg</code> fill + crisp <code>1.5 px</code> <code>BrushAccent</code> outline; the <strong>Selected Day</strong> fills solid <code>BrushAccent</code> with <code>BrushAccentFg</code> Bold text and inverted dots. Clicking any in-month date selects it and opens the side-docked Day Agenda Drawer (if closed).</li>
       </ul>
 
@@ -504,7 +505,7 @@
               <ul>
                 <li><strong><code>+ Outlook</code></strong> &amp; <strong><code>+ Google</code></strong> (<strong>Public 1-Click OAuth Flow, v1.10</strong>):
                   <ul>
-                    <li><strong>Official Signed Releases (Built-In Client ID Present):</strong> Clicking <code>+ Outlook</code> or <code>+ Google</code> opens a sleek, zero-form floating confirmation popover with a primary <strong><em>Sign in with Microsoft / Google</em></strong> button (or launches the browser PKCE loopback sign-in directly) — <strong>no raw Client ID or Secret inputs shown to everyday users</strong>.</li>
+                    <li><strong>Official Releases (Built-In Client ID Present):</strong> Clicking <code>+ Outlook</code> or <code>+ Google</code> opens a sleek, zero-form floating confirmation popover with a primary <strong><em>Sign in with Microsoft / Google</em></strong> button (or launches the browser PKCE loopback sign-in directly) — <strong>no raw Client ID or Secret inputs shown to everyday users</strong>.</li>
                     <li><strong>Collapsed <em>Advanced: Custom Client ID…</em> Toggle:</strong> Tucked cleanly at the bottom of the popover for self-hosters, enterprise admins, or source forks who want to supply their own OAuth Client ID (and optional Google Client Secret, stored in DPAPI <code>calquick-tokens.bin</code>). On local source builds compiled without CI-injected release keys, this section auto-expands with a clear one-time setup note.</li>
                     <li><strong>Read-Only / Corporate-IT Escape Hatch:</strong> Includes a friendly 1-line helper link at the footer: <em>"Work or school account, or read-only? Paste a calendar link in <code>+ Holidays / ICS</code>."</em></li>
                     <li><strong>Calendar box left empty (Google):</strong> no calendar is added. The browser page and an 8-second toast ask the user to click <code>+ Google</code> again and tick the calendar box.</li>
@@ -556,7 +557,7 @@
             <li><strong>Next: {Time} {Title}</strong> (disabled status summary or <em>"No more events today"</em>)</li>
             <li><strong>Sync Calendars Now</strong></li>
             <li><em>Separator</em></li>
-            <li><strong>Always on Top</strong>, <strong>Start with Windows</strong>, <strong>Reset Position &amp; Size</strong></li>
+            <li><strong>Always on Top</strong>, <strong>Start with Windows</strong>, <strong>Start Minimized</strong>, <strong>Reset Position &amp; Size</strong></li>
             <li><em>Separator</em></li>
             <li><strong>Exit</strong></li>
           </ol>
@@ -741,10 +742,10 @@
 
       <h3>§7.2 OAuth 2.0 PKCE, Sync Cadence &amp; Offline Resilience</h3>
       <ul>
-        <li><strong>Public-Release OAuth Defaults &amp; CI Injection (RFC 8252, v1.10):</strong> Following the standard open-source native desktop pattern (RFC 8252), official GitHub Actions release builds inject the publisher's public desktop OAuth constants at compile time via MSBuild properties / build secrets (<code>CALQUICK_OUTLOOK_CLIENT_ID</code>, <code>CALQUICK_GOOGLE_CLIENT_ID</code>, <code>CALQUICK_GOOGLE_CLIENT_SECRET</code> → <code>OAuthDefaults.cs</code>), while tracked git source keeps empty defaults so forks never collide with the official app registration. At runtime, effective credentials resolve strictly in order: <strong>user custom override</strong> (non-empty value in <code>calquick-settings.json</code> / DPAPI vault) → <strong>built-in release default</strong>. Because CalQuick uses only Microsoft public-client PKCE (no secret) and Google's narrow <em>Sensitive</em> Calendar scopes (<code>calendar.events</code> + <code>calendar.calendarlist.readonly</code>—not Restricted Gmail/Drive scopes), both providers remain 100% free with zero CASA audit requirement.</li>
+        <li><strong>Public-Release OAuth Defaults &amp; CI Injection (RFC 8252, v1.10):</strong> Following the standard open-source native desktop pattern (RFC 8252), official GitHub Actions release builds inject the publisher's public desktop OAuth constants at compile time via MSBuild properties / build secrets (<code>CALQUICK_OUTLOOK_CLIENT_ID</code>, <code>CALQUICK_GOOGLE_CLIENT_ID</code>, <code>CALQUICK_GOOGLE_CLIENT_SECRET</code> → <code>OAuthDefaults.cs</code>), while tracked git source keeps empty defaults so forks never collide with the official app registration. At runtime, effective credentials resolve strictly in order: <strong>user custom override</strong> (non-empty value in <code>calquick-settings.json</code> / DPAPI vault) → <strong>built-in release default</strong>. Because CalQuick uses only Microsoft public-client PKCE (no secret) and Google's narrow <em>Sensitive</em> Calendar scope (<code>calendar.events.owned</code>, plus <code>userinfo.email</code> to show which account is connected—not Restricted Gmail/Drive scopes), both providers remain 100% free with zero CASA audit requirement.</li>
         <li><strong>Microsoft Outlook.com Personal Accounts (Microsoft Graph):</strong> Targets free personal Microsoft accounts (<code>@outlook.com</code>, <code>@hotmail.com</code>, <code>@live.com</code>) via authority <code>https://login.microsoftonline.com/consumers/oauth2/v2.0</code> (or <code>/common/oauth2/v2.0</code> if also supporting work/school accounts) using pure public-client PKCE (no client secret required, redirect URI <code>http://localhost</code>). Scopes: <code>offline_access Calendars.ReadWrite User.Read</code>. Endpoints: <code>GET /me/calendarView</code> (45 days back to 95 days ahead; browsing to another month widens it, up to 5 years away, until CalQuick closes), <code>POST /me/calendars/{id}/events</code>, <code>DELETE /me/events/{id}</code>.</li>
         <li><strong>Google Calendar API v3:</strong> Authority <code>https://accounts.google.com/o/oauth2/v2/auth</code> + token endpoint <code>https://oauth2.googleapis.com/token</code>, scopes <code>https://www.googleapis.com/auth/calendar.events.owned https://www.googleapis.com/auth/userinfo.email</code> (the narrowest that work; only the <code>primary</code> calendar is used), endpoints <code>GET /oauth2/v2/userinfo</code> (account email), <code>GET /calendars/{id}/events</code> (<code>singleEvents=true</code>), <code>POST /calendars/{id}/events</code>, <code>DELETE /calendars/{id}/events/{eventId}</code>.</li>
-        <li><strong>Token Vault Security:</strong> Never store plaintext OAuth access or refresh tokens in <code>calquick-settings.json</code>. Serialize token records into <code>calquick-tokens.bin</code> encrypted with Win32 DPAPI P/Invoke (<code>crypt32.dll</code> <code>CryptProtectData</code> / <code>CryptUnprotectData</code>, CurrentUser scope, zero third-party NuGet dependencies). Refresh access tokens automatically 5 minutes before expiry; if a refresh token is revoked, mark that account with an inline <em>"Reconnect"</em> badge and red header status dot without crashing.</li>
+        <li><strong>Token Vault Security:</strong> Never store plaintext OAuth access or refresh tokens in <code>calquick-settings.json</code>. Serialize token records into <code>calquick-tokens.bin</code> encrypted with Win32 DPAPI P/Invoke (<code>crypt32.dll</code> <code>CryptProtectData</code> / <code>CryptUnprotectData</code>, CurrentUser scope, zero third-party NuGet dependencies). Refresh access tokens automatically 5 minutes before expiry; if a refresh token is revoked, mark that account with <em>"Sign in again"</em> in Settings (<code>NeedsReconnect</code>) and a red header status dot without crashing.</li>
         <li><strong>Unified <code>.ics</code> (iCalendar) Engine — Holidays, External URLs &amp; Local Files (Zero OAuth):</strong> A single lightweight RFC 5545 parser (<code>IcsCalendarClient.cs</code>, zero third-party dependencies) handles all three read-only sources:
           <ul>
             <li><strong>Pinned 1-Click Country Public Holiday Presets (Localized Google Public Holiday <code>.ics</code> Feeds):</strong>
@@ -787,10 +788,11 @@
           <tr><td><code>src/App.cs</code></td><td>STA entry point, single-instance mutex &amp; wakeup event watcher, explicit-shutdown WPF lifecycle.</td></tr>
           <tr><td><code>src/Models.cs</code></td><td>DTOs: <code>CalendarProvider</code> (<code>Local</code>, <code>Outlook</code>, <code>Google</code>, <code>Holidays</code>, <code>IcsUrl</code>, <code>IcsFile</code>), <code>ConnectedCalendar</code> (with <code>IsReadOnly</code>, <code>SourceUrl</code>, <code>LocalIcsPath</code>), <code>CalendarEvent</code>, <code>ParsedScheduleDraft</code>, <code>WidgetSettings</code>.</td></tr>
           <tr><td><code>src/NaturalTimeParser.cs</code></td><td>Pure deterministic offline parser for 24h/12h times, ranges, durations, relative dates, quoted titles, and <code>@alias</code> / <code>@both</code> / <code>@all</code> calendar tags.</td></tr>
+          <tr><td><code>src/NaturalTimeParser.Thai.cs</code><br><code>src/NaturalTimeParser.German.cs</code></td><td>Turn Thai and German dates, times and lengths into the form the main parser reads (§3.3).</td></tr>
           <tr><td><code>src/OAuthLoopbackService.cs</code></td><td>PKCE <code>S256</code> code verifier/challenge generator, ephemeral <code>HttpListener</code> on <code>http://localhost:&lt;port&gt;/</code>, browser launch, HTML completion page, and CI-injected built-in OAuth default resolution (<code>OAuthDefaults</code> with optional user override).</td></tr>
           <tr><td><code>src/TokenVault.cs</code></td><td>Zero-dependency Win32 DPAPI (<code>crypt32.dll</code> <code>CryptProtectData</code>/<code>CryptUnprotectData</code>) encrypted storage &amp; token lookup per connected account.</td></tr>
           <tr><td><code>src/OutlookCalendarClient.cs</code></td><td>Microsoft Graph REST client for listing calendars, fetching <code>calendarView</code>, creating, and deleting events.</td></tr>
-          <tr><td><code>src/GoogleCalendarClient.cs</code></td><td>Google Calendar API v3 REST client for listing calendars, fetching expanded events, creating, and deleting events.</td></tr>
+          <tr><td><code>src/GoogleCalendarClient.cs</code></td><td>Google Calendar API v3 REST client for the account email and the <code>primary</code> calendar: fetching expanded events, creating, and deleting events.</td></tr>
           <tr><td><code>src/IcsCalendarClient.cs</code></td><td>Zero-dependency RFC 5545 <code>.ics</code> parser, <code>webcal://</code>/<code>https://</code> fetcher, local <code>.ics</code> file importer, and curated Country Public Holiday preset catalog (200+ countries via public holiday feeds).</td></tr>
           <tr><td><code>src/IcsRecurrence.cs</code></td><td>Works out the dates of repeating <code>.ics</code> events (RFC 5545 <code>RRULE</code>).</td></tr>
           <tr><td><code>src/NamedButton.cs</code></td><td>Button that always has a name for screen readers, and announces switches as on or off.</td></tr>
@@ -800,6 +802,8 @@
           <tr><td><code>src/HotkeyManager.cs</code></td><td>Win32 <code>RegisterHotKey</code> lifecycle with conflict reporting for single global shortcut <code>Ctrl+Alt+K</code> (Show / Hide).</td></tr>
           <tr><td><code>src/TrayIconManager.cs</code></td><td>Embedded dual-icon cached <code>NotifyIcon</code> (<code>calquick.ico</code> + amber-badge <code>calquick-alert.ico</code>) and context menu.</td></tr>
           <tr><td><code>src/MainWindow.cs</code></td><td>Compact Month card, side-docked Day Agenda Drawer, Style 1 floating Quick-Add preview + 1-row duration/time picker, 2-axis WPF <code>Thumb</code> resizing, multi-monitor pixel clamping &amp; per-monitor scaling, locked-height Settings, Undo toast state machine, and embedded PopDeck <code>SetCompactMode(bool)</code> support.</td></tr>
+          <tr><td><code>module/CalQuickPopModule.cs</code></td><td>Adapter that lets PopDeck host CalQuick as <code>CalQuick.PopDeck.dll</code> (built by <code>CalQuick.Module.csproj</code>).</td></tr>
+          <tr><td><code>PopDeck.Contracts/IPopWidgetModule.cs</code></td><td>Copy of the shared PopDeck plugin interface, identical in all five repositories.</td></tr>
         </tbody>
       </table>
 
@@ -812,6 +816,7 @@
       <ul>
         <li><strong>Compact (<code>isCompact == true</code>):</strong> Keeps the <strong>Today mini-tile + Month/Year header + connected-calendar legend + 1-week strip</strong> (the active 7-day week row, with <code>‹</code>/<code>›</code> stepping week-by-week and cross-month days clickable) AND the inline <strong>Quick-Add appointment entry bar</strong> visible and interactive so the calendar fits cleanly inside a 2-Col / 3-Col Bento dashboard.</li>
         <li><strong>Full (<code>isCompact == false</code>):</strong> Restores the full 6-week Month calendar grid + Quick-Add bar (always active in Single-Widget view, Pop-Out windows, and standalone <code>CalQuick.exe</code>).</li>
+        <li><strong>Agenda in PopDeck:</strong> In <code>⊞ All Docked</code> (PopDeck <code>v2.1</code>) the agenda opens as its own card on the board. In the single-app view and in a pop-out window it opens as a side panel. A second click on the shown day closes it in every view.</li>
       </ul>
 
       <h3>§7.4 Settings JSON Schema (<code>calquick-settings.json</code> next to <code>CalQuick.exe</code>)</h3>
@@ -852,7 +857,9 @@
       "ColorHex": "#60CDFF",
       "Visible": true,
       "DefaultTarget": true,
-      "IsReadOnly": false
+      "IsReadOnly": false,
+      "NeedsReconnect": false,                    // true: sign-in ran out, shown as "Sign in again"
+      "LastSyncedUtc": "2026-12-31T08:15:00Z"     // null until the first sync
     },
     {
       "Id": "google-primary",
@@ -925,7 +932,7 @@
       <h2>8. QA Verification Checklist</h2>
       <ul class="qa-list">
         <li><span class="qa-id">QA-01</span><strong>Native ARM64 &amp; x64 Single-File Builds:</strong> Published <code>CalQuick.exe</code> runs natively with zero Electron/WebView dependencies; embeds <code>assets/calquick.ico</code> as application icon; second launch focuses the existing instance.</li>
-        <li><span class="qa-id">QA-02</span><strong>Side-Docked Day Agenda Drawer:</strong> Clicking any date or the header Drawer icon opens/closes the Side Drawer outward (Left when right-docked, Right when left-docked) while keeping <code>_monthCard</code> screen coordinates unchanged (<code>DeltaX_month = 0 px</code>, <code>DeltaY = 0 px</code>).</li>
+        <li><span class="qa-id">QA-02</span><strong>Side-Docked Day Agenda Drawer:</strong> Clicking any date, clicking that date or the today tile again (v1.17), or the header Drawer icon opens/closes the Side Drawer outward (Left when right-docked, Right when left-docked) while keeping <code>_monthCard</code> screen coordinates unchanged (<code>DeltaX_month = 0 px</code>, <code>DeltaY = 0 px</code>).</li>
         <li><span class="qa-id">QA-03</span><strong>Natural-Text Parser Accuracy:</strong> Correctly parses 24h/12h times, ranges (<code>10-11:30</code>, <code>2-3pm</code>), durations (<code>20mins</code>, <code>45m</code>, <code>1.5h</code>, <code>all day</code>), relative days (<code>tmr</code>, <code>mon</code>), quoted titles, and <code>@alias</code> / <code>@both</code> / <code>@all</code> without dropping text.</li>
         <li><span class="qa-id">QA-04</span><strong>Style 1 Floating Event Card Preview &amp; Single-Line Guarantee:</strong> Typing reveals Style 1 above the bottom bar with <code>DeltaH = 0 px</code>; Row 1 shows one compact Calendar Pill cycling <code>Outlook → Google → All</code> (or expanding an inline multi-check row for 3+ accounts); Row 2 time range never wraps onto 2 lines even with custom durations (custom badge replaces <code>⋯</code> in place); clicking time/<code>⋯</code> opens a single 5-pill duration row (<code>15m · 30m · 1h · 2h · Day</code>) + <code>4 × 2</code> time grid + <code>−15m/+15m</code> nudge.</li>
         <li><span class="qa-id">QA-05</span><strong>Multi-Account Outlook.com + Google Calendar Sync &amp; Multi-Post:</strong> Connects multiple Outlook/Google accounts via OAuth 2.0 PKCE loopback with DPAPI-encrypted tokens; selecting both calendars in Style 1 creates the event on both providers in parallel and renders one deduplicated dual-dot row in the Day Agenda; deleting/undoing acts cleanly across linked events.</li>
@@ -949,6 +956,16 @@
           </tr>
         </thead>
         <tbody>
+          <tr>
+            <td><code>v1.17</code></td>
+            <td>2026-12-31</td>
+            <td>
+              <strong>Click again to close the agenda</strong> (App <code>v1.16.1</code>). A second click on the shown day, or on the
+              today tile, closes the agenda (§3.1). Two self-tests added, for the normal and the compact view. Also corrected this
+              document: the Google permissions in §7.2 are the narrow ones in use since <code>v1.13.0</code>, and the source map, tray
+              menu and settings list match the app.
+            </td>
+          </tr>
           <tr>
             <td><code>v1.16</code></td>
             <td>2026-12-31</td>

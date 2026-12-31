@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CalQuick — UI Design v1.8</title>
+  <title>CalQuick — UI Design v1.9</title>
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   <style>
     :root {
@@ -212,14 +212,14 @@
     <header class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-[var(--border)]">
       <div class="space-y-1.5">
         <div class="flex flex-wrap items-center gap-2">
-          <h1 class="text-lg font-semibold text-[var(--foreground)]">CalQuick — Interactive UI Design (v1.8)</h1>
+          <h1 class="text-lg font-semibold text-[var(--foreground)]">CalQuick — Interactive UI Design (v1.9)</h1>
           <span class="px-2 py-0.5 rounded-full text-xs font-medium bg-[var(--card)] border border-[var(--border)] text-[var(--primary)]">Side-Docked · Outlook + Google + Holidays/ICS · AudioRoute Suite</span>
         </div>
         <p class="text-xs text-[var(--muted-foreground)]">
           Ultra-compact Month calendar widget with <strong class="text-[var(--foreground)]">prominent responsive day numerals (13.5–17.5 px)</strong>, a <strong class="text-[var(--foreground)]">7-day weekday-colored Today mini-tile</strong>, <strong class="text-[var(--foreground)]">Stacked Editorial Month/Year header</strong>, <strong class="text-[var(--foreground)]">Sat/Sun column tint</strong>, clickable connected calendars strip, <strong class="text-[var(--foreground)]">side-docked Day Agenda</strong>, <strong class="text-[var(--foreground)]">Style 1 Live-Parsed Chip Quick-Add</strong>, and <strong class="text-[var(--foreground)]">floating Settings popovers</strong>.
         </p>
         <div class="flex flex-wrap items-center gap-2 pt-0.5">
-          <a href="./cal-quick-spec-v1.html" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition">Specification v1.8 →</a>
+          <a href="./cal-quick-spec-v1.html" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition">Specification v1.17 →</a>
           <span class="text-xs text-[var(--muted-foreground)]">·</span>
           <span class="text-xs text-[var(--muted-foreground)]">Try typing <code>Dentist 14:30 45m @both</code>, clicking the <code>SAT 26</code> tile, or picking dot colors in Settings!</span>
         </div>
@@ -429,11 +429,15 @@
     <footer class="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-2.5">
       <div class="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border)]">
         <h2 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Document Change Log</h2>
-        <span class="text-xs text-[var(--muted-foreground)]">Current: v1.8</span>
+        <span class="text-xs text-[var(--muted-foreground)]">Current: v1.9</span>
       </div>
       <div class="space-y-2 text-xs">
         <div class="flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-3">
-          <span class="font-mono font-semibold text-[var(--primary)] shrink-0">v1.8 · 2026-12-29</span>
+          <span class="font-mono font-semibold text-[var(--primary)] shrink-0">v1.9 · 2026-12-31</span>
+          <span class="text-[var(--muted-foreground)]">Synced with Spec v1.17 and App v1.16.1: <strong class="text-[var(--foreground)]">month and year pickers</strong> behind the month name, a <strong class="text-[var(--foreground)]">second click</strong> on a day or the today tile closes the agenda, dates can be typed in English, <strong class="text-[var(--foreground)]">Thai and German</strong> in the app (this demo reads English only), and the sign-in window has one <strong class="text-[var(--foreground)]">Sign in</strong> button, with the Client ID under Advanced and a link to the privacy policy.</span>
+        </div>
+        <div class="flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-3">
+          <span class="font-mono font-semibold text-[var(--muted-foreground)] shrink-0">v1.8 · 2026-12-29</span>
           <span class="text-[var(--muted-foreground)]">Upgraded calendar day numerals to <strong class="text-[var(--foreground)]">Prominent 13.5 px SemiBold + Responsive</strong> (<code>14 px Bold</code> on Today &amp; Selected, high-contrast <code>--w-day-ink</code>, <code>1.5 px</code> Today ring, uppercase <code>9.5 px</code> weekday headers, <code>0.26</code> outside-month opacity, <code>29 px</code> cells, scaling smoothly up to <code>17.5 px</code> when widened or stretched taller).</span>
         </div>
         <div class="flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-3">
@@ -609,6 +613,7 @@
         outlookClientIdDraft: '',
         googleClientIdDraft: '',
         googleSecretDraft: '',
+        oauthAdvancedOpen: false,
         activeCallout: null,
         year: 2026,
         month: 11, // December (0-indexed)
@@ -1016,6 +1021,12 @@
       render();
     }
 
+    function clickTodayTile() {
+      const showsToday = !state.picker && state.view === 'main' && state.year === state.todayYear && state.month === state.todayMonth && state.selectedDay === state.todayDay;
+      state.drawerOpen = !(state.drawerOpen && showsToday);
+      jumpToday();
+    }
+
     function jumpToday() {
       state.picker = '';
       state.year = state.todayYear; state.month = state.todayMonth; state.selectedDay = state.todayDay;
@@ -1028,8 +1039,8 @@
     }
 
     function selectDay(day) {
+      state.drawerOpen = !(state.drawerOpen && state.selectedDay === day); // the same day again closes the agenda
       state.selectedDay = day;
-      state.drawerOpen = true;
       render();
     }
 
@@ -1433,7 +1444,7 @@
         <div class="rounded-[10px] p-2 space-y-1.5 flex-1 flex flex-col justify-center" style="background:var(--w-section-sys);border:1px solid var(--w-section-border);">
           <div class="flex items-center justify-between gap-1.5 px-0.5" onwheel="event.preventDefault();stepHeader(event.deltaY>0?1:-1);">
             <div class="flex items-center gap-1.5 shrink-0">
-              <button onclick="jumpToday()" title="Jump to Today"
+              <button onclick="clickTodayTile()" title="Jump to Today · click again to close the agenda"
                 class="btn-semantic w-[32px] h-[30px] rounded-[6px] overflow-hidden flex flex-col cursor-pointer shrink-0"
                 style="background:var(--w-control);border:1px solid ${tileAccent};">
                 <span class="w-full h-[10px] flex items-center justify-center text-[7px] font-bold tracking-wider leading-none" style="background:${tileAccent};color:${tileFg};">${todayDowShort}</span>
@@ -1730,20 +1741,29 @@
               <span class="text-xs font-semibold" style="color:${acc};">${isOut ? 'Connect Outlook.com' : 'Connect Google Calendar'}</span>
               <button onclick="closeSettingsModal()" class="btn-semantic w-5 h-5 rounded flex items-center justify-center text-xs cursor-pointer" style="color:var(--w-muted);">✕</button>
             </div>
+            <p class="text-[10.5px]" style="color:var(--w-muted);">Sign in to ${isOut ? 'Outlook.com' : 'Google'} in your browser. Your calendar goes only between ${isOut ? 'Microsoft' : 'Google'} and this PC, and your sign-in is stored encrypted here.</p>
             <a href="https://calquick.snap365.co/privacy/" target="_blank" rel="noopener" class="inline-block text-[10.5px] font-semibold underline" style="color:var(--w-accent);">Privacy policy</a>
+            <div class="flex items-center justify-end gap-1.5 pt-1">
+              <button onclick="closeSettingsModal()" class="btn-semantic px-2.5 py-1 rounded-md text-[11px] cursor-pointer"
+                style="background:var(--w-control);border:1px solid var(--w-control-border);color:var(--w-muted);">Cancel</button>
+              <button onclick="connectMockAccount('${isOut ? 'Outlook' : 'Google'}')" class="btn-semantic px-3 py-1 rounded-md text-[11px] font-semibold cursor-pointer"
+                style="background:${acc};color:${accFg};">${isOut ? 'Sign in with Microsoft →' : 'Sign in with Google →'}</button>
+            </div>
+            <button onclick="state.oauthAdvancedOpen=!state.oauthAdvancedOpen;renderSettingsOverlay();" class="block text-[10px] font-medium cursor-pointer" style="color:var(--w-muted);">${state.oauthAdvancedOpen ? '▾' : '▸'} Advanced: Custom Client ID…</button>
+            ${state.oauthAdvancedOpen ? `
             <div class="space-y-1.5 text-xs">
               <label class="block space-y-1">
-                <span class="text-[10.5px]" style="color:var(--w-muted);">${isOut ? 'Outlook.com App Client ID (one-time)' : 'Google Desktop Client ID (one-time)'}</span>
+                <span class="text-[10.5px]" style="color:var(--w-muted);">${isOut ? 'Custom Outlook Client ID (optional override)' : 'Custom Google Client ID (optional override)'}</span>
                 <input type="text" value="${(isOut ? state.outlookClientIdDraft : state.googleClientIdDraft).replace(/"/g, '&quot;')}"
                   oninput="${isOut ? 'state.outlookClientIdDraft=this.value' : 'state.googleClientIdDraft=this.value'}"
-                  placeholder="${isOut ? 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx' : '1234567890-xxxx.apps.googleusercontent.com'}"
+                  placeholder="Leave blank to use built-in release Client ID"
                   class="w-full px-2 py-1.5 rounded-md text-[11px] outline-none"
                   style="background:var(--w-control);border:1px solid var(--w-control-border);color:var(--w-text);" />
               </label>
               ${!isOut ? `
                 <label class="block space-y-1">
-                  <span class="text-[10.5px]" style="color:var(--w-muted);">Google Client Secret</span>
-                  <input type="text" value="${state.googleSecretDraft.replace(/"/g, '&quot;')}"
+                  <span class="text-[10.5px]" style="color:var(--w-muted);">Google Client Secret (optional, stored encrypted)</span>
+                  <input type="password" value="${state.googleSecretDraft.replace(/"/g, '&quot;')}"
                     oninput="state.googleSecretDraft=this.value"
                     placeholder="GOCSPX-…"
                     class="w-full px-2 py-1.5 rounded-md text-[11px] outline-none"
@@ -1751,12 +1771,8 @@
                 </label>
               ` : ''}
             </div>
-            <div class="flex items-center justify-end gap-1.5 pt-1">
-              <button onclick="closeSettingsModal()" class="btn-semantic px-2.5 py-1 rounded-md text-[11px] cursor-pointer"
-                style="background:var(--w-control);border:1px solid var(--w-control-border);color:var(--w-muted);">Cancel</button>
-              <button onclick="connectMockAccount('${isOut ? 'Outlook' : 'Google'}')" class="btn-semantic px-3 py-1 rounded-md text-[11px] font-semibold cursor-pointer"
-                style="background:${acc};color:${accFg};">Sign in in Browser →</button>
-            </div>
+            ` : ''}
+            <div class="pt-2 text-[10.5px]" style="border-top:1px solid var(--w-section-border);color:var(--w-muted);">Work or school account, or read-only? <button onclick="openSettingsModal('holidays')" class="font-semibold cursor-pointer" style="color:var(--w-accent);">Paste a calendar link in + Holidays / ICS →</button></div>
           </div>
         `;
       } else if (m.startsWith('color:')) {

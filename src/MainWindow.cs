@@ -66,6 +66,7 @@ namespace CalQuick
         private bool _isLightTheme;
         private bool _settingsOpen;
         private bool _drawerOpen;
+        private (DateTime Day, long At) _lastDayClick = (DateTime.MinValue, 0);
         private bool _drawerOnLeft = true;
         private bool _allowClose;
         private bool _backgroundServicesStarted;
@@ -242,6 +243,9 @@ namespace CalQuick
 
         [DllImport("user32.dll")]
         private static extern bool GetCursorPos(out POINT lpPoint);
+
+        [DllImport("user32.dll")]
+        private static extern uint GetDoubleClickTime();
 
         [DllImport("user32.dll")]
         private static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint dwFlags);
@@ -763,9 +767,9 @@ namespace CalQuick
             _todayTileBtn.Margin = new Thickness(0, 0, 6, 0);
             _todayTileBtn.VerticalAlignment = VerticalAlignment.Center;
             BindRes(_todayTileBtn, Control.BackgroundProperty, "BrushControlBg");
-            _todayTileBtn.ToolTip = "Jump to Today";
+            _todayTileBtn.ToolTip = "Jump to Today · click again to close the agenda";
             AutomationProperties.SetName(_todayTileBtn, "Jump to Today");
-            _todayTileBtn.Click += (_, _) => JumpToTodayAndOpenDrawer();
+            _todayTileBtn.Click += (_, _) => OnTodayTileClicked();
             Grid.SetColumn(_todayTileBtn, 0);
             navHost.Children.Add(_todayTileBtn);
 
@@ -2037,6 +2041,53 @@ namespace CalQuick
             _nextBtn.ToolTip = $"Next {unit}";
         }
 
+        private bool IsAgendaOpen => _isEmbeddedHost ? _embeddedSideHost?.IsVisible == true : _drawerOpen;
+
+        /// <summary>
+        /// True for the second half of a double-click on the same day, which must not undo the first half.
+        /// Timed here because opening the agenda can move the window, and then Windows no longer counts a double-click.
+        /// </summary>
+        private bool IsDoubleClickOnDay(DateTime day)
+        {
+            long now = Environment.TickCount64;
+            bool isDouble = _lastDayClick.Day == day && now - _lastDayClick.At < GetDoubleClickTime();
+            _lastDayClick = (day, now);
+            return isDouble;
+        }
+
+        private void OnDayClicked(DateTime day)
+        {
+            if (IsDoubleClickOnDay(day)) return;
+            if (IsAgendaOpen && day == _selectedDate.Date)
+            {
+                ToggleDrawer(forceOpen: false);
+                return;
+            }
+
+            _selectedDate = day;
+            if (_embeddedCompactMode)
+            {
+                _displayYear = day.Year;
+                _displayMonth = day.Month;
+            }
+            if (!_drawerOpen) ToggleDrawer(forceOpen: true);
+            RebuildMonthGrid();
+            RebuildDrawerContent();
+            UpdateQuickPlaceholder();
+            RebuildParsedStrip();
+        }
+
+        /// <summary>Goes to today; closes the agenda only when today is already what is shown.</summary>
+        private void OnTodayTileClicked()
+        {
+            DateTime today = DateTime.Today;
+            if (IsDoubleClickOnDay(today)) return;
+            bool showsToday = _selectedDate.Date == today && _displayYear == today.Year && _displayMonth == today.Month
+                && _picker == HeaderPicker.None && !_settingsOpen;
+            if (IsAgendaOpen && showsToday) ToggleDrawer(forceOpen: false);
+            else JumpToTodayAndOpenDrawer();
+        }
+
         private void JumpToTodayAndOpenDrawer()
         {
             ClosePicker();
@@ -2257,20 +2308,7 @@ namespace CalQuick
                     + (eventCount == 0 ? string.Empty : eventCount == 1 ? ", 1 event" : $", {eventCount} events"));
 
                 DateTime captured = cell.Date;
-                btn.Click += (_, _) =>
-                {
-                    _selectedDate = captured;
-                    if (_embeddedCompactMode)
-                    {
-                        _displayYear = captured.Year;
-                        _displayMonth = captured.Month;
-                    }
-                    if (!_drawerOpen) ToggleDrawer(forceOpen: true);
-                    RebuildMonthGrid();
-                    RebuildDrawerContent();
-                    UpdateQuickPlaceholder();
-                    RebuildParsedStrip();
-                };
+                btn.Click += (_, _) => OnDayClicked(captured);
 
                 _daysGrid.Children.Add(btn);
                 if (isSel && keepFocus) btn.Focus();
@@ -3454,6 +3492,85 @@ namespace CalQuick
                 Expect(notes.Count == 1 && notes[0].Contains("Holidays", StringComparison.Ordinal), "far month note is shown once");
             }
             finally { window.DisposeEmbeddedHost(); }
+            return wrong;
+        }
+
+        /// <summary>A second click on the shown day, or on the today tile, closes the agenda.</summary>
+        internal static List<string> RunDayClickSelfTest(bool compact)
+        {
+            var wrong = new List<string>();
+            var window = new MainWindow(isEmbeddedHost: true);
+            var main = window.DetachEmbeddedMainView();
+            var agenda = window.DetachEmbeddedSideDrawerView();
+            agenda.Visibility = Visibility.Collapsed;
+            // Stands in for PopDeck: shows both views off screen and answers the toggle request
+            var host = new Window
+            {
+                Width = 700, Height = 500, Left = -20000, Top = -20000, WindowStartupLocation = WindowStartupLocation.Manual,
+                ShowActivated = false, ShowInTaskbar = false, WindowStyle = WindowStyle.None,
+                Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { main, agenda } }
+            };
+            window.EmbeddedSideDrawerToggleRequested += () =>
+                agenda.Visibility = agenda.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+            void Press(Button btn, bool quick = false)
+            {
+                if (!quick) window._lastDayClick = (DateTime.MinValue, 0);
+                btn.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            }
+            Button Day(DateTime day) => window._daysGrid.Children.OfType<Button>().First(b =>
+                AutomationProperties.GetName(b).StartsWith(day.ToString("dddd, MMMM d, yyyy", CultureInfo.InvariantCulture), StringComparison.Ordinal));
+            void Expect(bool open, DateTime day, string what)
+            {
+                if (agenda.IsVisible != open || window._selectedDate.Date != day) wrong.Add(what);
+            }
+            try
+            {
+                window.SetEmbeddedCompactMode(compact);
+                host.Show();
+                DateTime a = new(2027, 3, 16), b = new(2027, 3, 18), today = DateTime.Today;
+                window._selectedDate = a;
+                window._displayYear = 2027;
+                window._displayMonth = 3;
+                window.RebuildMonthGrid();
+
+                Press(Day(a));
+                Expect(true, a, "a click opens the agenda, also on the day already selected");
+                Press(Day(b));
+                Expect(true, b, "another day keeps it open");
+                Press(Day(b));
+                Expect(false, b, "the same day again closes it and stays selected");
+                Press(Day(b));
+                Expect(true, b, "a third click opens it");
+                Press(Day(a));
+                Press(Day(a), quick: true);
+                Expect(true, a, "a double-click counts as one click");
+
+                Press(window._todayTileBtn);
+                Expect(true, today, "the today tile goes to today and keeps it open");
+                Press(window._todayTileBtn);
+                Expect(false, today, "the today tile again closes it");
+                Press(window._todayTileBtn);
+                Press(window._todayTileBtn, quick: true);
+                Expect(true, today, "a double-click on the today tile counts as one click");
+                Press(window._monthTitleBtn);
+                Press(window._todayTileBtn);
+                Expect(true, today, "the today tile first closes the month picker");
+                Press(Day(today));
+                Expect(false, today, "today in the month closes it as well");
+                window.JumpToTodayAndOpenDrawer();
+                window.JumpToTodayAndOpenDrawer();
+                Expect(true, today, "the alert pill never closes it");
+                window._displayYear = today.Year + 1;
+                window.RebuildMonthGrid();
+                Press(window._todayTileBtn);
+                Expect(true, today, "from another month the today tile only goes back");
+                if (window._displayYear != today.Year) wrong.Add("the today tile shows this month");
+            }
+            finally
+            {
+                host.Close();
+                window.DisposeEmbeddedHost();
+            }
             return wrong;
         }
 

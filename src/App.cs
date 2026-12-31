@@ -787,7 +787,7 @@ namespace CalQuick
             // Use an empty temporary data folder so the test window never reads or writes real settings
             string testDir = Path.Combine(Path.GetTempPath(), "calquick-selftest-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(testDir);
-            List<string> missingModals, unnamed, picker, pickerCompact;
+            List<string> missingModals, unnamed, picker, pickerCompact, dayClicks, dayClicksCompact;
             try
             {
                 SettingsManager.OverrideDataDir = testDir;
@@ -796,6 +796,8 @@ namespace CalQuick
                 unnamed = MainWindow.RunSpokenNamesSelfTest();
                 picker = MainWindow.RunMonthPickerSelfTest(compact: false);
                 pickerCompact = MainWindow.RunMonthPickerSelfTest(compact: true);
+                dayClicks = MainWindow.RunDayClickSelfTest(compact: false);
+                dayClicksCompact = MainWindow.RunDayClickSelfTest(compact: true);
             }
             finally
             {
@@ -807,6 +809,8 @@ namespace CalQuick
             Check(unnamed.Count == 0, $"Screen readers can name every button and text box (missing: {string.Join(", ", unnamed)})");
             Check(picker.Count == 0, $"Month and year pickers (wrong: {string.Join("; ", picker)})");
             Check(pickerCompact.Count == 0, $"Month and year pickers in PopDeck's compact view (wrong: {string.Join("; ", pickerCompact)})");
+            Check(dayClicks.Count == 0, $"A second click on a day or the today tile closes the agenda (wrong: {string.Join("; ", dayClicks)})");
+            Check(dayClicksCompact.Count == 0, $"The same in PopDeck's compact view (wrong: {string.Join("; ", dayClicksCompact)})");
 
             string reportPath = Path.Combine(Path.GetTempPath(), "calquick-selftest.txt");
             File.WriteAllText(reportPath, sb.ToString());
