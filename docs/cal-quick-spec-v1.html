@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CalQuick — Specification v1.15</title>
+  <title>CalQuick — Specification v1.16</title>
   <style>
     :root {
       color-scheme: dark light;
@@ -220,9 +220,9 @@
 <body>
   <div class="container">
     <header>
-      <h1>CalQuick — Specification v1.15</h1>
+      <h1>CalQuick — Specification v1.16</h1>
       <div class="badges">
-        <span class="badge success"><strong>Status:</strong> Implemented &amp; QA-Verified (v1.15 · App v1.15.0)</span>
+        <span class="badge success"><strong>Status:</strong> Implemented &amp; QA-Verified (v1.16 · App v1.16.0)</span>
         <span class="badge accent"><strong>Target:</strong> Windows 11 Native ARM64 &amp; x64</span>
         <span class="badge"><strong>Stack:</strong> C# + WPF (.NET 8)</span>
         <span class="badge"><strong>Design Family:</strong> AudioRoute &amp; CamTune Suite</span>
@@ -350,6 +350,8 @@
           <ul>
             <li><strong>Left — 7-Day Weekday-Colored 2-Tone Today Mini-Tile Button (<code>32×30 px</code>):</strong> Acts directly as the <em>Jump to Today</em> button (replacing any duplicate text <code>Today</code> button). Styled as a crisp 2-tone Fluent calendar page whose top weekday band (e.g., <code>SAT</code>) and <code>1 px</code> outline automatically change color each day of the week following traditional 7-day weekday colors tuned for both Dark &amp; Light Fluent themes (<strong>Sun</strong> Red <code>#F87171</code>/<code>#DC2626</code>, <strong>Mon</strong> Yellow <code>#FACC15</code>/<code>#EAB308</code>, <strong>Tue</strong> Pink <code>#F472B6</code>/<code>#DB2777</code>, <strong>Wed</strong> Green <code>#34D399</code>/<code>#0F7B4C</code>, <strong>Thu</strong> Orange <code>#FB923C</code>/<code>#EA580C</code>, <strong>Fri</strong> Blue <code>#60CDFF</code>/<code>#0284C7</code>, <strong>Sat</strong> Purple <code>#A78BFA</code>/<code>#7C3AED</code>), above a <code>BrushControlBg</code> lower body showing today's bold tabular date (updates automatically on theme switch and midnight rollover).</li>
             <li><strong>Middle — Stacked Editorial Month &amp; Year Navigation (Style A):</strong> <code>‹</code> previous-month, a compact two-line editorial stack (bold <code>13.5 px</code> <code>Month</code> above a hair-spaced <code>9.5 px</code> SemiBold tabular <code>YYYY</code> aligned to the <code>30 px</code> Today tile height), and <code>›</code> next-month (plus mouse-wheel over the header row to step months smoothly).</li>
+            <li><strong>Month and Year Pickers (v1.16):</strong> The month name is a button with a fixed minimum width, so the arrows stay in place when the name changes. Clicking it covers the days with the 12 months of the year; clicking again shows 12 years (such as <code>2020–2031</code>), and once more returns to the months. The shown month or year is filled, the current one outlined. The arrows and the mouse wheel move by one year or by 12 years. Picking a month returns to its days and keeps the selected day number, or uses the last day of a shorter month. <em>Today</em> and <kbd>Esc</kbd> close the picker; in the PopDeck drawer <kbd>Esc</kbd> closes the drawer, which also closes the picker. The hidden days keep their space, so the card does not change size. PopDeck's one-week view uses two rows of six.</li>
+            <li><strong>Far-Away Months:</strong> Google and Outlook events load up to 5 years away; holidays and <code>.ics</code> calendars from last year to the end of next year. In other months a message and the empty day list say that events are not loaded.</li>
             <li><strong>Right — Connected Calendars Strip:</strong> Right-aligned colored dots + aliases (e.g., <code>● Outlook  ● Google</code>) for all connected calendars. Clicking any calendar item toggles its visibility on the spot (dimming to <code>0.42</code> opacity when hidden). When 3+ calendars are connected, the strip wraps neatly onto two slim rows inside the <code>30 px</code> header height without expanding card height.</li>
           </ul>
         </li>
@@ -947,6 +949,15 @@
           </tr>
         </thead>
         <tbody>
+          <tr>
+            <td><code>v1.16</code></td>
+            <td>2026-12-31</td>
+            <td>
+              <strong>Month and year pickers</strong> (App <code>v1.16.0</code>). Clicking the month name shows the 12 months, and clicking
+              again shows 12 years (§3.1). A short note says when a month is too far away for its events to be loaded. Outlook is now
+              asked for one year at a time, so browsing far ahead cannot fail on a long date range.
+            </td>
+          </tr>
           <tr>
             <td><code>v1.15</code></td>
             <td>2026-12-31</td>

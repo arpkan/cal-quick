@@ -772,16 +772,30 @@ namespace CalQuick
                   && CalendarSyncService.FindBrokenConnection(sameProvider, CalendarProvider.Google, "me@example.com") == null,
                 "Signing in again repairs only the broken calendar of the same account");
 
+            Check(MainWindow.YearPageStart(2026) == 2020 && MainWindow.YearPageStart(2020) == 2020 && MainWindow.YearPageStart(2031) == 2020
+                  && MainWindow.YearPageStart(2032) == 2032 && MainWindow.YearPageStart(2019) == 2008 && MainWindow.YearPageStart(1900) == 1900,
+                "Year pages always start at the same years");
+
+            var rangeStart = new DateTime(2026, 11, 16, 0, 0, 0, DateTimeKind.Utc);
+            var rangeParts = OutlookCalendarClient.SplitRange(rangeStart, rangeStart.AddDays(2000), 365);
+            Check(rangeParts.Count == 6 && rangeParts[0].From == rangeStart && rangeParts[^1].To == rangeStart.AddDays(2000)
+                  && rangeParts.TrueForAll(p => p.To > p.From && (p.To - p.From).TotalDays <= 365 && p.To.Kind == DateTimeKind.Utc)
+                  && Enumerable.Range(1, 5).All(i => rangeParts[i].From == rangeParts[i - 1].To)
+                  && OutlookCalendarClient.SplitRange(rangeStart, rangeStart.AddDays(140), 365).Count == 1,
+                "A long Outlook date range is split into parts of a year without gaps");
+
             // Use an empty temporary data folder so the test window never reads or writes real settings
             string testDir = Path.Combine(Path.GetTempPath(), "calquick-selftest-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(testDir);
-            List<string> missingModals, unnamed;
+            List<string> missingModals, unnamed, picker, pickerCompact;
             try
             {
                 SettingsManager.OverrideDataDir = testDir;
                 RunDeleteUndoTests(Check);
                 missingModals = MainWindow.RunEmbeddedSettingsSelfTest();
                 unnamed = MainWindow.RunSpokenNamesSelfTest();
+                picker = MainWindow.RunMonthPickerSelfTest(compact: false);
+                pickerCompact = MainWindow.RunMonthPickerSelfTest(compact: true);
             }
             finally
             {
@@ -791,6 +805,8 @@ namespace CalQuick
             Check(missingModals.Count == 0, $"Outlook, Google and Holidays pop-ups open inside PopDeck (missing: {string.Join(", ", missingModals)})");
 
             Check(unnamed.Count == 0, $"Screen readers can name every button and text box (missing: {string.Join(", ", unnamed)})");
+            Check(picker.Count == 0, $"Month and year pickers (wrong: {string.Join("; ", picker)})");
+            Check(pickerCompact.Count == 0, $"Month and year pickers in PopDeck's compact view (wrong: {string.Join("; ", pickerCompact)})");
 
             string reportPath = Path.Combine(Path.GetTempPath(), "calquick-selftest.txt");
             File.WriteAllText(reportPath, sb.ToString());

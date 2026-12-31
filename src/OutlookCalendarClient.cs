@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text;
@@ -42,7 +43,30 @@ namespace CalQuick
             return "outlook.com";
         }
 
+        /// <summary>Outlook can refuse a long date range in one request, so it is asked for a year at a time.</summary>
         public async Task<List<CalendarEvent>> FetchEventsAsync(
+            string accessToken,
+            string localCalendarId,
+            DateTime rangeStartUtc,
+            DateTime rangeEndUtc,
+            CancellationToken ct)
+        {
+            var all = new List<CalendarEvent>();
+            foreach (var (from, to) in SplitRange(rangeStartUtc, rangeEndUtc, 365))
+                all.AddRange(await FetchRangeAsync(accessToken, localCalendarId, from, to, ct));
+            // An event that runs from one part into the next is in both
+            return all.GroupBy(ev => ev.Id, StringComparer.Ordinal).SelectMany(g => g.Key == "outlook:" ? g : g.Take(1)).ToList();
+        }
+
+        internal static List<(DateTime From, DateTime To)> SplitRange(DateTime from, DateTime to, int maxDays)
+        {
+            var parts = new List<(DateTime From, DateTime To)>();
+            for (DateTime start = from; start < to; start = start.AddDays(maxDays))
+                parts.Add((start, start.AddDays(maxDays) < to ? start.AddDays(maxDays) : to));
+            return parts;
+        }
+
+        private async Task<List<CalendarEvent>> FetchRangeAsync(
             string accessToken,
             string localCalendarId,
             DateTime rangeStartUtc,

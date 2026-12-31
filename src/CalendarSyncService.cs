@@ -759,6 +759,22 @@ namespace CalQuick
             return (from, to);
         }
 
+        private static bool IsTooFarToLoad(DateTime dayLocal) =>
+            Math.Abs((new DateTime(dayLocal.Year, dayLocal.Month, 1) - DateTime.Today).TotalDays) > 5 * 366;
+
+        /// <summary>Says why a far-away month can look empty although its calendars have events; null when all of it is loaded.</summary>
+        public string? FarMonthNote(DateTime dayLocal)
+        {
+            var visible = _settings.Calendars.Where(c => c.Visible).ToList();
+            bool cloud = IsTooFarToLoad(dayLocal) && visible.Any(c => c.Provider is CalendarProvider.Outlook or CalendarProvider.Google);
+            var (firstYear, lastYear) = IcsCalendarClient.LoadedYears();
+            bool ics = (dayLocal.Year < firstYear || dayLocal.Year > lastYear) &&
+                visible.Any(c => c.Provider is CalendarProvider.Holidays or CalendarProvider.IcsUrl or CalendarProvider.IcsFile);
+            if (cloud && ics) return "Events this far away are not loaded.";
+            if (cloud) return "Google and Outlook events are loaded up to 5 years away.";
+            return ics ? $"Holidays and .ics calendars are loaded for {firstYear}–{lastYear} only." : null;
+        }
+
         /// <summary>
         /// Google and Outlook events are kept from 45 days back to 95 days ahead. Browsing to another month loads it too,
         /// with some months to spare, up to 5 years away. The wider range lasts until CalQuick closes.
@@ -766,7 +782,7 @@ namespace CalQuick
         public async Task EnsureMonthLoadedAsync(DateTime monthLocal)
         {
             if (_disposed || !_settings.Calendars.ToList().Any(c => c.Provider is CalendarProvider.Outlook or CalendarProvider.Google)) return;
-            if (Math.Abs((monthLocal - DateTime.Today).TotalDays) > 5 * 366) return;
+            if (IsTooFarToLoad(monthLocal)) return;
             DateTime first = new DateTime(monthLocal.Year, monthLocal.Month, 1, 0, 0, 0, DateTimeKind.Local).AddDays(-7).ToUniversalTime();
             DateTime last = first.AddDays(45);
             var (from, to) = SyncRangeUtc();

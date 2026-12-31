@@ -613,6 +613,7 @@
         year: 2026,
         month: 11, // December (0-indexed)
         selectedDay: 26,
+        picker: '', pickerYear: 2026, pickerPage: 2020,
         todayYear: 2026,
         todayMonth: 11,
         todayDay: 26,
@@ -992,9 +993,23 @@
     }
     function wheelTimeChip(e) { e.preventDefault(); nudgeTime(e.deltaY < 0 ? 15 : -15); }
 
+    // Month and year pickers: '' shows the days, 'months' the months of pickerYear, 'years' a page of 12 years
+    const yearPageStart = y => y - ((y - 2020) % 12 + 12) % 12;
+    function clickMonthTitle() {
+      if (state.picker === 'months') { state.pickerPage = yearPageStart(state.pickerYear); state.picker = 'years'; }
+      else { if (!state.picker) state.pickerYear = state.year; state.picker = 'months'; }
+      render();
+    }
+    function pickYear(y) { state.pickerYear = y; state.picker = 'months'; render(); }
+    function pickMonth(m) { state.picker = ''; stepMonth((state.pickerYear - state.year) * 12 + m - state.month); }
+    function stepHeader(delta) {
+      if (state.picker === 'months') { state.pickerYear += delta; render(); }
+      else if (state.picker === 'years') { state.pickerPage += delta * 12; render(); }
+      else stepMonth(delta);
+    }
+
     function stepMonth(delta) {
-      let m = state.month + delta, y = state.year;
-      if (m < 0) { m = 11; y--; } else if (m > 11) { m = 0; y++; }
+      const target = new Date(state.year, state.month + delta, 1), m = target.getMonth(), y = target.getFullYear();
       state.month = m; state.year = y;
       const maxD = new Date(y, m + 1, 0).getDate();
       if (state.selectedDay > maxD) state.selectedDay = maxD;
@@ -1002,6 +1017,7 @@
     }
 
     function jumpToday() {
+      state.picker = '';
       state.year = state.todayYear; state.month = state.todayMonth; state.selectedDay = state.todayDay;
       render();
     }
@@ -1415,7 +1431,7 @@
       const tileFg = state.widgetTheme === 'light' ? tilePalette.lightFg : tilePalette.darkFg;
       const monthGrid = `
         <div class="rounded-[10px] p-2 space-y-1.5 flex-1 flex flex-col justify-center" style="background:var(--w-section-sys);border:1px solid var(--w-section-border);">
-          <div class="flex items-center justify-between gap-1.5 px-0.5" onwheel="event.preventDefault();stepMonth(event.deltaY>0?1:-1);">
+          <div class="flex items-center justify-between gap-1.5 px-0.5" onwheel="event.preventDefault();stepHeader(event.deltaY>0?1:-1);">
             <div class="flex items-center gap-1.5 shrink-0">
               <button onclick="jumpToday()" title="Jump to Today"
                 class="btn-semantic w-[32px] h-[30px] rounded-[6px] overflow-hidden flex flex-col cursor-pointer shrink-0"
@@ -1424,12 +1440,13 @@
                 <span class="flex-1 w-full flex items-center justify-center text-[12px] font-bold tabular-nums leading-none" style="color:var(--w-text);">${state.todayDay}</span>
               </button>
               <div class="flex items-center gap-1">
-                <button onclick="stepMonth(-1)" title="Previous month" class="btn-semantic w-5 h-5 rounded flex items-center justify-center cursor-pointer" style="color:var(--w-muted);">${SVG.chevL}</button>
-                <div class="flex flex-col justify-center leading-none px-0.5">
-                  <span class="text-[13.5px] font-bold tracking-tight" style="color:var(--w-text);">${MONTHS[state.month]}</span>
-                  <span class="text-[9.5px] font-semibold tabular-nums mt-0.5" style="color:var(--w-muted);letter-spacing:0.14em;">${state.year}</span>
-                </div>
-                <button onclick="stepMonth(1)" title="Next month" class="btn-semantic w-5 h-5 rounded flex items-center justify-center cursor-pointer" style="color:var(--w-muted);">${SVG.chevR}</button>
+                <button onclick="stepHeader(-1)" title="Previous" class="btn-semantic w-5 h-5 rounded flex items-center justify-center cursor-pointer" style="color:var(--w-muted);">${SVG.chevL}</button>
+                <button onclick="clickMonthTitle()" title="${state.picker === 'years' ? 'Back to months' : state.picker ? 'Pick a year' : 'Pick a month or year'}"
+                  class="btn-semantic flex flex-col items-center justify-center leading-none rounded-[6px] h-[30px] min-w-[82px] px-0.5 cursor-pointer">
+                  <span class="text-[13.5px] font-bold tracking-tight" style="color:var(--w-text);">${state.picker === 'years' ? `${state.pickerPage}–${state.pickerPage + 11}` : state.picker ? state.pickerYear : MONTHS[state.month]}</span>
+                  <span class="text-[9.5px] font-semibold tabular-nums mt-0.5" style="color:var(--w-muted);${state.picker ? '' : 'letter-spacing:0.14em;'}">${state.picker === 'years' ? 'Pick a year' : state.picker ? 'Pick a month' : state.year}</span>
+                </button>
+                <button onclick="stepHeader(1)" title="Next" class="btn-semantic w-5 h-5 rounded flex items-center justify-center cursor-pointer" style="color:var(--w-muted);">${SVG.chevR}</button>
               </div>
             </div>
             <div class="flex flex-wrap items-center justify-end gap-x-1.5 gap-y-0.5 min-w-0">
@@ -1443,7 +1460,18 @@
               `).join('')}
             </div>
           </div>
-          <div class="grid grid-cols-7 gap-0.5 text-center">
+          <div class="relative">
+          ${state.picker ? `
+          <div class="absolute inset-0 grid grid-cols-3 grid-rows-4 gap-0.5 text-center" onwheel="event.preventDefault();stepHeader(event.deltaY>0?1:-1);">
+            ${Array.from({ length: 12 }, (_, i) => {
+              const years = state.picker === 'years', v = years ? state.pickerPage + i : i;
+              const isSel = years ? v === state.pickerYear : state.pickerYear === state.year && v === state.month;
+              const isNow = years ? v === state.todayYear : state.pickerYear === state.todayYear && v === state.todayMonth;
+              return `<button onclick="${years ? 'pickYear' : 'pickMonth'}(${v})" class="btn-semantic rounded-md cursor-pointer text-[13.5px] tabular-nums ${isSel || isNow ? 'font-bold' : 'font-semibold'}"
+                style="background:${isSel ? 'var(--w-accent)' : isNow ? 'var(--w-accent-bg)' : 'transparent'};color:${isSel ? 'var(--w-accent-fg)' : 'var(--w-day-ink)'};border:${isNow && !isSel ? '1.5px solid var(--w-accent)' : '1px solid transparent'};">${years ? v : MONTHS[v].slice(0, 3)}</button>`;
+            }).join('')}
+          </div>` : ''}
+          <div class="grid grid-cols-7 gap-0.5 text-center" style="visibility:${state.picker ? 'hidden' : 'visible'};">
             ${weekdays.map(w => {
               const isWknd = w === 'Sa' || w === 'Su';
               const hdrOp = isWknd ? '0.82' : '0.58';
@@ -1480,6 +1508,7 @@
                 </button>
               `;
             }).join('')}
+          </div>
           </div>
         </div>
       `;

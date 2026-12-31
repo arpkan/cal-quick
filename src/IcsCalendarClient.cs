@@ -123,6 +123,9 @@ namespace CalQuick
             return null;
         }
 
+        /// <summary>The years read from holiday and .ics calendars.</summary>
+        public static (int First, int Last) LoadedYears() => (DateTime.Today.Year - 1, DateTime.Today.Year + 1);
+
         public static List<CalendarEvent> ParseIcs(
             string icsText,
             string localCalendarId,
@@ -131,9 +134,9 @@ namespace CalQuick
         {
             ValidateIcsText(icsText);
 
-            int curYear = DateTime.Today.Year;
-            DateTime winStart = (windowStartLocal ?? new DateTime(curYear - 1, 1, 1)).Date;
-            DateTime winEnd = (windowEndLocal ?? new DateTime(curYear + 1, 12, 31, 23, 59, 59));
+            var (firstYear, lastYear) = LoadedYears();
+            DateTime winStart = (windowStartLocal ?? new DateTime(firstYear, 1, 1)).Date;
+            DateTime winEnd = (windowEndLocal ?? new DateTime(lastYear, 12, 31, 23, 59, 59));
 
             string unfolded = UnfoldRx.Replace(icsText, string.Empty);
             string[] lines = unfolded.Split(new[] { "\r\n", "\n" }, StringSplitOptions.None);

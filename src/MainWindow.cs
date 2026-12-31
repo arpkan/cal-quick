@@ -153,6 +153,14 @@ namespace CalQuick
         private Border _monthGridContainer = null!;
         private WrapPanel _monthCalendarsLegend = null!;
         private UniformGrid _daysGrid = null!;
+        private UniformGrid _pickerGrid = null!;
+        private NamedButton _monthTitleBtn = null!;
+        private Button _prevBtn = null!;
+        private Button _nextBtn = null!;
+        private HeaderPicker _picker = HeaderPicker.None;
+        private int _pickerYear;
+        private int _pickerPageStart;
+        private string? _lastFarMonthNote;
 
         // Quick-add bar & Style 1 floating card
         private Grid _quickAddRow = null!;
@@ -715,7 +723,7 @@ namespace CalQuick
             navHost.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             navHost.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             navHost.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            navHost.PreviewMouseWheel += (_, e) => { StepMonth(e.Delta > 0 ? -1 : 1); e.Handled = true; };
+            navHost.PreviewMouseWheel += (_, e) => { StepHeader(e.Delta > 0 ? -1 : 1); e.Handled = true; };
 
             // Left: Theme-matched 2-tone Fluent Calendar Mini-Tile acting as the "Jump to Today" button
             var tileGrid = new Grid { Width = 30, Height = 28 };
@@ -766,13 +774,10 @@ namespace CalQuick
             var (prevBtn, _) = CreateHeaderIconButton(GeoChevLeft, "Previous month", size: 19);
             prevBtn.Background = Brushes.Transparent;
             prevBtn.BorderBrush = Brushes.Transparent;
-            prevBtn.Click += (_, _) => StepMonth(-1);
+            prevBtn.Click += (_, _) => StepHeader(-1);
+            _prevBtn = prevBtn;
 
-            var monthYearStack = new StackPanel
-            {
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(3, 0, 3, 0)
-            };
+            var monthYearStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             _monthTitleText = new TextBlock
             {
                 FontFamily = UiFont,
@@ -798,14 +803,26 @@ namespace CalQuick
             BindRes(_monthYearText, TextBlock.ForegroundProperty, "BrushTextSecondary");
             monthYearStack.Children.Add(_monthTitleText);
             monthYearStack.Children.Add(_monthYearText);
+            _monthTitleText.HorizontalAlignment = HorizontalAlignment.Center;
+            _monthYearText.HorizontalAlignment = HorizontalAlignment.Center;
+
+            // Wide enough for the longest month name, so the arrows stay under the pointer
+            _monthTitleBtn = CreateRoundedButton(monthYearStack, cornerRadius: 6, padding: new Thickness(2, 0, 2, 0));
+            _monthTitleBtn.MinWidth = 82;
+            _monthTitleBtn.Height = 30;
+            _monthTitleBtn.VerticalAlignment = VerticalAlignment.Center;
+            _monthTitleBtn.Background = Brushes.Transparent;
+            _monthTitleBtn.BorderBrush = Brushes.Transparent;
+            _monthTitleBtn.Click += (_, _) => OnMonthTitleClicked();
 
             var (nextBtn, _) = CreateHeaderIconButton(GeoChevRight, "Next month", size: 19);
             nextBtn.Background = Brushes.Transparent;
             nextBtn.BorderBrush = Brushes.Transparent;
-            nextBtn.Click += (_, _) => StepMonth(1);
+            nextBtn.Click += (_, _) => StepHeader(1);
+            _nextBtn = nextBtn;
 
             navLeft.Children.Add(prevBtn);
-            navLeft.Children.Add(monthYearStack);
+            navLeft.Children.Add(_monthTitleBtn);
             navLeft.Children.Add(nextBtn);
             Grid.SetColumn(navLeft, 1);
             navHost.Children.Add(navLeft);
@@ -826,6 +843,19 @@ namespace CalQuick
             _daysGrid = new UniformGrid { Columns = 7 };
             Grid.SetRow(_daysGrid, 1);
             monthStack.Children.Add(_daysGrid);
+
+            // Lies over the hidden days, so the card keeps its size
+            _pickerGrid = new UniformGrid { Visibility = Visibility.Collapsed };
+            _pickerGrid.PreviewMouseWheel += (_, e) => { StepHeader(e.Delta > 0 ? -1 : 1); e.Handled = true; };
+            Grid.SetRow(_pickerGrid, 1);
+            monthStack.Children.Add(_pickerGrid);
+            _monthGridContainer.PreviewKeyDown += (_, e) =>
+            {
+                if (e.Key != Key.Escape || _picker == HeaderPicker.None) return;
+                ClosePicker();
+                e.Handled = true;
+            };
+            _monthGridContainer.IsVisibleChanged += (_, e) => { if (e.NewValue is false) ClosePicker(); };
 
             _monthGridContainer.Child = monthStack;
             Grid.SetRow(_monthGridContainer, 0);
@@ -1486,6 +1516,7 @@ namespace CalQuick
                 {
                     if (_settingsModal != null) { CloseSettingsModal(); e.Handled = true; }
                     else if (_settingsOpen) { ToggleSettings(forceOpen: false); e.Handled = true; }
+                    else if (_picker != HeaderPicker.None) { ClosePicker(); e.Handled = true; }
                     else if (!string.IsNullOrWhiteSpace(_quickInputBox.Text)) { ClearQuickAdd(); e.Handled = true; }
                 }
             };
@@ -1697,6 +1728,7 @@ namespace CalQuick
         {
             if (!_isEmbeddedHost) return;
             if (_embeddedCompactMode == isCompact) return;
+            ClosePicker();
             _embeddedCompactMode = isCompact;
             if (_quickAddRow != null)
                 _quickAddRow.Visibility = Visibility.Visible;
@@ -1809,10 +1841,7 @@ namespace CalQuick
             else
             {
                 var dt = new DateTime(_displayYear, _displayMonth, 1).AddMonths(delta);
-                _displayYear = dt.Year;
-                _displayMonth = dt.Month;
-                int maxDay = DateTime.DaysInMonth(_displayYear, _displayMonth);
-                _selectedDate = new DateTime(_displayYear, _displayMonth, Math.Min(_selectedDate.Day, maxDay));
+                SetShownMonth(dt.Year, dt.Month);
             }
             RebuildMonthGrid();
             RebuildDrawerContent();
@@ -1820,8 +1849,197 @@ namespace CalQuick
             RebuildParsedStrip();
         }
 
+        /// <summary>Shows a month and keeps the selected day number, or the month's last day if it is shorter.</summary>
+        private void SetShownMonth(int year, int month)
+        {
+            _displayYear = year;
+            _displayMonth = month;
+            _selectedDate = new DateTime(year, month, Math.Min(_selectedDate.Day, DateTime.DaysInMonth(year, month)));
+        }
+
+        private enum HeaderPicker { None, Months, Years }
+
+        private const int FirstPickYear = 1900, LastPickYear = 2199, YearsPerPage = 12;
+
+        /// <summary>Pages of 12 years that always start at the same years, such as 2020 to 2031.</summary>
+        internal static int YearPageStart(int year) => year - (((year - 2020) % YearsPerPage) + YearsPerPage) % YearsPerPage;
+
+        /// <summary>The arrows and the scroll wheel move by what is shown: months, years or pages of years.</summary>
+        private void StepHeader(int delta)
+        {
+            switch (_picker)
+            {
+                case HeaderPicker.Months:
+                    _pickerYear = Math.Clamp(_pickerYear + delta, FirstPickYear, LastPickYear);
+                    RebuildPicker();
+                    break;
+                case HeaderPicker.Years:
+                    _pickerPageStart = Math.Clamp(_pickerPageStart + delta * YearsPerPage, YearPageStart(FirstPickYear), YearPageStart(LastPickYear));
+                    RebuildPicker();
+                    break;
+                default:
+                    StepMonth(delta);
+                    break;
+            }
+        }
+
+        /// <summary>Days, then the months of a year, then a page of years, and back to the months.</summary>
+        private void OnMonthTitleClicked()
+        {
+            if (_picker == HeaderPicker.Months)
+            {
+                _pickerPageStart = YearPageStart(_pickerYear);
+                _picker = HeaderPicker.Years;
+            }
+            else
+            {
+                if (_picker == HeaderPicker.None) _pickerYear = Math.Clamp(_displayYear, FirstPickYear, LastPickYear);
+                _picker = HeaderPicker.Months;
+            }
+            RebuildPicker(focusCurrent: true);
+        }
+
+        private void ClosePicker()
+        {
+            if (_picker == HeaderPicker.None) return;
+            bool hadFocus = _pickerGrid.IsKeyboardFocusWithin;
+            _picker = HeaderPicker.None;
+            _daysGrid.Visibility = Visibility.Visible;
+            _pickerGrid.Visibility = Visibility.Collapsed;
+            _pickerGrid.Children.Clear();
+            UpdateMonthTitle();
+            if (hadFocus) _monthTitleBtn.Focus();
+        }
+
+        private void RebuildPicker(bool focusCurrent = false)
+        {
+            UpdateMonthTitle();
+            focusCurrent |= _pickerGrid.IsKeyboardFocusWithin;
+            _pickerGrid.Children.Clear();
+            // PopDeck's compact view shows one week, which leaves room for two rows
+            _pickerGrid.Rows = _embeddedCompactMode ? 2 : 4;
+            _pickerGrid.Columns = _embeddedCompactMode ? 6 : 3;
+            DateTime today = DateTime.Today;
+
+            for (int i = 0; i < 12; i++)
+            {
+                NamedButton btn;
+                if (_picker == HeaderPicker.Months)
+                {
+                    int month = i + 1, year = _pickerYear;
+                    var first = new DateTime(year, month, 1);
+                    btn = CreatePickerButton(first.ToString("MMM", CultureInfo.InvariantCulture), first.ToString("MMMM yyyy", CultureInfo.InvariantCulture),
+                        isSel: year == _displayYear && month == _displayMonth, isNow: year == today.Year && month == today.Month);
+                    btn.Click += (_, _) =>
+                    {
+                        SetShownMonth(year, month);
+                        ClosePicker();
+                        RebuildMonthGrid();
+                        RebuildDrawerContent();
+                        UpdateQuickPlaceholder();
+                        RebuildParsedStrip();
+                    };
+                }
+                else
+                {
+                    int year = _pickerPageStart + i;
+                    string text = year.ToString(CultureInfo.InvariantCulture);
+                    btn = CreatePickerButton(text, text, isSel: year == _pickerYear, isNow: year == today.Year);
+                    btn.IsEnabled = year is >= FirstPickYear and <= LastPickYear;
+                    btn.Opacity = btn.IsEnabled ? 1.0 : 0.26;
+                    btn.Click += (_, _) =>
+                    {
+                        _pickerYear = year;
+                        _picker = HeaderPicker.Months;
+                        RebuildPicker(focusCurrent: true);
+                    };
+                }
+                _pickerGrid.Children.Add(btn);
+            }
+            _pickerGrid.Visibility = Visibility.Visible;
+            _daysGrid.Visibility = Visibility.Hidden; // still takes its space
+
+            if (focusCurrent)
+            {
+                var buttons = _pickerGrid.Children.OfType<NamedButton>().Where(b => b.IsEnabled).ToList();
+                (buttons.FirstOrDefault(b => b.SpokenName().Contains("selected", StringComparison.Ordinal)) ?? buttons.FirstOrDefault())?.Focus();
+            }
+        }
+
+        private NamedButton CreatePickerButton(string text, string spoken, bool isSel, bool isNow)
+        {
+            var label = new TextBlock
+            {
+                Text = text,
+                FontFamily = UiFont,
+                FontSize = _embeddedCompactMode ? 11.5 : 13.5,
+                FontWeight = isSel || isNow ? FontWeights.Bold : FontWeights.SemiBold,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            Typography.SetNumeralAlignment(label, FontNumeralAlignment.Tabular);
+            BindRes(label, TextBlock.ForegroundProperty, isSel ? "BrushAccentFg" : "BrushDayInk");
+            var btn = CreateRoundedButton(label, cornerRadius: 6, padding: new Thickness(0));
+            btn.Margin = new Thickness(1);
+            ApplyCellState(btn, isSel, isNow);
+            AutomationProperties.SetName(btn, spoken + (isNow ? ", now" : string.Empty) + (isSel ? ", selected" : string.Empty));
+            return btn;
+        }
+
+        /// <summary>Selected: filled. Today, this month or this year: outlined.</summary>
+        private static void ApplyCellState(Button btn, bool isSel, bool isNow)
+        {
+            btn.BorderThickness = new Thickness(isNow && !isSel ? 1.5 : 1);
+            if (isSel || isNow)
+            {
+                BindRes(btn, Control.BackgroundProperty, isSel ? "BrushAccent" : "BrushAccentBg");
+                BindRes(btn, Control.BorderBrushProperty, "BrushAccent");
+            }
+            else
+            {
+                btn.Background = Brushes.Transparent;
+                btn.BorderBrush = Brushes.Transparent;
+            }
+        }
+
+        private void UpdateMonthTitle()
+        {
+            if (_monthTitleBtn == null) return;
+            string title, below, tip, unit;
+            switch (_picker)
+            {
+                case HeaderPicker.Months:
+                    title = _pickerYear.ToString(CultureInfo.InvariantCulture);
+                    below = "Pick a month";
+                    tip = "Pick a year";
+                    unit = "year";
+                    break;
+                case HeaderPicker.Years:
+                    title = $"{_pickerPageStart}–{_pickerPageStart + YearsPerPage - 1}";
+                    below = "Pick a year";
+                    tip = "Back to months";
+                    unit = "12 years";
+                    break;
+                default:
+                    var shown = new DateTime(_displayYear, _displayMonth, 1);
+                    title = shown.ToString("MMMM", CultureInfo.InvariantCulture);
+                    below = string.Join("\u200A", shown.ToString("yyyy", CultureInfo.InvariantCulture).ToCharArray());
+                    tip = "Pick a month or year";
+                    unit = _embeddedCompactMode ? "week" : "month";
+                    break;
+            }
+            _monthTitleText.Text = title;
+            _monthYearText.Text = below;
+            _monthTitleBtn.ToolTip = tip;
+            string spoken = _picker == HeaderPicker.None ? $"{title} {_displayYear}" : title;
+            AutomationProperties.SetName(_monthTitleBtn, $"{spoken}, {char.ToLowerInvariant(tip[0])}{tip[1..]}");
+            _prevBtn.ToolTip = $"Previous {unit}";
+            _nextBtn.ToolTip = $"Next {unit}";
+        }
+
         private void JumpToTodayAndOpenDrawer()
         {
+            ClosePicker();
             DateTime today = DateTime.Today;
             _displayYear = today.Year;
             _displayMonth = today.Month;
@@ -1850,14 +2068,7 @@ namespace CalQuick
             if (_todayTileDay != null)
                 _todayTileDay.Text = today.Day.ToString(CultureInfo.InvariantCulture);
 
-            var displayDt = new DateTime(_displayYear, _displayMonth, 1);
-            if (_monthTitleText != null)
-                _monthTitleText.Text = displayDt.ToString("MMMM", CultureInfo.InvariantCulture);
-            if (_monthYearText != null)
-            {
-                string yr = displayDt.ToString("yyyy", CultureInfo.InvariantCulture);
-                _monthYearText.Text = string.Join("\u200A", yr.ToCharArray());
-            }
+            UpdateMonthTitle();
         }
 
         private void ToggleCalendarVisibility(ConnectedCalendar cal, bool rebuildSettings)
@@ -1922,6 +2133,10 @@ namespace CalQuick
             if (month == _lastShownMonth) return;
             _lastShownMonth = month;
             if (_backgroundServicesStarted || _embeddedMainHost != null) _ = _sync.EnsureMonthLoadedAsync(month);
+
+            string? note = _sync.FarMonthNote(month);
+            if (note != null && note != _lastFarMonthNote) ShowToast(note, plainToastMs: 4500);
+            _lastFarMonthNote = note;
         }
 
         private void RebuildMonthGrid()
@@ -2033,24 +2248,7 @@ namespace CalQuick
                 btn.Opacity = cell.Outside ? (_embeddedCompactMode ? 0.55 : 0.26) : 1.0;
                 btn.IsEnabled = _embeddedCompactMode || !cell.Outside;
 
-                if (isSel)
-                {
-                    btn.BorderThickness = new Thickness(1);
-                    BindRes(btn, Control.BackgroundProperty, "BrushAccent");
-                    BindRes(btn, Control.BorderBrushProperty, "BrushAccent");
-                }
-                else if (isToday)
-                {
-                    btn.BorderThickness = new Thickness(1.5);
-                    BindRes(btn, Control.BackgroundProperty, "BrushAccentBg");
-                    BindRes(btn, Control.BorderBrushProperty, "BrushAccent");
-                }
-                else
-                {
-                    btn.BorderThickness = new Thickness(1);
-                    btn.Background = Brushes.Transparent;
-                    btn.BorderBrush = Brushes.Transparent;
-                }
+                ApplyCellState(btn, isSel, isToday);
 
                 int eventCount = dots.Count == 0 ? 0 : _sync.GetEventsForDate(cell.Date, GetVisibleCalendarIdSet()).Count;
                 AutomationProperties.SetName(btn, cell.Date.ToString("dddd, MMMM d, yyyy", CultureInfo.InvariantCulture)
@@ -2089,9 +2287,10 @@ namespace CalQuick
             _drawerEventsList.Children.Clear();
             if (events.Count == 0)
             {
+                string? farNote = _sync.FarMonthNote(_selectedDate);
                 var empty = new TextBlock
                 {
-                    Text = $"No schedules on {_selectedDate:MMM d}.\nType in the bottom bar to add one.",
+                    Text = $"No schedules on {_selectedDate:MMM d}.\n" + (farNote ?? "Type in the bottom bar to add one."),
                     FontFamily = UiFont,
                     FontSize = 11.5,
                     TextAlignment = TextAlignment.Center,
@@ -2656,6 +2855,7 @@ namespace CalQuick
             ClearQuickAdd();
             var created = await _sync.CreateEventAsync(draft);
 
+            ClosePicker();
             _displayYear = draft.TargetDate.Year;
             _displayMonth = draft.TargetDate.Month;
             _selectedDate = draft.TargetDate;
@@ -3181,6 +3381,82 @@ namespace CalQuick
             return missing;
         }
 
+        /// <summary>Uses the month and year pickers the way a person does; returns what went wrong.</summary>
+        internal static List<string> RunMonthPickerSelfTest(bool compact)
+        {
+            var wrong = new List<string>();
+            var window = new MainWindow(isEmbeddedHost: true);
+            void Expect(bool ok, string what) { if (!ok) wrong.Add(what); }
+            void Click(Button btn) => btn.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            NamedButton Pick(string spoken) => window._pickerGrid.Children.OfType<NamedButton>().First(b => b.SpokenName().StartsWith(spoken, StringComparison.Ordinal));
+            try
+            {
+                var view = window.DetachEmbeddedMainView();
+                window.SetEmbeddedCompactMode(compact);
+                (double Height, double NextX) Layout()
+                {
+                    view.Measure(new Size(380, double.PositiveInfinity));
+                    view.Arrange(new Rect(view.DesiredSize));
+                    view.UpdateLayout();
+                    return (window._monthGridContainer.ActualHeight, window._nextBtn.TranslatePoint(new Point(), view).X);
+                }
+                bool Same((double Height, double NextX) a, (double Height, double NextX) b) =>
+                    Math.Abs(a.Height - b.Height) < 0.5 && Math.Abs(a.NextX - b.NextX) < 0.5;
+
+                window._selectedDate = new DateTime(2027, 1, 31);
+                window._displayYear = 2027;
+                window._displayMonth = 1;
+                window.RebuildMonthGrid();
+                var days = Layout();
+                Expect(days.Height > 40, "no layout");
+
+                Click(window._monthTitleBtn);
+                Expect(window._pickerGrid.Visibility == Visibility.Visible && window._daysGrid.Visibility == Visibility.Hidden, "months do not open");
+                Expect(window._pickerGrid.Children.Count == 12 && window._monthTitleText.Text == "2027", "months of the shown year");
+                Expect(Pick("January 2027").SpokenName().EndsWith(", selected", StringComparison.Ordinal), "shown month is not marked");
+                Expect(Same(days, Layout()), "months change the size or move the arrows");
+                Expect(window._pickerGrid.Children.OfType<NamedButton>().All(b => b.ActualHeight >= 17 && b.DesiredSize.Height <= b.ActualHeight + 2.5), "month buttons are cut off");
+
+                Click(window._nextBtn);
+                Expect(window._monthTitleText.Text == "2028" && window._displayYear == 2027, "arrows move by year");
+                Click(window._monthTitleBtn);
+                Expect(window._monthTitleText.Text == "2020–2031", "years do not open");
+                Expect(Same(days, Layout()), "years change the size or move the arrows");
+                Click(window._nextBtn);
+                Expect(window._monthTitleText.Text == "2032–2043", "arrows move by 12 years");
+                Click(window._prevBtn);
+                Click(Pick("2028"));
+                Expect(window._monthTitleText.Text == "2028" && window._picker == HeaderPicker.Months, "picking a year shows its months");
+                Click(Pick("February 2028"));
+                Expect(window._picker == HeaderPicker.None && window._daysGrid.Visibility == Visibility.Visible && window._pickerGrid.Visibility == Visibility.Collapsed, "picking a month shows its days");
+                Expect(window._displayYear == 2028 && window._displayMonth == 2 && window._selectedDate == new DateTime(2028, 2, 29), "31 becomes the last day of a shorter month");
+                Expect(window._monthTitleText.Text == "February", "title after picking");
+                Expect(Math.Abs(days.NextX - Layout().NextX) < 0.5, "another month name moves the arrows");
+
+                Click(window._monthTitleBtn);
+                window.ClosePicker();
+                Expect(window._daysGrid.Visibility == Visibility.Visible && window._displayMonth == 2, "closing changes the month");
+                Click(window._monthTitleBtn);
+                window._pickerYear = LastPickYear;
+                Click(window._nextBtn);
+                Expect(window._pickerYear == LastPickYear, "years stop at the last one");
+                window.JumpToTodayAndOpenDrawer();
+                Expect(window._picker == HeaderPicker.None && window._selectedDate == DateTime.Today && window._displayYear == DateTime.Today.Year, "Today closes the picker");
+
+                var notes = new List<string>();
+                window.EmbeddedToastRequested += (text, _, _, _) => notes.Add(text);
+                window._settings.Calendars.Add(new ConnectedCalendar { Id = "far-hol", Provider = CalendarProvider.Holidays, Alias = "Far", IsReadOnly = true });
+                window.SetShownMonth(DateTime.Today.Year + 3, 5);
+                window.RebuildMonthGrid();
+                window.RebuildMonthGrid();
+                window.SetShownMonth(DateTime.Today.Year + 3, 6);
+                window.RebuildMonthGrid();
+                Expect(notes.Count == 1 && notes[0].Contains("Holidays", StringComparison.Ordinal), "far month note is shown once");
+            }
+            finally { window.DisposeEmbeddedHost(); }
+            return wrong;
+        }
+
         /// <summary>Opens every part of the app and lists buttons and text boxes a screen reader could not name.</summary>
         internal static List<string> RunSpokenNamesSelfTest()
         {
@@ -3212,6 +3488,11 @@ namespace CalQuick
                 window.RebuildSettingsCalendarList();
                 Check("preview", window._parsedCardBorder);
                 Check("calendar", window._mainViewGrid);
+                window.OnMonthTitleClicked();
+                Check("months", window._pickerGrid);
+                window.OnMonthTitleClicked();
+                Check("years", window._pickerGrid);
+                window.ClosePicker();
                 Check("settings", window._settingsView);
                 Check("message", window._toastBorder);
                 foreach (string modal in new[] { "outlook", "google", "holidays", $"color:{window._settings.Calendars[0].Id}" })
