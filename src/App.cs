@@ -787,12 +787,13 @@ namespace CalQuick
             // Use an empty temporary data folder so the test window never reads or writes real settings
             string testDir = Path.Combine(Path.GetTempPath(), "calquick-selftest-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(testDir);
-            List<string> missingModals, unnamed, picker, pickerCompact, dayClicks, dayClicksCompact, weekScroll;
+            List<string> missingModals, signIn, unnamed, picker, pickerCompact, dayClicks, dayClicksCompact, weekScroll;
             try
             {
                 SettingsManager.OverrideDataDir = testDir;
                 RunDeleteUndoTests(Check);
                 missingModals = MainWindow.RunEmbeddedSettingsSelfTest();
+                signIn = MainWindow.RunSignInButtonSelfTest();
                 unnamed = MainWindow.RunSpokenNamesSelfTest();
                 picker = MainWindow.RunMonthPickerSelfTest(compact: false);
                 pickerCompact = MainWindow.RunMonthPickerSelfTest(compact: true);
@@ -807,6 +808,7 @@ namespace CalQuick
             }
             Check(missingModals.Count == 0, $"Outlook, Google and Holidays pop-ups open inside PopDeck (missing: {string.Join(", ", missingModals)})");
 
+            Check(signIn.Count == 0, $"The Google and Microsoft sign-in buttons follow their logo, wording and color rules (wrong: {string.Join("; ", signIn)})");
             Check(unnamed.Count == 0, $"Screen readers can name every button and text box (missing: {string.Join(", ", unnamed)})");
             Check(picker.Count == 0, $"Month and year pickers (wrong: {string.Join("; ", picker)})");
             Check(pickerCompact.Count == 0, $"Month and year pickers in PopDeck's compact view (wrong: {string.Join("; ", pickerCompact)})");

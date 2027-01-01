@@ -3585,6 +3585,45 @@ namespace CalQuick
             return missing;
         }
 
+        /// <summary>Checks the two sign-in buttons against Google's and Microsoft's button rules, in both themes.</summary>
+        internal static List<string> RunSignInButtonSelfTest()
+        {
+            var wrong = new List<string>();
+            var window = new MainWindow(isEmbeddedHost: true);
+            NamedButton? Find(DependencyObject root)
+            {
+                if (root is NamedButton b && b.SpokenName().StartsWith("Sign in with", StringComparison.Ordinal)) return b;
+                return LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>().Select(Find).FirstOrDefault(f => f != null);
+            }
+            static string Hex(Brush? b) => b is SolidColorBrush s ? s.Color.ToString() : "none";
+            try
+            {
+                window.DetachEmbeddedSettingsView();
+                foreach (var (modal, light, name, colors) in new[]
+                {
+                    ("google", false, "Sign in with Google", "#FF131314 #FF8E918F #FFE3E3E3"),
+                    ("google", true, "Sign in with Google", "#FFFFFFFF #FF747775 #FF1F1F1F"),
+                    ("outlook", false, "Sign in with Microsoft", "#FF2F2F2F #FF8C8C8C #FFFFFFFF"),
+                    ("outlook", true, "Sign in with Microsoft", "#FFFFFFFF #FF8C8C8C #FF5E5E5E")
+                })
+                {
+                    string where = $"{modal} {(light ? "light" : "dark")}";
+                    window.ApplyEmbeddedTheme(light);
+                    window.OpenSettingsModal(modal);
+                    var btn = Find(window._settingsOverlayHost);
+                    if (btn == null) { wrong.Add(where + " missing"); continue; }
+                    var parts = ((Panel)btn.Content).Children;
+                    if (btn.SpokenName() != name) wrong.Add($"{where} says \"{btn.SpokenName()}\"");
+                    if (parts[0] is not Image { Source: not null }) wrong.Add(where + " has no logo");
+                    string got = $"{Hex(btn.Background)} {Hex(btn.BorderBrush)} {Hex(parts[1] is Path words ? words.Fill : ((TextBlock)parts[1]).Foreground)}";
+                    if (got != colors) wrong.Add($"{where} colors {got}");
+                    window.CloseSettingsModal();
+                }
+            }
+            finally { window.DisposeEmbeddedHost(); }
+            return wrong;
+        }
+
         /// <summary>Uses the month and year pickers the way a person does; returns what went wrong.</summary>
         internal static List<string> RunMonthPickerSelfTest(bool compact)
         {
@@ -4164,11 +4203,82 @@ namespace CalQuick
             return btn;
         }
 
+        /// <summary>
+        /// The button that starts the sign-in, drawn by the rules of Google
+        /// (developers.google.com/identity/branding-guidelines, needed for Google's app review) and Microsoft
+        /// (learn.microsoft.com/entra/identity-platform/howto-add-branding-in-apps), at 80% of their size.
+        /// </summary>
+        private static NamedButton CreateSignInButton(bool isOutlook)
+        {
+            string brand = isOutlook ? "Microsoft" : "Google";
+            var btn = CreateRoundedButton(isOutlook ? CreateMicrosoftButtonContent() : CreateGoogleButtonContent(), 4,
+                isOutlook ? new Thickness(9, 0, 9, 0) : new Thickness(0));
+            btn.Height = 32;
+            AutomationProperties.SetName(btn, "Sign in with " + brand);
+            BindRes(btn, Control.BackgroundProperty, $"Brush{brand}BtnBg");
+            BindRes(btn, Control.BorderBrushProperty, $"Brush{brand}BtnBorder");
+            return btn;
+        }
+
+        /// <summary>Logo and words in the exact places of Google's ready-made 180 x 40 button, scaled to 144 x 32.</summary>
+        private static Canvas CreateGoogleButtonContent()
+        {
+            const double scale = 0.8, border = 1;
+            var logo = new Image { Source = LoadEmbeddedPngImage("CalQuick.assets.google-g.png"), Height = 20 * scale };
+            RenderOptions.SetBitmapScalingMode(logo, BitmapScalingMode.HighQuality);
+            Canvas.SetLeft(logo, 12 * scale - border);
+            Canvas.SetTop(logo, 10 * scale - border);
+
+            var words = new Path
+            {
+                Data = Geometry.Parse(GoogleButtonText.PathData),
+                RenderTransform = new MatrixTransform(scale, 0, 0, scale, -border, -border)
+            };
+            BindRes(words, Shape.FillProperty, "BrushGoogleBtnText");
+
+            var face = new Canvas { Width = 180 * scale - 2 * border, Height = 40 * scale - 2 * border };
+            face.Children.Add(logo);
+            face.Children.Add(words);
+            return face;
+        }
+
+        private static StackPanel CreateMicrosoftButtonContent()
+        {
+            var logo = new Image { Source = CreateMicrosoftLogo(), Width = 16, Height = 16, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
+            var words = new TextBlock
+            {
+                Text = "Sign in with Microsoft",
+                FontFamily = UiFont,
+                FontSize = 11.5,
+                FontWeight = FontWeights.SemiBold,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            BindRes(words, TextBlock.ForegroundProperty, "BrushMicrosoftBtnText");
+
+            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            row.Children.Add(logo);
+            row.Children.Add(words);
+            return row;
+        }
+
+        private static ImageSource CreateMicrosoftLogo()
+        {
+            var group = new DrawingGroup();
+            void Square(double x, double y, byte r, byte g, byte b) =>
+                group.Children.Add(new GeometryDrawing(new SolidColorBrush(Color.FromRgb(r, g, b)), null, new RectangleGeometry(new Rect(x, y, 9, 9))));
+            Square(0, 0, 0xF2, 0x50, 0x22);
+            Square(10, 0, 0x7F, 0xBA, 0x00);
+            Square(0, 10, 0x00, 0xA4, 0xEF);
+            Square(10, 10, 0xFF, 0xB9, 0x00);
+            var img = new DrawingImage(group);
+            img.Freeze();
+            return img;
+        }
+
         private UIElement BuildOAuthConnectPopoverContent(CalendarProvider provider)
         {
             bool isOutlook = provider == CalendarProvider.Outlook;
             string accentKey = isOutlook ? "BrushAccent" : "BrushSuccess";
-            string accentFgKey = isOutlook ? "BrushAccentFg" : "BrushSuccessFg";
             bool hasBuiltIn = isOutlook ? OAuthDefaults.HasBuiltInOutlookClientId : OAuthDefaults.HasBuiltInGoogleClientId;
             string savedCustomId = (isOutlook ? _settings.OutlookClientId : _settings.GoogleClientId) ?? string.Empty;
             bool hasCustomOverride = !string.IsNullOrWhiteSpace(savedCustomId);
@@ -4255,17 +4365,7 @@ namespace CalQuick
             cancelBtn.Click += (_, _) => CloseSettingsModal();
             btnRow.Children.Add(cancelBtn);
 
-            var signLbl = new TextBlock
-            {
-                Text = isOutlook ? "Sign in with Microsoft →" : "Sign in with Google →",
-                FontFamily = UiFont,
-                FontSize = 11,
-                FontWeight = FontWeights.SemiBold
-            };
-            BindRes(signLbl, TextBlock.ForegroundProperty, accentFgKey);
-            var signBtn = CreateRoundedButton(signLbl, 6, new Thickness(12, 4.5, 12, 4.5));
-            BindRes(signBtn, Control.BackgroundProperty, accentKey);
-            BindRes(signBtn, Control.BorderBrushProperty, accentKey);
+            var signBtn = CreateSignInButton(isOutlook);
             signBtn.Click += (_, _) =>
             {
                 string cidVal = clientIdBox.Text.Trim();

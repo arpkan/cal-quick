@@ -40,6 +40,13 @@ namespace CalQuick
         public SolidColorBrush SwitchBorderOff { get; init; } = null!;
         public SolidColorBrush SwitchKnobOff { get; init; } = null!;
         public SolidColorBrush FocusRing { get; init; } = null!;
+        // Sign-in buttons: colors set by Google's and Microsoft's own button rules, not by CalQuick's palette
+        public SolidColorBrush GoogleBtnBg { get; init; } = null!;
+        public SolidColorBrush GoogleBtnBorder { get; init; } = null!;
+        public SolidColorBrush GoogleBtnText { get; init; } = null!;
+        public SolidColorBrush MicrosoftBtnBg { get; init; } = null!;
+        public SolidColorBrush MicrosoftBtnBorder { get; init; } = null!;
+        public SolidColorBrush MicrosoftBtnText { get; init; } = null!;
         public double ShadowOpacity { get; init; }
     }
 
@@ -106,6 +113,12 @@ namespace CalQuick
             SwitchBorderOff = Freeze(0x48, 0xFF, 0xFF, 0xFF),
             SwitchKnobOff = Freeze(0xFF, 0xB5, 0xBE, 0xCE),
             FocusRing = Freeze(0x99, 0x60, 0xCD, 0xFF),
+            GoogleBtnBg = Freeze(0xFF, 0x13, 0x13, 0x14),
+            GoogleBtnBorder = Freeze(0xFF, 0x8E, 0x91, 0x8F),
+            GoogleBtnText = Freeze(0xFF, 0xE3, 0xE3, 0xE3),
+            MicrosoftBtnBg = Freeze(0xFF, 0x2F, 0x2F, 0x2F),
+            MicrosoftBtnBorder = Freeze(0xFF, 0x8C, 0x8C, 0x8C),
+            MicrosoftBtnText = Freeze(0xFF, 0xFF, 0xFF, 0xFF),
             ShadowOpacity = 0.58
         };
 
@@ -144,6 +157,12 @@ namespace CalQuick
             SwitchBorderOff = Freeze(0x66, 0x5A, 0x65, 0x7B),
             SwitchKnobOff = Freeze(0xFF, 0x5A, 0x65, 0x7B),
             FocusRing = Freeze(0x99, 0x00, 0x67, 0xC0),
+            GoogleBtnBg = Freeze(0xFF, 0xFF, 0xFF, 0xFF),
+            GoogleBtnBorder = Freeze(0xFF, 0x74, 0x77, 0x75),
+            GoogleBtnText = Freeze(0xFF, 0x1F, 0x1F, 0x1F),
+            MicrosoftBtnBg = Freeze(0xFF, 0xFF, 0xFF, 0xFF),
+            MicrosoftBtnBorder = Freeze(0xFF, 0x8C, 0x8C, 0x8C),
+            MicrosoftBtnText = Freeze(0xFF, 0x5E, 0x5E, 0x5E),
             ShadowOpacity = 0.22
         };
 
@@ -203,6 +222,12 @@ namespace CalQuick
             resources["BrushSwitchBorderOff"] = p.SwitchBorderOff;
             resources["BrushSwitchKnobOff"] = p.SwitchKnobOff;
             resources["BrushFocusRing"] = p.FocusRing;
+            resources["BrushGoogleBtnBg"] = p.GoogleBtnBg;
+            resources["BrushGoogleBtnBorder"] = p.GoogleBtnBorder;
+            resources["BrushGoogleBtnText"] = p.GoogleBtnText;
+            resources["BrushMicrosoftBtnBg"] = p.MicrosoftBtnBg;
+            resources["BrushMicrosoftBtnBorder"] = p.MicrosoftBtnBorder;
+            resources["BrushMicrosoftBtnText"] = p.MicrosoftBtnText;
             return p;
         }
 

@@ -434,7 +434,7 @@
       <div class="space-y-2 text-xs">
         <div class="flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-3">
           <span class="font-mono font-semibold text-[var(--primary)] shrink-0">v1.10 · 2026-12-31</span>
-          <span class="text-[var(--muted-foreground)]">Synced with Spec v1.18 and App v1.17.0: <strong class="text-[var(--foreground)]">scroll week by week</strong> over the days with the wheel, a touchpad or a finger, and click days of the neighbouring months.</span>
+          <span class="text-[var(--muted-foreground)]">Synced with Spec v1.18 and App v1.17.1: <strong class="text-[var(--foreground)]">official Google and Microsoft sign-in buttons</strong>; v1.17.0: <strong class="text-[var(--foreground)]">scroll week by week</strong> over the days with the wheel, a touchpad or a finger, and click days of the neighbouring months.</span>
         </div>
         <div class="flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-3">
           <span class="font-mono font-semibold text-[var(--primary)] shrink-0">v1.9 · 2026-12-31</span>
@@ -1786,7 +1786,14 @@
       } else if (m === 'outlook' || m === 'google') {
         const isOut = m === 'outlook';
         const acc = isOut ? 'var(--w-accent)' : 'var(--w-success)';
-        const accFg = isOut ? 'var(--w-accent-fg)' : 'var(--w-success-fg)';
+        // Sign-in button: logo, wording and colors follow Google's and Microsoft's own button rules
+        const lightBtn = state.widgetTheme === 'light';
+        const signBtnStyle = isOut
+          ? (lightBtn ? 'background:#ffffff;border:1px solid #8c8c8c;color:#5e5e5e;' : 'background:#2f2f2f;border:1px solid #8c8c8c;color:#ffffff;')
+          : (lightBtn ? 'background:#ffffff;border:1px solid #747775;color:#1f1f1f;' : 'background:#131314;border:1px solid #8e918f;color:#e3e3e3;');
+        const signBtnLogo = isOut
+          ? '<svg width="16" height="16" viewBox="0 0 19 19" aria-hidden="true"><rect width="9" height="9" fill="#f25022"/><rect x="10" width="9" height="9" fill="#7fba00"/><rect y="10" width="9" height="9" fill="#00a4ef"/><rect x="10" y="10" width="9" height="9" fill="#ffb900"/></svg>'
+          : '<img src="../assets/google-g.png" alt="" style="width:16px;height:16px;object-fit:contain;" />';
         inner = `
           <div class="w-full rounded-[12px] p-3 space-y-2.5 shadow-2xl pop-up" style="background:var(--w-popover);border:1px solid var(--w-card-border);">
             <div class="flex items-center justify-between pb-1.5" style="border-bottom:1px solid var(--w-section-border);">
@@ -1795,11 +1802,11 @@
             </div>
             <p class="text-[10.5px]" style="color:var(--w-muted);">Sign in to ${isOut ? 'Outlook.com' : 'Google'} in your browser. Your calendar goes only between ${isOut ? 'Microsoft' : 'Google'} and this PC, and your sign-in is stored encrypted here.</p>
             <a href="https://calquick.snap365.co/privacy/" target="_blank" rel="noopener" class="inline-block text-[10.5px] font-semibold underline" style="color:var(--w-accent);">Privacy policy</a>
-            <div class="flex items-center justify-end gap-1.5 pt-1">
+            <div class="flex items-stretch justify-end gap-1.5 pt-1">
               <button onclick="closeSettingsModal()" class="btn-semantic px-2.5 py-1 rounded-md text-[11px] cursor-pointer"
                 style="background:var(--w-control);border:1px solid var(--w-control-border);color:var(--w-muted);">Cancel</button>
-              <button onclick="connectMockAccount('${isOut ? 'Outlook' : 'Google'}')" class="btn-semantic px-3 py-1 rounded-md text-[11px] font-semibold cursor-pointer"
-                style="background:${acc};color:${accFg};">${isOut ? 'Sign in with Microsoft →' : 'Sign in with Google →'}</button>
+              <button onclick="connectMockAccount('${isOut ? 'Outlook' : 'Google'}')" class="btn-semantic rounded text-[11.5px] font-medium cursor-pointer flex items-center"
+                style="height:32px;padding:0 9px;gap:8px;${isOut ? '' : "font-family:'Google Sans','Segoe UI',sans-serif;"}${signBtnStyle}">${signBtnLogo}${isOut ? 'Sign in with Microsoft' : 'Sign in with Google'}</button>
             </div>
             <button onclick="state.oauthAdvancedOpen=!state.oauthAdvancedOpen;renderSettingsOverlay();" class="block text-[10px] font-medium cursor-pointer" style="color:var(--w-muted);">${state.oauthAdvancedOpen ? '▾' : '▸'} Advanced: Custom Client ID…</button>
             ${state.oauthAdvancedOpen ? `
