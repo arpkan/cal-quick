@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CalQuick — Specification v1.19</title>
+  <title>CalQuick — Specification v1.20</title>
   <style>
     :root {
       color-scheme: dark light;
@@ -220,9 +220,9 @@
 <body>
   <div class="container">
     <header>
-      <h1>CalQuick — Specification v1.19</h1>
+      <h1>CalQuick — Specification v1.20</h1>
       <div class="badges">
-        <span class="badge success"><strong>Status:</strong> Implemented &amp; QA-Verified (v1.19 · App v1.17.3)</span>
+        <span class="badge success"><strong>Status:</strong> Implemented &amp; QA-Verified (v1.20 · App v1.17.4)</span>
         <span class="badge accent"><strong>Target:</strong> Windows 11 Native ARM64 &amp; x64</span>
         <span class="badge"><strong>Stack:</strong> C# + WPF (.NET 8)</span>
         <span class="badge"><strong>Design Family:</strong> AudioRoute &amp; CamTune Suite</span>
@@ -538,7 +538,7 @@
         <li><strong>UI Size (This Monitor):</strong> Active monitor label (e.g., <code>Display 1</code>), <code>[ − ]  100%  [ + ]</code> stepper (tap percentage to reset to <code>100%</code>), and 3 quick presets (<code>100% Normal</code>, <code>125% Touch</code>, <code>145% Large</code>) spanning <code>85%–160%</code>.</li>
         <li><strong>Appearance (Theme Sync):</strong> Header displays <code>APPEARANCE</code> paired with a right-aligned live status tag (<code>Windows Dark</code> / <code>Windows Light</code> when <code>Auto</code> is selected, or <code>Dark</code> / <code>Light</code> when pinned), above a 3-button segmented selector: <code>Auto</code>, <code>Dark</code>, and <code>Light</code>.</li>
         <li><strong>Utility Row:</strong> <em>Reset Position &amp; Size</em> (docks to current monitor and restores <code>380 px × Auto-fit</code>) and <em>Quit App</em> (accented in <code>BrushError</code>).</li>
-        <li><strong>Version Line:</strong> Centered below everything else, also inside PopDeck: <code>CalQuick version 1.17.3</code> (<code>10.5 px</code>, <code>BrushTextSecondary</code>). It is read from the running program, so it always tells which version is open.</li>
+        <li><strong>Version Line:</strong> Centered below everything else, also inside PopDeck: <code>CalQuick version 1.17.4</code> (<code>10.5 px</code>, <code>BrushTextSecondary</code>). It is read from the running program, so it always tells which version is open.</li>
       </ul>
     </section>
 
@@ -958,6 +958,13 @@
           </tr>
         </thead>
         <tbody>
+          <tr>
+            <td><code>v1.20</code></td>
+            <td>2027-01-02</td>
+            <td>
+              <strong>Typing with <kbd>AltGr</kbd> no longer changes the UI size</strong> (App <code>v1.17.4</code>). On some keyboards <code>}</code> and <code>~</code> are AltGr with <code>0</code> or <code>+</code>, which Windows reports as Ctrl + Alt. The size keys <code>Ctrl +</code>, <code>Ctrl -</code> and <code>Ctrl 0</code> are now the same in all apps of the suite, and the − and + buttons in Settings name them when pointed at.
+            </td>
+          </tr>
           <tr>
             <td><code>v1.19</code></td>
             <td>2027-01-02</td>

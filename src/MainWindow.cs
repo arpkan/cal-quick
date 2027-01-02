@@ -1271,6 +1271,7 @@ namespace CalQuick
             BindRes(minusBtn, Control.BackgroundProperty, "BrushSectionBg");
             BindRes(minusBtn, Control.BorderBrushProperty, "BrushSectionBorder");
             BindRes(minusBtn, Control.ForegroundProperty, "BrushTextPrimary");
+            minusBtn.ToolTip = "Smaller (Ctrl -)";
             minusBtn.Click += (_, _) => AdjustScale(-10);
 
             _settingsScalePctText = new TextBlock { Text = "100%", FontFamily = UiFont, FontSize = 12, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center };
@@ -1287,6 +1288,7 @@ namespace CalQuick
             BindRes(plusBtn, Control.BackgroundProperty, "BrushSectionBg");
             BindRes(plusBtn, Control.BorderBrushProperty, "BrushSectionBorder");
             BindRes(plusBtn, Control.ForegroundProperty, "BrushTextPrimary");
+            plusBtn.ToolTip = "Larger (Ctrl +)";
             plusBtn.Click += (_, _) => AdjustScale(10);
 
             Grid.SetColumn(minusBtn, 0);
@@ -1538,7 +1540,8 @@ namespace CalQuick
 
             PreviewKeyDown += (_, e) =>
             {
-                if ((Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
+                // not with Alt: Ctrl+Alt is AltGr, which types characters such as } and ~
+                if ((Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Alt)) == ModifierKeys.Control)
                 {
                     if (e.Key == Key.OemPlus || e.Key == Key.Add) { AdjustScale(10); e.Handled = true; }
                     else if (e.Key == Key.OemMinus || e.Key == Key.Subtract) { AdjustScale(-10); e.Handled = true; }

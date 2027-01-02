@@ -16,7 +16,7 @@ namespace CalQuick
         public int ContractApiVersion => PopContractVersion.Current;
         public string Id => "calquick";
         public string DisplayName => "CalQuick";
-        public string Version => "1.17.3";
+        public string Version => "1.17.4";
         public string DefaultHotkey => "Ctrl+Alt+K";
         public string AccentColorHex => "#A78BFA";
         public bool SupportsSideDrawer => true;
