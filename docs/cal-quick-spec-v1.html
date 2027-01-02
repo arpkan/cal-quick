@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CalQuick — Specification v1.18</title>
+  <title>CalQuick — Specification v1.19</title>
   <style>
     :root {
       color-scheme: dark light;
@@ -220,13 +220,13 @@
 <body>
   <div class="container">
     <header>
-      <h1>CalQuick — Specification v1.18</h1>
+      <h1>CalQuick — Specification v1.19</h1>
       <div class="badges">
-        <span class="badge success"><strong>Status:</strong> Implemented &amp; QA-Verified (v1.18 · App v1.17.2)</span>
+        <span class="badge success"><strong>Status:</strong> Implemented &amp; QA-Verified (v1.19 · App v1.17.3)</span>
         <span class="badge accent"><strong>Target:</strong> Windows 11 Native ARM64 &amp; x64</span>
         <span class="badge"><strong>Stack:</strong> C# + WPF (.NET 8)</span>
         <span class="badge"><strong>Design Family:</strong> AudioRoute &amp; CamTune Suite</span>
-        <span class="badge"><strong>Updated:</strong> 2026-12-31</span>
+        <span class="badge"><strong>Updated:</strong> 2027-01-02</span>
         <a class="nav-link primary" href="./cal-quick-ui-v1.html">Interactive UI Design v1.9 →</a>
       </div>
     </header>
@@ -538,6 +538,7 @@
         <li><strong>UI Size (This Monitor):</strong> Active monitor label (e.g., <code>Display 1</code>), <code>[ − ]  100%  [ + ]</code> stepper (tap percentage to reset to <code>100%</code>), and 3 quick presets (<code>100% Normal</code>, <code>125% Touch</code>, <code>145% Large</code>) spanning <code>85%–160%</code>.</li>
         <li><strong>Appearance (Theme Sync):</strong> Header displays <code>APPEARANCE</code> paired with a right-aligned live status tag (<code>Windows Dark</code> / <code>Windows Light</code> when <code>Auto</code> is selected, or <code>Dark</code> / <code>Light</code> when pinned), above a 3-button segmented selector: <code>Auto</code>, <code>Dark</code>, and <code>Light</code>.</li>
         <li><strong>Utility Row:</strong> <em>Reset Position &amp; Size</em> (docks to current monitor and restores <code>380 px × Auto-fit</code>) and <em>Quit App</em> (accented in <code>BrushError</code>).</li>
+        <li><strong>Version Line:</strong> Centered below everything else, also inside PopDeck: <code>CalQuick version 1.17.3</code> (<code>10.5 px</code>, <code>BrushTextSecondary</code>). It is read from the running program, so it always tells which version is open.</li>
       </ul>
     </section>
 
@@ -957,6 +958,13 @@
           </tr>
         </thead>
         <tbody>
+          <tr>
+            <td><code>v1.19</code></td>
+            <td>2027-01-02</td>
+            <td>
+              <strong>Settings shows the version</strong> (App <code>v1.17.3</code>), as the last line, the same in all apps of the suite. The Outlook sign-in uses a new Microsoft registration, so Outlook users sign in once more after updating.
+            </td>
+          </tr>
           <tr>
             <td><code>v1.18</code></td>
             <td>2026-12-31</td>

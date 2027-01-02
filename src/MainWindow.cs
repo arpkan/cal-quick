@@ -1389,9 +1389,27 @@ namespace CalQuick
                 stack.Children.Add(hostNote);
             }
 
+            stack.Children.Add(CreateVersionLine());
             outer.Child = stack;
             UpdateAlertLeadButtons();
             return outer;
+        }
+
+        /// <summary>Last line of Settings: the version that is running.</summary>
+        private static string VersionText => $"CalQuick version {typeof(MainWindow).Assembly.GetName().Version?.ToString(3)}";
+
+        private static TextBlock CreateVersionLine()
+        {
+            var line = new TextBlock
+            {
+                Text = VersionText,
+                FontFamily = UiFont,
+                FontSize = 10.5,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                Margin = new Thickness(0, 8, 0, 0)
+            };
+            BindRes(line, TextBlock.ForegroundProperty, "BrushTextSecondary");
+            return line;
         }
 
         private void AttachResizeGrips(Grid host)
@@ -3571,7 +3589,9 @@ namespace CalQuick
             var window = new MainWindow(isEmbeddedHost: true);
             try
             {
-                window.DetachEmbeddedSettingsView();
+                static bool HasText(DependencyObject root, string text) =>
+                    root is TextBlock t && t.Text == text || LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>().Any(c => HasText(c, text));
+                if (!HasText(window.DetachEmbeddedSettingsView(), VersionText)) missing.Add("version line");
                 foreach (string modal in new[] { "outlook", "google", "holidays" })
                 {
                     window.OpenSettingsModal(modal);
